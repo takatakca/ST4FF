@@ -9,7 +9,7 @@
     "O",
     "A"
   ],
-  "permissions": "Employees R/W · Merchant R · Orders R · Payments R",
+  "permissions": "Employees R · Merchant R · Orders R · Payments R",
   "tiers": [
     {
       "name": "Base",
