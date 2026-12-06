@@ -5,7 +5,7 @@
 ## 1. Developer Dashboard (portail développeur Clover, compte 9KJ25ATT15TTW)
 
 - [ ] Ouvrir l'app `E0BGTY752BZYE` → vérifier nom, pays (Canada), type d'app.
-- [ ] **Permissions** à demander : Employees R/W · Merchant R · Orders R · Payments R (justifications dans `docs/listing/` quand un package existe).
+- [ ] **Permissions minimales à demander : Employees R · Merchant R · Orders R · Payments R (lecture seule). Le code ST4FF lit les employés/quarts et les paiements ; aucun endpoint d’écriture Clover n’est implémenté. Ne pas demander Employees Write. Vérifier et corriger la sélection réelle dans le portail avant soumission.
 - [ ] **OAuth** : régler l'URL de redirection à `{APP_BASE_URL}/api/clover/connect/callback`.
 - [ ] **Webhooks** : régler l'URL à `{APP_BASE_URL}/api/clover/webhooks`, abonner les événements : E, O, A ; coller le `verificationCode` reçu au premier POST ; noter le code d'auth du webhook → variable `CLOVER_WEBHOOK_AUTH` (coffre/serveur, jamais ici).
 - [ ] **Facturation App Market** : créer les 3 plans d'abonnement — **Base 50 $/mois · Premium 100 $/mois · VIP 150 $/mois** (CAD) et y associer les fonctionnalités du README.
