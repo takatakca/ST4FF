@@ -56,8 +56,8 @@ describe('staff', () => {
     expect(await setWage(MID, 'EMPOLD000001', 2000)).toMatchObject({ ok: false, error: 'Employee is not active in Clover.' });
     expect(await planShift(MID, { employeeId: 'EMPANA000001', date: '2026-10-30', start: '25:00', end: '10:00' })).toMatchObject({ ok: false });
     expect(await planShift(MID, { employeeId: 'EMPANA000001', date: '2026-02-31', start: '11:00', end: '19:00' })).toMatchObject({ ok: false, error: 'Date is not valid.' });
-    expect(await planShift(MID, { employeeId: 'EMPFAKE00001', date: '2026-10-30', start: '11:00', end: '19:00' })).toMatchObject({ ok: false, error: 'Employee is not active in Clover.' });
-    expect(await planShift(MID, { employeeId: 'EMPOLD000001', date: '2026-10-30', start: '11:00', end: '19:00' })).toMatchObject({ ok: false, error: 'Employee is not active in Clover.' });
+    expect(await planShift(MID, { employeeId: 'EMPFAKE00001', date: '2099-10-30', start: '11:00', end: '19:00' })).toMatchObject({ ok: false, error: 'Employee is not active in Clover.' });
+    expect(await planShift(MID, { employeeId: 'EMPOLD000001', date: '2099-10-30', start: '11:00', end: '19:00' })).toMatchObject({ ok: false, error: 'Employee is not active in Clover.' });
     expect(await planShift(MID, { employeeId: 'EMPANA000001', date: '2026-10-30', start: '06:00', end: '23:30' })).toMatchObject({ ok: false });
     expect(await planShift(MID, { employeeId: 'EMPANA000001', date: '2099-10-30', start: '11:00', end: '19:00' })).toMatchObject({ ok: true });
   });
