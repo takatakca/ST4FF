@@ -40,11 +40,12 @@ async function requireActiveEmployee(mid: string, employeeId: string): Promise<{
 }
 
 export async function setWage(mid: string, employeeId: string, wageCents: number): Promise<{ ok: boolean; error?: string }> {
-  if (!/^[A-Z0-9]{8,20}$/i.test(employeeId)) return { ok: false, error: 'Unknown employee.' };
+  const id = employeeId.trim().toUpperCase();
+  if (!/^[A-Z0-9]{8,20}$/.test(id)) return { ok: false, error: 'Unknown employee.' };
   if (!Number.isInteger(wageCents) || wageCents < 0 || wageCents > 50_000) return { ok: false, error: 'Wage: 0 to 500 $ / hour.' };
-  const active = await requireActiveEmployee(mid, employeeId);
+  const active = await requireActiveEmployee(mid, id);
   if (!active.ok) return active;
-  await getStore().put(WAGES, `${mid}:${employeeId}`, mid, { employeeId, wageCents });
+  await getStore().put(WAGES, `${mid}:${id}`, mid, { employeeId: id, wageCents });
   return { ok: true };
 }
 
@@ -58,12 +59,13 @@ export function shiftHours(s: any, start: number, end: number, now = Date.now())
   return Math.max(0, Math.min(b, end) - Math.max(a, start)) / 3_600_000;
 }
 
-async function shiftsOf(mid: string, employeeId: string, start: number): Promise<any[]> {
+async function shiftsOf(mid: string, employeeId: string, start: number): Promise<{ ok: true; items: any[] } | { ok: false; error: string }> {
   const path = mpath(mid, `/employees/${encodeURIComponent(employeeId)}/shifts`);
   const r = await cloverGetAll<any>(mid, path, { filter: `inTime>=${start - 86400_000}` });
-  if (r.ok) return r.items;
+  if (r.ok) return { ok: true, items: r.items };
   const all = await cloverGetAll<any>(mid, path); // the filter is not accepted everywhere: read all, keep the window
-  return all.items;
+  if (all.ok) return { ok: true, items: all.items };
+  return { ok: false, error: all.error ?? r.error ?? 'Could not read Clover shifts.' };
 }
 
 export async function weekReport(mid: string, from: string, to: string, now = Date.now()): Promise<{ ok: true; rows: ShiftRow[]; totalHours: number; costCents: number; salesCents: number | null } | { ok: false; error: string }> {
@@ -73,7 +75,9 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
   const planned = (await getStore().list<Planned>(PLANNED, { merchantId: mid, limit: 5000 })).map((d) => d.data).filter((p) => p.date >= from && p.date <= to);
   const rows: ShiftRow[] = [];
   for (const emp of e.list) {
-    const shifts = (await shiftsOf(mid, emp.id, start)).filter((s) => shiftHours(s, start, end, now) > 0);
+    const shiftResult = await shiftsOf(mid, emp.id, start);
+    if (!shiftResult.ok) return { ok: false, error: `Could not read shifts for ${emp.name}: ${shiftResult.error}` };
+    const shifts = shiftResult.items.filter((s) => shiftHours(s, start, end, now) > 0);
     const hours = shifts.reduce((t, s) => t + shiftHours(s, start, end, now), 0);
     const open = shifts.some((s) => !shiftEnd(s));
     const longOpen = shifts.some((s) => !shiftEnd(s) && now - shiftStart(s) > 12 * 3_600_000);
@@ -90,7 +94,7 @@ const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return
 export const plannedLength = (p: Pick<Planned, 'start' | 'end'>) => { const a = toMin(p.start); let b = toMin(p.end); if (b <= a) b += 24 * 60; return (b - a) / 60; };
 
 export async function planShift(mid: string, p: { employeeId?: unknown; date?: unknown; start?: unknown; end?: unknown }): Promise<{ ok: true; planned: Planned } | { ok: false; error: string }> {
-  const employeeId = String(p.employeeId ?? '').trim(); const date = String(p.date ?? ''); const start = String(p.start ?? ''); const end = String(p.end ?? '');
+  const employeeId = String(p.employeeId ?? '').trim().toUpperCase(); const date = String(p.date ?? ''); const start = String(p.start ?? ''); const end = String(p.end ?? '');
   if (!/^[A-Z0-9]{8,20}$/i.test(employeeId)) return { ok: false, error: 'Choose an employee.' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'Date is not valid.' };
   const dateValue = new Date(`${date}T12:00:00Z`);
