@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { cloverGetAll, mpath } from '../clover/api';
 import { getStore } from '../core/store';
 import { localDate, localDayRange } from '../core/time';
+import { readOnlyMerchants } from '../app';
 
 export interface Employee { id: string; name: string; role: string | null; wageCents: number | null }
 export interface ShiftRow { employeeId: string; name: string; role: string | null; hours: number; shifts: number; open: boolean; longOpen: boolean; costCents: number | null; plannedHours: number }
@@ -40,6 +41,7 @@ async function requireActiveEmployee(mid: string, employeeId: string): Promise<{
 }
 
 export async function setWage(mid: string, employeeId: string, wageCents: number): Promise<{ ok: boolean; error?: string }> {
+  if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const id = employeeId.trim().toUpperCase();
   if (!/^[A-Z0-9]{8,20}$/.test(id)) return { ok: false, error: 'Unknown employee.' };
   if (!Number.isInteger(wageCents) || wageCents < 0 || wageCents > 50_000) return { ok: false, error: 'Wage: 0 to 500 $ / hour.' };
@@ -94,6 +96,7 @@ const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return
 export const plannedLength = (p: Pick<Planned, 'start' | 'end'>) => { const a = toMin(p.start); let b = toMin(p.end); if (b <= a) b += 24 * 60; return (b - a) / 60; };
 
 export async function planShift(mid: string, p: { employeeId?: unknown; date?: unknown; start?: unknown; end?: unknown }): Promise<{ ok: true; planned: Planned } | { ok: false; error: string }> {
+  if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const employeeId = String(p.employeeId ?? '').trim().toUpperCase(); const date = String(p.date ?? ''); const start = String(p.start ?? ''); const end = String(p.end ?? '');
   if (!/^[A-Z0-9]{8,20}$/i.test(employeeId)) return { ok: false, error: 'Choose an employee.' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'Date is not valid.' };
