@@ -31,9 +31,19 @@ export async function employees(mid: string): Promise<{ ok: true; list: Employee
   return { ok: true, list: r.items.filter((e) => !e.deletedTime).map((e) => ({ id: String(e.id), name: String(e.name ?? e.nickname ?? e.id), role: e.roles?.elements?.[0]?.name ?? e.role ?? null, wageCents: wages[String(e.id)] ?? null })) };
 }
 
+async function requireActiveEmployee(mid: string, employeeId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const roster = await employees(mid);
+  if (!roster.ok) return { ok: false, error: roster.error };
+  return roster.list.some((employee) => employee.id === employeeId)
+    ? { ok: true }
+    : { ok: false, error: 'Employee is not active in Clover.' };
+}
+
 export async function setWage(mid: string, employeeId: string, wageCents: number): Promise<{ ok: boolean; error?: string }> {
   if (!/^[A-Z0-9]{8,20}$/i.test(employeeId)) return { ok: false, error: 'Unknown employee.' };
   if (!Number.isInteger(wageCents) || wageCents < 0 || wageCents > 50_000) return { ok: false, error: 'Wage: 0 to 500 $ / hour.' };
+  const active = await requireActiveEmployee(mid, employeeId);
+  if (!active.ok) return active;
   await getStore().put(WAGES, `${mid}:${employeeId}`, mid, { employeeId, wageCents });
   return { ok: true };
 }
@@ -80,11 +90,15 @@ const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return
 export const plannedLength = (p: Pick<Planned, 'start' | 'end'>) => { const a = toMin(p.start); let b = toMin(p.end); if (b <= a) b += 24 * 60; return (b - a) / 60; };
 
 export async function planShift(mid: string, p: { employeeId?: unknown; date?: unknown; start?: unknown; end?: unknown }): Promise<{ ok: true; planned: Planned } | { ok: false; error: string }> {
-  const employeeId = String(p.employeeId ?? ''); const date = String(p.date ?? ''); const start = String(p.start ?? ''); const end = String(p.end ?? '');
+  const employeeId = String(p.employeeId ?? '').trim(); const date = String(p.date ?? ''); const start = String(p.start ?? ''); const end = String(p.end ?? '');
   if (!/^[A-Z0-9]{8,20}$/i.test(employeeId)) return { ok: false, error: 'Choose an employee.' };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < localDate(Date.now() - 31 * 86400_000)) return { ok: false, error: 'Date is not valid.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'Date is not valid.' };
+  const dateValue = new Date(`${date}T12:00:00Z`);
+  if (Number.isNaN(dateValue.getTime()) || dateValue.toISOString().slice(0, 10) !== date || date < localDate(Date.now() - 31 * 86400_000)) return { ok: false, error: 'Date is not valid.' };
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) return { ok: false, error: 'Times must be HH:MM.' };
   if (plannedLength({ start, end }) > 16) return { ok: false, error: 'A shift cannot be longer than 16 hours.' };
+  const active = await requireActiveEmployee(mid, employeeId);
+  if (!active.ok) return active;
   const planned: Planned = { id: crypto.randomUUID(), employeeId, date, start, end };
   await getStore().put(PLANNED, planned.id, mid, planned, new Date(`${date}T12:00:00Z`).toISOString());
   return { ok: true, planned };
