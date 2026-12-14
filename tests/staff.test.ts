@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { planShift, plannedLength, setWage, shiftHours, weekOf, weekReport } from '@/lib/domain/staff';
 import { localDayRange } from '@/lib/core/time';
+import { getStore } from '@/lib/core/store';
 import { connect, fakeClover, json, MID } from './helpers';
 
 const [MON] = localDayRange('2026-10-26');
@@ -12,6 +13,7 @@ let rejectShiftReads = false;
 beforeEach(async () => {
   rejectShiftFilter = false;
   rejectShiftReads = false;
+  process.env.NEVER_WRITE_MERCHANTS = 'RNVTBYMCKXEJ1';
   shifts = {
     EMPANA000001: [{ inTime: MON + 10 * H, outTime: MON + 18 * H }, { inTime: MON + 24 * H + 10 * H, outTime: MON + 24 * H + 14 * H, overrideOutTime: MON + 24 * H + 15 * H }],
     EMPBOB000001: [{ inTime: MON + 48 * H + 8 * H }],
@@ -56,6 +58,18 @@ describe('staff', () => {
     expect(bob).toMatchObject({ hours: 14, open: true, longOpen: true, costCents: null });
     expect(r.salesCents).toBe(100000);
     expect(r.rows.some((x) => x.name === 'Old')).toBe(false);
+  });
+
+  it('refuses wage and schedule writes for a read-only merchant', async () => {
+    process.env.NEVER_WRITE_MERCHANTS = MID;
+    try {
+      expect(await setWage(MID, 'EMPANA000001', 2000)).toMatchObject({ ok: false, error: 'This merchant is read-only.' });
+      expect(await planShift(MID, { employeeId: 'EMPANA000001', date: '2099-10-30', start: '11:00', end: '19:00' })).toMatchObject({ ok: false, error: 'This merchant is read-only.' });
+      expect(await getStore().list('wages', { merchantId: MID })).toHaveLength(0);
+      expect(await getStore().list('planned', { merchantId: MID })).toHaveLength(0);
+    } finally {
+      process.env.NEVER_WRITE_MERCHANTS = 'RNVTBYMCKXEJ1';
+    }
   });
 
   it('falls back to an unfiltered shift list when Clover rejects the filter', async () => {
