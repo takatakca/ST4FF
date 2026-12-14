@@ -2,12 +2,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { planShift, plannedLength, setWage, shiftHours, weekOf, weekReport } from '@/lib/domain/staff';
 import { localDayRange } from '@/lib/core/time';
-import { connect, fakeClover, MID } from './helpers';
+import { connect, fakeClover, json, MID } from './helpers';
 
 const [MON] = localDayRange('2026-10-26');
 const H = 3_600_000;
 let shifts: Record<string, any[]> = {};
+let rejectShiftFilter = false;
+let rejectShiftReads = false;
 beforeEach(async () => {
+  rejectShiftFilter = false;
+  rejectShiftReads = false;
   shifts = {
     EMPANA000001: [{ inTime: MON + 10 * H, outTime: MON + 18 * H }, { inTime: MON + 24 * H + 10 * H, outTime: MON + 24 * H + 14 * H, overrideOutTime: MON + 24 * H + 15 * H }],
     EMPBOB000001: [{ inTime: MON + 48 * H + 8 * H }],
@@ -15,7 +19,11 @@ beforeEach(async () => {
   fakeClover([(u) => {
     if (u.pathname.endsWith('/employees')) return { elements: [{ id: 'EMPANA000001', name: 'Ana', roles: { elements: [{ name: 'Cuisine' }] } }, { id: 'EMPBOB000001', name: 'Bob' }, { id: 'EMPOLD000001', name: 'Old', deletedTime: 1 }] };
     const m = /employees\/(\w+)\/shifts/.exec(u.pathname);
-    if (m) return { elements: shifts[m[1]] ?? [] };
+    if (m) {
+      if (rejectShiftReads) return json({ message: 'Clover shifts unavailable' }, 503);
+      if (rejectShiftFilter && u.searchParams.has('filter')) return json({ message: 'filter not supported' }, 400);
+      return { elements: shifts[m[1]] ?? [] };
+    }
     if (u.pathname.endsWith('/payments')) return { elements: [{ result: 'SUCCESS', amount: 115000, taxAmount: 15000 }] };
     return undefined;
   }]);
@@ -48,6 +56,19 @@ describe('staff', () => {
     expect(bob).toMatchObject({ hours: 14, open: true, longOpen: true, costCents: null });
     expect(r.salesCents).toBe(100000);
     expect(r.rows.some((x) => x.name === 'Old')).toBe(false);
+  });
+
+  it('falls back to an unfiltered shift list when Clover rejects the filter', async () => {
+    rejectShiftFilter = true;
+    const r = await weekReport(MID, '2026-10-26', '2026-11-01', MON + 48 * H + 22 * H);
+    expect(r.ok).toBe(true);
+  });
+
+  it('surfaces shift API failures instead of silently reporting zero hours', async () => {
+    rejectShiftReads = true;
+    const r = await weekReport(MID, '2026-10-26', '2026-11-01', MON + 48 * H + 22 * H);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain('Clover HTTP 503');
   });
 
   it('wages and planned shifts require an active Clover employee and a real calendar date', async () => {
