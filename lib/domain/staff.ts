@@ -8,9 +8,11 @@ import { cloverGetAll, mpath } from '../clover/api';
 import { getStore } from '../core/store';
 import { localDate, localDayRange } from '../core/time';
 import { readOnlyMerchants } from '../app';
+import { getRules, splitWeek } from './rules';
 
 export interface Employee { id: string; name: string; role: string | null; wageCents: number | null }
-export interface ShiftRow { employeeId: string; name: string; role: string | null; hours: number; shifts: number; open: boolean; longOpen: boolean; costCents: number | null; plannedHours: number }
+export interface ShiftRow { employeeId: string; name: string; role: string | null; hours: number; shifts: number; open: boolean; longOpen: boolean; costCents: number | null; plannedHours: number; regularHours: number; overtimeHours: number; payCents: number | null }
+export interface Alert { kind: 'open' | 'late' | 'break'; employeeId: string; name: string; date: string; minutes: number }
 export interface Planned { id: string; employeeId: string; date: string; start: string; end: string }
 export const WAGES = 'wages';
 export const PLANNED = 'planned';
@@ -70,12 +72,14 @@ async function shiftsOf(mid: string, employeeId: string, start: number): Promise
   return { ok: false, error: all.error ?? r.error ?? 'Could not read Clover shifts.' };
 }
 
-export async function weekReport(mid: string, from: string, to: string, now = Date.now()): Promise<{ ok: true; rows: ShiftRow[]; totalHours: number; costCents: number; salesCents: number | null } | { ok: false; error: string }> {
+export async function weekReport(mid: string, from: string, to: string, now = Date.now()): Promise<{ ok: true; rows: ShiftRow[]; alerts: Alert[]; totalHours: number; costCents: number; salesCents: number | null } | { ok: false; error: string }> {
   const e = await employees(mid);
   if (!e.ok) return e;
   const start = localDayRange(from)[0]; const end = localDayRange(to)[1];
   const planned = (await getStore().list<Planned>(PLANNED, { merchantId: mid, limit: 5000 })).map((d) => d.data).filter((p) => p.date >= from && p.date <= to);
   const rows: ShiftRow[] = [];
+  const alerts: Alert[] = [];
+  const rules = await getRules(mid);
   for (const emp of e.list) {
     const shiftResult = await shiftsOf(mid, emp.id, start);
     if (!shiftResult.ok) return { ok: false, error: `Could not read shifts for ${emp.name}: ${shiftResult.error}` };
@@ -84,12 +88,26 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
     const open = shifts.some((s) => !shiftEnd(s));
     const longOpen = shifts.some((s) => !shiftEnd(s) && now - shiftStart(s) > 12 * 3_600_000);
     const plannedHours = planned.filter((p) => p.employeeId === emp.id).reduce((t, p) => t + plannedLength(p), 0);
+    // Alerts: shift left open, a block longer than the meal-break limit, first clock-in after the planned start.
+    for (const s of shifts) {
+      const length = ((shiftEnd(s) || now) - shiftStart(s)) / 60_000;
+      const date = localDate(shiftStart(s));
+      if (!shiftEnd(s) && length > 12 * 60) alerts.push({ kind: 'open', employeeId: emp.id, name: emp.name, date, minutes: Math.round(length) });
+      else if (length > rules.breakAfterHours * 60) alerts.push({ kind: 'break', employeeId: emp.id, name: emp.name, date, minutes: Math.round(length) });
+    }
+    for (const p of planned.filter((x) => x.employeeId === emp.id)) {
+      const due = localDayRange(p.date)[0] + toMin(p.start) * 60_000;
+      const first = shifts.map(shiftStart).filter((t) => localDate(t) === p.date).sort((a, b) => a - b)[0];
+      const late = ((first ?? now) - due) / 60_000;
+      // No clock-in at all counts as late only while the planned day is still running.
+      if (late > rules.lateGraceMinutes && (first !== undefined || localDate(now) === p.date)) alerts.push({ kind: 'late', employeeId: emp.id, name: emp.name, date: p.date, minutes: Math.round(late) });
+    }
     if (!hours && !plannedHours) continue;
-    rows.push({ employeeId: emp.id, name: emp.name, role: emp.role, hours: Math.round(hours * 100) / 100, shifts: shifts.length, open, longOpen, costCents: emp.wageCents === null ? null : Math.round(hours * emp.wageCents), plannedHours });
+    rows.push({ employeeId: emp.id, name: emp.name, role: emp.role, hours: Math.round(hours * 100) / 100, shifts: shifts.length, open, longOpen, costCents: emp.wageCents === null ? null : Math.round(hours * emp.wageCents), plannedHours, ...splitWeek(hours, emp.wageCents, rules) });
   }
   const pay = await cloverGetAll<any>(mid, mpath(mid, '/payments'), { filter: [`createdTime>=${start}`, `createdTime<${end}`] });
   const salesCents = pay.ok ? pay.items.filter((p) => !p.result || p.result === 'SUCCESS').reduce((t, p) => t + (Number(p.amount) || 0) - (Number(p.taxAmount) || 0), 0) : null;
-  return { ok: true, rows: rows.sort((a, b) => b.hours - a.hours), totalHours: Math.round(rows.reduce((t, r) => t + r.hours, 0) * 100) / 100, costCents: rows.reduce((t, r) => t + (r.costCents ?? 0), 0), salesCents };
+  return { ok: true, rows: rows.sort((a, b) => b.hours - a.hours), alerts, totalHours: Math.round(rows.reduce((t, r) => t + r.hours, 0) * 100) / 100, costCents: rows.reduce((t, r) => t + (r.costCents ?? 0), 0), salesCents };
 }
 
 const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
