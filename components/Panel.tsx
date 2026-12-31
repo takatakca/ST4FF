@@ -200,10 +200,10 @@ async function TimeOff({ ctx }: { ctx: PageCtx }) {
       </Card>
       <Card title={pick(lang, 'Noter un congé', 'Note time off')} icon="plus" sub={pick(lang, 'Aucun motif à inscrire. Pour une seule journée, laissez la fin vide.', 'No reason to enter. For a single day, leave the end empty.')}>
         {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/leave" lang={lang} fields={[
-          { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: e.list.map((s) => ({ value: s.id, label: s.name })) },
+          { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...e.list.map((s) => ({ value: s.id, label: s.name }))] },
           { name: 'from', label: pick(lang, 'Début', 'Start'), type: 'date', required: true },
           { name: 'to', label: pick(lang, 'Fin', 'End'), type: 'date' },
-        ]} submit={pick(lang, 'Enregistrer', 'Save')} result={pick(lang, 'Congé noté : du {leave.from} au {leave.to}.{past? Vérifiez l’année : un congé passé n’apparaît pas dans la liste.|}{far? Vérifiez l’année : c’est dans plus d’un an.|}', 'Time off noted: {leave.from} to {leave.to}.{past? Check the year: past time off is not listed.|}{far? Check the year: this is more than a year ahead.|}')} />}
+        ]} submit={pick(lang, 'Enregistrer', 'Save')} result={pick(lang, 'Congé noté pour {name} : du {leave.from} au {leave.to}.{past? Vérifiez l’année : un congé passé n’apparaît pas dans la liste.|}{far? Vérifiez l’année : c’est dans plus d’un an.|}', 'Time off noted for {name}: {leave.from} to {leave.to}.{past? Check the year: past time off is not listed.|}{far? Check the year: this is more than a year ahead.|}')} />}
       </Card>
     </>
   );
@@ -271,6 +271,9 @@ async function Payroll({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; w
 }
 
 /** Long sections start closed (no script needed); short ones are shown as they are. */
+/** Nothing is chosen for the person: a list left alone must not save on whoever comes first. */
+const choose = (lang: 'fr' | 'en') => ({ value: '', label: pick(lang, 'Choisir un employé…', 'Choose an employee…') });
+
 const FOLD = 20;
 function Fold({ when, label, children }: { when: boolean; label: string; children: React.ReactNode }) {
   return when ? <details><summary>{label}</summary>{children}</details> : <>{children}</>;
@@ -330,9 +333,9 @@ async function Wages({ ctx }: { ctx: PageCtx }) {
       {missing > 0 && <Banner tone="warn">{pick(lang, `${missing} employé(s) sans taux : leur coût ne compte pas encore.`, `${missing} employee(s) without a wage: their cost does not count yet.`)}</Banner>}
       <Card title={pick(lang, 'Changer un taux', 'Change a wage')} icon="money" sub={pick(lang, 'Gardé dans ST4FF seulement ; vu par les rôles autorisés.', 'Kept in ST4FF only; seen by the allowed roles.')}>
         {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/wages" method="PUT" fields={[
-          { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: e.list.map((s) => ({ value: s.id, label: `${s.name}${s.wageCents !== null ? ` (${money(s.wageCents, lang)})` : ''}` })) },
+          { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...e.list.map((s) => ({ value: s.id, label: `${s.name}${s.wageCents !== null ? ` (${money(s.wageCents, lang)})` : ''}` }))] },
           { name: 'wageCents', label: pick(lang, 'Taux ($/h)', 'Wage ($/h)'), type: 'money', required: true },
-        ]} submit={pick(lang, 'Enregistrer', 'Save')}  lang={lang} result={pick(lang, 'Taux enregistré : {wageCents|money} l’heure.', 'Wage saved: {wageCents|money} an hour.')} />}
+        ]} submit={pick(lang, 'Enregistrer', 'Save')}  lang={lang} result={pick(lang, 'Taux enregistré pour {name} : {wageCents|money} l’heure.', 'Wage saved for {name}: {wageCents|money} an hour.')} />}
       </Card>
     </>
   );
@@ -362,11 +365,11 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       </Card>
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
         {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" fields={[
-          { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: (e.ok ? e.list : []).map((s) => ({ value: s.id, label: s.name })) },
+          { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...(e.ok ? e.list : []).map((s) => ({ value: s.id, label: s.name }))] },
           { name: 'date', label: 'Date', type: 'date', required: true },
           { name: 'start', label: pick(lang, 'Début (HH:MM)', 'Start (HH:MM)'), required: true, placeholder: '11:00' },
           { name: 'end', label: pick(lang, 'Fin (HH:MM)', 'End (HH:MM)'), required: true, placeholder: '19:00' },
-        ]} submit={pick(lang, 'Ajouter', 'Add')} lang={lang} result={pick(lang, '{onLeave?Quart ajouté. Attention : cet employé est en congé ce jour-là.|Quart ajouté.}{far? Vérifiez l’année : le {planned.date} est dans plus d’un an et n’est pas affiché ici.|}', '{onLeave?Shift added. Warning: this employee is off that day.|Shift added.}{far? Check the year: {planned.date} is more than a year ahead and is not shown here.|}')} />}
+        ]} submit={pick(lang, 'Ajouter', 'Add')} lang={lang} result={pick(lang, '{onLeave?Quart ajouté pour {name}. Attention : cet employé est en congé ce jour-là.|Quart ajouté pour {name}.}{far? Vérifiez l’année : le {planned.date} est dans plus d’un an et n’est pas affiché ici.|}', '{onLeave?Shift added for {name}. Warning: this employee is off that day.|Shift added for {name}.}{far? Check the year: {planned.date} is more than a year ahead and is not shown here.|}')} />}
       </Card>
       </div>
     </>

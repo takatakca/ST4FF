@@ -21,7 +21,7 @@ export async function POST(req: Request) {
     return copied.ok ? ok({ added: copied.added, skipped: copied.skipped, onLeave: copied.onLeave }) : fail(say(langOf(req), copied.error));
   }
   const r = await planShift(c.merchantId, b);
-  return r.ok ? ok({ planned: r.planned, far: oddDate(r.planned.date) === 'far', onLeave: onLeave(await listLeave(c.merchantId), r.planned.employeeId, r.planned.date) }) : fail(say(langOf(req), r.error));
+  return r.ok ? ok({ planned: r.planned, name: r.name, far: oddDate(r.planned.date) === 'far', onLeave: onLeave(await listLeave(c.merchantId), r.planned.employeeId, r.planned.date) }) : fail(say(langOf(req), r.error));
 }
 
 export async function DELETE(req: Request) {
