@@ -2,12 +2,13 @@
 
 > **BROUILLON — à approuver par Matt avant publication. Ce texte n'est pas un avis juridique.**
 
-**Dernière mise à jour du brouillon :** 2026-10-26
+**Version proposée :** 2026-12-31 (à valider)
 **Éditeur :** TAKATAK Marketing, Montréal (Québec), Canada. *(Raison sociale exacte : à confirmer par Matt.)*
 
 ## 1. Le service
 
-ST4FF by TAKATAK (le « service ») est une application pour marchands Clover qui regroupe horaires d'employés, pointeuse, rapports de coût de main-d'œuvre, communication d'équipe et bases d'embauche et d'intégration. Les présentes conditions régissent (a) l'utilisation du service par le marchand qui installe l'application, et (b) l'utilisation du service par les employés et candidats que le marchand y invite.
+ST4FF by TAKATAK (le « service ») est une application pour marchands Clover : heures par employé d’après les quarts Clover, coût de main-d’œuvre, horaires planifiés et, selon le forfait, messages d’équipe, heures supplémentaires, alertes à l’écran et export de paie. Elle ne fait pas le pointage et n’est pas un service de paie.
+
 
 ## 2. Compte marchand et installation
 
@@ -16,19 +17,20 @@ L'installation de l'application sur un compte Clover vaut acceptation des prése
 ## 3. Responsabilités de l'employeur
 
 - Le marchand demeure **seul responsable** du respect de ses obligations d'employeur, notamment en vertu de la Loi sur les normes du travail et des autres lois applicables (heures supplémentaires, pauses, jours fériés, paie). ST4FF est un outil d'aide à la gestion : il ne constitue ni un avis juridique, ni un service de paie, et il ne garantit pas la conformité des horaires ou des feuilles de temps du marchand.
-- Le marchand est responsable de l'exactitude des renseignements qu'il saisit ou synchronise (taux horaires, rôles, seuils d'alerte, règles de pause) et de la vérification des feuilles de temps avant de s'en servir pour la paie.
+- Le marchand est responsable de l'exactitude des renseignements qu'il saisit ou synchronise (taux horaires, rôles, seuils d’alerte, règles de pause) et de la vérification des heures avant de s'en servir pour la paie.
 - Le marchand est responsable d'informer ses employés de l'utilisation du service et d'obtenir les consentements requis (voir la politique de confidentialité).
-- Les alertes du service (heures supplémentaires, entrée hâtive, échéances) sont fournies à titre indicatif ; l'absence d'alerte ne dégage pas le marchand de ses obligations.
+- Les alertes du service (retard, quart non fermé, pause à vérifier) sont fournies à titre indicatif ; l'absence d'alerte ne dégage pas le marchand de ses obligations.
 
-## 4. Utilisation par les employés
+## 4. Messages et appareils
 
-- L'employé pointe uniquement pour lui-même, avec son propre code d'employé. Pointer pour un collègue (« buddy punching ») est interdit et peut être signalé au marchand.
-- L'employé est responsable de vérifier l'exactitude de ses pointages et de signaler toute erreur à son gestionnaire.
-- Les messages échangés dans le service sont des communications de travail du marchand ; le marchand peut y avoir accès selon ses politiques internes et la loi applicable.
+- Les messages d’équipe sont des communications de travail du commerçant ; on n’y met aucun renseignement personnel sensible.
+- Les appareils d’équipe lisent les messages ; le commerçant répond des clés qu’il donne et les révoque au besoin.
+
 
 ## 5. Frais
 
-L'utilisation du service par le marchand est facturée **50 $ CAD par mois**, selon le plan choisi dans le Clover App Market. *(Prix décidé par Matt le 2026-10-26 — voir PACKAGE.md. Structure exacte du plan au portail : à confirmer.)* Les taxes applicables s'ajoutent. Sauf indication contraire, l'abonnement se renouvelle mensuellement et peut être annulé en désinstallant l'application, sans effet rétroactif sur les périodes déjà facturées. L'annulation n'efface pas les données déjà traitées, qui sont traitées selon la section 8.
+Forfaits mensuels facturés par le Clover App Market : Base 50 $, Premium 100 $, VIP 150 $ (CAD), taxes en sus. *(Forfaits à confirmer au portail.)* La désinstallation met fin à l’abonnement pour la suite, selon les règles du Clover App Market.
+
 
 ## 6. Disponibilité et limites
 
@@ -36,11 +38,12 @@ Le service est fourni « tel quel », selon les disponibilités des systèmes Cl
 
 ## 7. Propriété intellectuelle
 
-L'application, ses interfaces et ses textes sont la propriété de TAKATAK ou de ses concédants. Aucun droit n'est cédé au marchand, à ses employés ou aux candidats, autre que le droit d'utiliser le service conformément aux présentes conditions. Le nom et la marque « ST4FF by TAKATAK » appartiennent à TAKATAK.
+L'application, ses interfaces et ses textes sont la propriété de TAKATAK ou de ses concédants. Aucun droit n'est cédé au marchand ou à ses employés, autre que le droit d'utiliser le service conformément aux présentes conditions. Le nom et la marque « ST4FF by TAKATAK » appartiennent à TAKATAK.
 
 ## 8. Données et confidentialité
 
-Le traitement des renseignements personnels est décrit dans la politique de confidentialité de l'application. Les renseignements des employés appartiennent à la relation entre le marchand et ses employés : TAKATAK les traite pour le compte du marchand. Avant de désinstaller l'application, le marchand peut exporter ses feuilles de temps et ses horaires au moyen des fonctions d'exportation du service. Après la désinstallation, les données du compte sont conservées au plus 90 jours pour permettre une réactivation ou un export différé, puis supprimées ou anonymisées, sauf obligation légale contraire.
+Le traitement des renseignements personnels est décrit dans la politique de confidentialité. À la désinstallation, les jetons d’accès Clover sont supprimés ; les autres données restent jusqu’à la demande de suppression du commerçant ou jusqu’à l’échéance indiquée dans la politique. Le commerçant peut les exporter depuis l’application avant de la désinstaller.
+
 
 ## 9. Résiliation
 

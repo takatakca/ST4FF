@@ -1,3 +1,5 @@
+> **Spécification d’origine, pas la fiche à soumettre.** Plusieurs fonctions décrites ici ne sont pas construites. Fiche exacte : `FICHE.md`. Les adresses ci-dessous ne seront actives qu’après DNS et déploiement.
+
 # PACKAGE DE SOUMISSION — ST4FF by TAKATAK
 
 **Application :** ST4FF by TAKATAK
@@ -165,9 +167,9 @@ Aucune autre permission n'est demandée (aucune écriture dans Clover, aucun acc
 
 - Courriel : takatak.ca@gmail.com
 - Téléphone : +1 450-999-4999
-- URL de soutien (placeholder, hébergement à confirmer) : https://takatak.ca/apps/st4ff/soutien
-- URL politique de confidentialité (placeholder) : https://takatak.ca/apps/st4ff/confidentialite
-- URL conditions d'utilisation (placeholder) : https://takatak.ca/apps/st4ff/conditions
+- URL de soutien (placeholder, hébergement à confirmer) : https://st4ff.on2go.ca/app/help
+- URL politique de confidentialité (placeholder) : https://st4ff.on2go.ca/legal/confidentialite
+- URL conditions d'utilisation (placeholder) : https://st4ff.on2go.ca/legal/conditions
 
 ## Instructions de test pour l'équipe de révision Clover
 
