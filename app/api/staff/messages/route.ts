@@ -1,3 +1,5 @@
+import { sessionFromRequest } from '@/lib/core/session';
+import { employees } from '@/lib/domain/staff';
 import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchantOrDevice, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
@@ -17,7 +19,11 @@ export async function POST(req: Request) {
   if (!isCtx(c)) return c;
   const b = await readJson(req);
   if (!b) return fail(say(langOf(req), 'JSON body required'));
-  const r = await postMessage(c.merchantId, c.actor, b.text);
+  // The session keeps the bare name: take the list's one, which tells homonyms apart.
+  const me = sessionFromRequest(req)?.employeeId;
+  const roster = me ? await employees(c.merchantId) : null;
+  const author = (roster?.ok ? roster.list.find((e) => e.id === me)?.name : undefined) ?? c.actor;
+  const r = await postMessage(c.merchantId, author, b.text);
   return r.ok ? ok({ message: r.message }) : fail(say(langOf(req), r.error));
 }
 

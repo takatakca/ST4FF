@@ -40,7 +40,11 @@ export async function employees(mid: string): Promise<{ ok: true; list: Employee
   // Two people with the same name must never look alike in a list: the end of their Clover id is added.
   const count = new Map<string, number>();
   for (const e of list) count.set(e.name.trim().toLowerCase(), (count.get(e.name.trim().toLowerCase()) ?? 0) + 1);
-  return { ok: true, list: list.map((e) => ((count.get(e.name.trim().toLowerCase()) ?? 0) > 1 ? { ...e, name: `${e.name.trim()} (#${e.id.slice(-4)})` } : e)) };
+  const same = (e: { name: string }) => e.name.trim().replace(/\s+/g, ' ').toLowerCase();
+  const short = new Map<string, number>();
+  for (const e of list) short.set(`${same(e)}|${e.id.slice(-4)}`, (short.get(`${same(e)}|${e.id.slice(-4)}`) ?? 0) + 1);
+  // The last four characters, or the whole id when two homonyms also end alike.
+  return { ok: true, list: list.map((e) => ((count.get(e.name.trim().toLowerCase()) ?? 0) > 1 ? { ...e, name: `${e.name.trim()} (#${(short.get(`${same(e)}|${e.id.slice(-4)}`) ?? 0) > 1 ? e.id : e.id.slice(-4)})` } : e)) };
 }
 
 async function requireActiveEmployee(mid: string, employeeId: string): Promise<{ ok: true; name: string } | { ok: false; error: string }> {

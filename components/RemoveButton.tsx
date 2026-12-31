@@ -6,8 +6,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Lang } from '@/lib/core/i18n';
 
-export function RemoveButton({ url, label, confirm, done, lang, method = 'DELETE' }: {
+export function RemoveButton({ url, label, confirm, done, who, lang, method = 'DELETE' }: {
   url: string; label: string; confirm: string; done: string; lang: Lang; method?: 'DELETE' | 'POST';
+  /** An id (never a name) the page uses to say whom it was about. */
+  who?: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -21,6 +23,7 @@ export function RemoveButton({ url, label, confirm, done, lang, method = 'DELETE
     if (!res.ok) return setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
     const here = new URL(window.location.href);
     here.searchParams.set('fait', done);
+    if (who) here.searchParams.set('qui', who); else here.searchParams.delete('qui');
     here.searchParams.set('t', String(Date.now()));
     router.replace(here.pathname + here.search, { scroll: false });
     router.refresh();
