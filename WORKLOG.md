@@ -1,3 +1,4 @@
+- 2026-12-31 | PERSO (Claude cloud) | claude/conges-20261231 → PR brouillon | code écrit ; tests à Taktak | congés saisis par le gérant (sans motif), signalés dans les horaires et la copie de semaine | Taktak : tests et essai ; validation des textes
 - 2026-12-31 | PERSO (Claude cloud) | claude/journal-alertes-20261231 → PR #16 | code écrit ; tests à Taktak | main-d’œuvre et ventes jour par jour (Premium) | Taktak : tests et essai
 - 2026-12-31 | PERSO (Claude cloud) | claude/journal-alertes-20261231 | code écrit ; tests à Taktak | écran d’appareil /team ; retirer un quart prévu et copier la semaine précédente | Taktak : tests et essai
 - 2026-12-31 | PERSO (Claude cloud) | claude/journal-alertes-20261231 → PR brouillon | code écrit ; tests de finition à Taktak | journal des alertes à l’écran, réglage d’envoi, alerte « employé modifié » (webhook E) | Taktak : tests et essai ; oui du propriétaire avant fusion

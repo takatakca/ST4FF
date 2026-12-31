@@ -3,13 +3,14 @@
 import type { AppHooks } from '../hooks';
 import type { AppAction, AppSection, DeviceKind, TierFeatures } from '../nav';
 import { sweepMessages } from './messages';
+import { sweepLeave } from './leave';
 import { notifyAlerts, recordAll } from './notify';
 import { recordEmployeeChange, sweepJournal } from './journal';
 import { getMerchant, merchantTier } from '../clover/oauth';
 import { localDate } from '../core/time';
 
 export const hooks: AppHooks = {
-  async tick() { return { messagesRemoved: await sweepMessages(), alertsLogged: await recordAll(), alertsSent: await notifyAlerts(), logRemoved: await sweepJournal() }; },
+  async tick() { return { messagesRemoved: await sweepMessages(), alertsLogged: await recordAll(), alertsSent: await notifyAlerts(), logRemoved: await sweepJournal(), leaveRemoved: await sweepLeave() }; },
   // Employee added, changed or removed in Clover → a line in the VIP alert log.
   async onCloverEvent(e) {
     if (e.prefix === 'E' && merchantTier(await getMerchant(e.merchantId)) === 'vip') await recordEmployeeChange(e.merchantId, e.objectId, e.type, localDate(), e.ts);
@@ -22,6 +23,7 @@ export const sections: AppSection[] = [
   { slug: 'employees', parent: 'team', fr: 'Employés', en: 'Employees', icon: 'user', view: 'staff.view', hintFr: 'Lus dans Clover : nom et rôle.', hintEn: 'Read from Clover: name and role.' },
   { slug: 'wages', parent: 'team', fr: 'Taux horaires', en: 'Hourly wages', icon: 'money', view: 'staff.wages', hintFr: 'Clover ne garde pas les salaires : entrez-les ici.', hintEn: 'Clover does not keep wages: enter them here.' },
   { slug: 'schedule', parent: 'team', fr: 'Horaires planifiés', en: 'Planned schedule', icon: 'calendar', tier: 'premium', view: 'staff.schedule', hintFr: 'Les quarts prévus, comparés aux quarts réels.', hintEn: 'Planned shifts, compared with the real ones.' },
+  { slug: 'leave', parent: 'team', fr: 'Congés', en: 'Time off', icon: 'calendar', tier: 'premium', view: 'staff.schedule', hintFr: 'Qui est absent et quand, sans motif. Les horaires le signalent.', hintEn: 'Who is away and when, with no reason. Schedules flag it.' },
   { slug: 'messages', parent: 'team', fr: 'Messages', en: 'Messages', icon: 'chat', tier: 'premium', view: 'staff.read_messages', hintFr: 'Des mots courts à l’équipe, lus ici et sur les appareils.', hintEn: 'Short notes to the team, read here and on devices.' },
   { slug: 'alerts', fr: 'Alertes', en: 'Alerts', icon: 'megaphone', tier: 'vip', view: 'staff.view', hintFr: 'Retards, quarts non fermés, pauses à vérifier.', hintEn: 'Late arrivals, shifts left open, breaks to check.' },
   { slug: 'payroll', fr: 'Export de paie', en: 'Payroll export', icon: 'download', tier: 'vip', view: 'staff.wages', hintFr: 'Heures régulières et supplémentaires en fichier CSV.', hintEn: 'Regular and overtime hours as a CSV file.' },
@@ -48,6 +50,7 @@ export const tierFeatures: TierFeatures = {
     ['Main-d’œuvre en % des ventes Clover', 'Labour as a % of Clover sales'],
     ['Horaires planifiés comparés au réel', 'Planned schedules compared with the real ones'],
     ['Messages à l’équipe, lus au tableau de bord et sur les appareils', 'Team messages, read on the dashboard and on devices'],
+    ['Congés notés par le gérant, signalés dans les horaires', 'Time off noted by the manager, flagged in schedules'],
   ],
   vip: [
     ['Heures supplémentaires calculées selon vos règles', 'Overtime computed from your rules'],
