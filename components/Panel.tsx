@@ -59,13 +59,16 @@ async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   const costKnown = r.rows.some((x) => x.costCents !== null);
   const pct = premium && costKnown && r.salesCents ? Math.round((r.costCents / r.salesCents) * 1000) / 10 : null;
   const showCost = ctx.can('staff.wages');
+  // People who worked but have no wage: the cost and the % are then lower than the truth, and the screen says it.
+  const missing = r.rows.filter((x) => x.hours > 0 && x.costCents === null).length;
   return (
     <>
       <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app" />
+      {showCost && costKnown && missing > 0 && <Banner tone="warn">{pick(lang, `Coût partiel : ${missing} employé(s) sans taux horaire. Le coût et le % sont plus bas que la réalité.`, `Partial cost: ${missing} employee(s) without a wage. Cost and % are lower than reality.`)} <a href="/app/wages">{pick(lang, 'Entrer les taux', 'Enter the wages')}</a></Banner>}
       <div className="grid">
         <Stat label={pick(lang, 'Heures', 'Hours')} value={r.totalHours.toFixed(1)} note={`${r.rows.length} ${pick(lang, 'employés', 'employees')}`} />
-        {showCost && <Stat label={pick(lang, 'Coût de main-d’œuvre', 'Labour cost')} value={costKnown ? money(r.costCents, lang) : '—'} note={costKnown ? pick(lang, 'selon les taux entrés', 'from the wages entered') : <a href="/app/wages">{pick(lang, 'Entrez les taux horaires', 'Enter the hourly wages')}</a>} />}
-        {premium && showCost && <Stat label={pick(lang, '% des ventes', '% of sales')} value={pct === null ? '—' : `${pct} %`} tone={pct !== null && pct > 35 ? 'warn' : undefined} note={r.salesCents === null ? '' : `${pick(lang, 'ventes', 'sales')} ${money(r.salesCents, lang)}`} />}
+        {showCost && <Stat label={pick(lang, 'Coût de main-d’œuvre', 'Labour cost')} value={costKnown ? money(r.costCents, lang) : '—'} note={costKnown ? (missing ? pick(lang, 'partiel', 'partial') : pick(lang, 'selon les taux entrés', 'from the wages entered')) : <a href="/app/wages">{pick(lang, 'Entrez les taux horaires', 'Enter the hourly wages')}</a>} />}
+        {premium && showCost && <Stat label={pick(lang, '% des ventes', '% of sales')} value={pct === null ? '—' : `${missing ? '≥ ' : ''}${pct} %`} tone={pct !== null && pct > 35 ? 'warn' : undefined} note={r.salesCents === null ? '' : `${pick(lang, 'ventes', 'sales')} ${money(r.salesCents, lang)}`} />}
         <Stat label={pick(lang, 'Quarts ouverts', 'Open shifts')} value={r.rows.filter((x) => x.open).length} tone={r.rows.some((x) => x.longOpen) ? 'stop' : undefined} />
       </div>
       <Card title={pick(lang, 'Heures par employé', 'Hours per employee')} icon="chart">
@@ -76,7 +79,7 @@ async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
           <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Jour', 'Day')}</th><th className="right">{pick(lang, 'Heures', 'Hours')}</th><th className="right">{pick(lang, 'Coût', 'Cost')}</th><th className="right">{pick(lang, 'Ventes', 'Sales')}</th><th className="right">%</th></tr></thead>
             <tbody>{r.days.map((d) => {
               const share = d.costCents !== null && d.salesCents ? Math.round((d.costCents / d.salesCents) * 1000) / 10 : null;
-              return <tr key={d.date}><td className="nowrap">{new Date(`${d.date}T12:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-CA' : 'fr-CA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}</td><td className="right">{d.hours ? d.hours.toFixed(2) : '—'}</td><td className="right">{d.costCents === null ? '—' : money(d.costCents, lang)}</td><td className="right">{d.salesCents === null ? '—' : money(d.salesCents, lang)}</td><td className="right">{share === null ? '—' : <Badge tone={share > 35 ? 'warn' : 'ok'}>{share} %</Badge>}</td></tr>;
+              return <tr key={d.date}><td className="nowrap">{new Date(`${d.date}T12:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-CA' : 'fr-CA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}</td><td className="right">{d.hours ? d.hours.toFixed(2) : '—'}</td><td className="right">{d.costCents === null ? '—' : money(d.costCents, lang)}{d.missingWages > 0 && d.costCents !== null && <div className="muted small">{pick(lang, 'partiel', 'partial')}</div>}</td><td className="right">{d.salesCents === null ? '—' : money(d.salesCents, lang)}</td><td className="right">{share === null ? '—' : <Badge tone={d.missingWages ? 'plain' : share > 35 ? 'warn' : 'ok'}>{d.missingWages ? '≥ ' : ''}{share} %</Badge>}</td></tr>;
             })}</tbody></table></div>
         </Card>
       )}
