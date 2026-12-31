@@ -16,7 +16,7 @@ export async function LocationsScreen({ merchantId, lang }: { merchantId: string
       <Card title={t('Ajouter un emplacement', 'Add a location')} icon="plus">
         <ApiForm action="/api/staff/locations" lang={lang} fields={[{ name: 'name', label: t('Nom', 'Name'), required: true }]} submit={t('Ajouter', 'Add')} done={t('Emplacement ajouté.', 'Location added.')} />
       </Card>
-      {list.length === 0 ? <Card title={t('Emplacements', 'Locations')} icon="store"><Empty icon="store">{t('Aucun emplacement saisi.', 'No location entered.')}</Empty></Card> : list.map((l) => (
+      {list.length === 0 ? <Card title={t('Emplacements', 'Locations')} icon="store"><Empty icon="store">{t('Aucun emplacement saisi. Ajoutez le premier ci-dessus.', 'No location entered. Add the first one above.')}</Empty></Card> : list.map((l) => (
         <div key={l.id} style={{ overflowWrap: 'anywhere' }}><Card title={l.name} icon="store" right={<span style={{ whiteSpace: 'nowrap' }}><RevokeButton url={`/api/staff/locations?id=${l.id}`} label={t('Retirer', 'Remove')} confirm={t(`Retirer « ${l.name} » ?`, `Remove “${l.name}”?`)} /></span>} sub={t('Rôle minimal souhaité pour chaque action.', 'Lowest role wished for each action.')}>
           <ApiForm action={`/api/staff/locations?card=${l.id}`} method="PUT" lang={lang} extra={{ id: l.id }}
             fields={actions.filter((a) => a.key !== 'staff.locations').map((a) => ({ name: a.key, label: pick(lang, a.fr, a.en), type: 'select' as const, options, defaultValue: l.min[a.key] ?? 'general' }))}
