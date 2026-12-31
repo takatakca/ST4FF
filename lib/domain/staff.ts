@@ -14,7 +14,7 @@ import { shiftSales, type ShiftInput, type ShiftSales } from './shift-sales';
 
 export interface Employee { id: string; name: string; role: string | null; wageCents: number | null }
 export interface ShiftRow { employeeId: string; name: string; role: string | null; hours: number; shifts: number; open: boolean; longOpen: boolean; costCents: number | null; plannedHours: number; regularHours: number; overtimeHours: number; payCents: number | null }
-export interface DayRow { date: string; hours: number; costCents: number | null; salesCents: number | null }
+export interface DayRow { date: string; hours: number; costCents: number | null; salesCents: number | null; missingWages: number }
 export interface Alert { kind: 'open' | 'late' | 'break'; employeeId: string; name: string; date: string; minutes: number }
 export interface Planned { id: string; employeeId: string; date: string; start: string; end: string }
 export const WAGES = 'wages';
@@ -88,7 +88,7 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(`${from}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i);
     const date = d.toISOString().slice(0, 10);
-    return { date, range: localDayRange(date), hours: 0, cost: null as number | null };
+    return { date, range: localDayRange(date), hours: 0, cost: null as number | null, missing: 0 };
   }).filter((d) => d.date <= to);
   for (const emp of e.list) {
     const shiftResult = await shiftsOf(mid, emp.id, start);
@@ -100,6 +100,7 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
     for (const day of days) {
       const h = shifts.reduce((t, s) => t + shiftHours(s, day.range[0], day.range[1], now), 0);
       day.hours += h;
+      if (h && emp.wageCents === null) day.missing++;
       if (h && emp.wageCents !== null) day.cost = (day.cost ?? 0) + h * emp.wageCents;
     }
     const open = shifts.some((s) => !shiftEnd(s));
@@ -126,7 +127,7 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
   const salesCents = pay.ok ? pay.items.filter((p) => !p.result || p.result === 'SUCCESS').reduce((t, p) => t + (Number(p.amount) || 0) - (Number(p.taxAmount) || 0), 0) : null;
   const net = (p: any) => (Number(p.amount) || 0) - (Number(p.taxAmount) || 0);
   const byDay: DayRow[] = days.map((d) => ({
-    date: d.date, hours: Math.round(d.hours * 100) / 100, costCents: d.cost === null ? null : Math.round(d.cost),
+    date: d.date, missingWages: d.missing, hours: Math.round(d.hours * 100) / 100, costCents: d.cost === null ? null : Math.round(d.cost),
     salesCents: pay.ok ? pay.items.filter((p) => (!p.result || p.result === 'SUCCESS') && Number(p.createdTime) >= d.range[0] && Number(p.createdTime) < d.range[1]).reduce((t, p) => t + net(p), 0) : null,
   }));
   const paid = pay.ok ? pay.items.filter((p) => !p.result || p.result === 'SUCCESS').map((p) => ({ at: Number(p.createdTime), netCents: net(p) })) : null;
