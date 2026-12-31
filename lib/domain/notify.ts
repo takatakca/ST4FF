@@ -4,6 +4,7 @@ import { getMerchant, listMerchants, merchantTier } from '../clover/oauth';
 import { getStore } from '../core/store';
 import { localDate } from '../core/time';
 import { emitSuite, suiteConfig } from '../suite';
+import { recordAlerts } from './journal';
 import { getRules } from './rules';
 import { weekOf, weekReport, type Alert } from './staff';
 
@@ -17,6 +18,18 @@ export async function claimNew(mid: string, alerts: Alert[]): Promise<{ open: nu
     counts[a.kind]++; counts.total++;
   }
   return counts;
+}
+
+/** Scheduled task: write this week's alerts of every VIP merchant to the alert log. */
+export async function recordAll(): Promise<{ added: number }> {
+  let added = 0;
+  const week = weekOf(localDate());
+  for (const { merchantId } of await listMerchants()) {
+    if (merchantTier(await getMerchant(merchantId)) !== 'vip') continue;
+    const r = await weekReport(merchantId, week.from, week.to);
+    if (r.ok) added += await recordAlerts(merchantId, r.alerts);
+  }
+  return { added };
 }
 
 export async function notifyAlerts(): Promise<{ merchants: number }> {

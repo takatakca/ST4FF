@@ -3,10 +3,17 @@
 import type { AppHooks } from '../hooks';
 import type { AppAction, AppSection, DeviceKind, TierFeatures } from '../nav';
 import { sweepMessages } from './messages';
-import { notifyAlerts } from './notify';
+import { notifyAlerts, recordAll } from './notify';
+import { recordEmployeeChange, sweepJournal } from './journal';
+import { getMerchant, merchantTier } from '../clover/oauth';
+import { localDate } from '../core/time';
 
 export const hooks: AppHooks = {
-  async tick() { return { messagesRemoved: await sweepMessages(), alertsSent: await notifyAlerts() }; },
+  async tick() { return { messagesRemoved: await sweepMessages(), alertsLogged: await recordAll(), alertsSent: await notifyAlerts(), logRemoved: await sweepJournal() }; },
+  // Employee added, changed or removed in Clover → a line in the VIP alert log.
+  async onCloverEvent(e) {
+    if (e.prefix === 'E' && merchantTier(await getMerchant(e.merchantId)) === 'vip') await recordEmployeeChange(e.merchantId, e.objectId, e.type, localDate(), e.ts);
+  },
 };
 
 export const sections: AppSection[] = [
@@ -46,5 +53,6 @@ export const tierFeatures: TierFeatures = {
     ['Heures supplémentaires calculées selon vos règles', 'Overtime computed from your rules'],
     ['Alertes à l’écran : retard, quart non fermé, pause à vérifier', 'On-screen alerts: late, shift left open, break to check'],
     ['Export de paie en CSV', 'Payroll export as CSV'],
+    ['Journal des alertes, dont les employés modifiés dans Clover', 'Alert log, including employees changed in Clover'],
   ],
 };

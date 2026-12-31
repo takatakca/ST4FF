@@ -128,3 +128,29 @@ export async function planShift(mid: string, p: { employeeId?: unknown; date?: u
   await getStore().put(PLANNED, planned.id, mid, planned, new Date(`${date}T12:00:00Z`).toISOString());
   return { ok: true, planned };
 }
+
+export async function removeShift(mid: string, id: string): Promise<boolean> {
+  if (readOnlyMerchants().has(mid)) return false;
+  const d = await getStore().get<Planned>(PLANNED, id);
+  if (!d || d.merchantId !== mid) return false;
+  await getStore().remove(PLANNED, id);
+  return true;
+}
+
+/** Copy the planned shifts of the week before \`from\` into the week starting \`from\`; identical shifts are not doubled. */
+export async function copyWeek(mid: string, from: string): Promise<{ ok: true; added: number; skipped: number } | { ok: false; error: string }> {
+  const prev = weekOf(from, -1);
+  const all = (await getStore().list<Planned>(PLANNED, { merchantId: mid, limit: 5000 })).map((d) => d.data);
+  const target = weekOf(from);
+  const same = (p: Planned) => `${p.employeeId}|${p.date}|${p.start}|${p.end}`;
+  const existing = new Set(all.filter((p) => p.date >= target.from && p.date <= target.to).map(same));
+  let added = 0; let skipped = 0;
+  for (const p of all.filter((x) => x.date >= prev.from && x.date <= prev.to)) {
+    const d = new Date(`${p.date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 7);
+    const next = { ...p, date: d.toISOString().slice(0, 10) };
+    if (existing.has(same(next))) { skipped++; continue; }
+    const r = await planShift(mid, next); // same checks as a shift typed by hand (active employee, length)
+    if (r.ok) added++; else skipped++;
+  }
+  return { ok: true, added, skipped };
+}
