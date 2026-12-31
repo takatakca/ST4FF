@@ -3,7 +3,7 @@
 // The team device screen: paste the device key once, then the team's messages show and refresh every minute.
 // The key stays on this device only; revoking it in Account → Devices cuts the screen off.
 import { dayLabel } from '@/lib/domain/format';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent, useRef } from 'react';
 
 interface Msg { id: string; text: string; author: string; at: string }
 interface Day { date: string; shifts: Array<{ name: string; start: string; end: string; off: boolean }>; off: string[] }
@@ -41,6 +41,10 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
     return () => clearInterval(id);
   }, [key, load]);
 
+  // The form or the button used disappears on connect/disconnect: keep the keyboard on the page title.
+  const title = useRef<HTMLHeadingElement>(null);
+  const was = useRef<boolean | null>(null);
+  useEffect(() => { const on = !!key; if (was.current !== null && was.current !== on) title.current?.focus(); was.current = on; }, [key]);
   function connect(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const v = String(new FormData(e.currentTarget).get('key') ?? '').trim();
@@ -50,7 +54,7 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
 
   return (
     <main style={{ maxWidth: 720, margin: '0 auto', padding: 20 }}>
-      <h1>{t('Équipe', 'Team')}</h1>
+      <h1 ref={title} tabIndex={-1}>{t('Équipe', 'Team')}</h1>
       {error && <p className="banner banner-warn" role="alert">{error}</p>}
       {!key ? (
         <form onSubmit={connect} className="api-form">
