@@ -4,6 +4,9 @@ import type { PageCtx } from '@/lib/core/page';
 import { localDate } from '@/lib/core/time';
 import { getRules } from '@/lib/domain/rules';
 import { say } from '@/lib/domain/errors';
+import { matches, param, type Query } from '@/lib/domain/search';
+import { ListTools } from './ListTools';
+import { PrintButton } from './PrintButton';
 import { teamWeek } from '@/lib/domain/team-week';
 import { dayLabel, duration, num, roleName } from '@/lib/domain/format';
 import { appTimeZone } from '@/lib/core/time';
@@ -30,14 +33,14 @@ export async function Panel({ ctx, section, query }: { ctx: PageCtx; section: st
   switch (section) {
     // Hours and wages are computed only for the roles allowed to see them; the others get the schedule.
     case '': return ctx.can('staff.view') ? <Week ctx={ctx} offset={weekParam(query)} /> : <MyWeek ctx={ctx} />;
-    case 'employees': return <Employees ctx={ctx} />;
+    case 'employees': return <Employees ctx={ctx} query={query} />;
     case 'wages': return <Wages ctx={ctx} />;
-    case 'schedule': return <Schedule ctx={ctx} offset={weekParam(query, WEEKS_AHEAD)} />;
-    case 'messages': return <Messages ctx={ctx} />;
+    case 'schedule': return <Schedule ctx={ctx} offset={weekParam(query, WEEKS_AHEAD)} query={query} />;
+    case 'messages': return <Messages ctx={ctx} query={query} />;
     case 'leave': return <TimeOff ctx={ctx} />;
-    case 'alerts': return <Alerts ctx={ctx} />;
+    case 'alerts': return <Alerts ctx={ctx} query={query} />;
     case 'payroll': { const p = period(query?.week, query?.weeks); return <Payroll ctx={ctx} offset={p.offset} weeks={p.weeks} />; }
-    case 'outbox': return <Outbox ctx={ctx} />;
+    case 'outbox': return <Outbox ctx={ctx} query={query} />;
     case 'locations': return <LocationsScreen merchantId={ctx.merchantId!} lang={ctx.lang} />;
     default: return null;
   }
@@ -91,6 +94,7 @@ async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   return (
     <>
       <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app" />
+      {r.rows.length > 0 && <PrintButton label={pick(lang, 'Imprimer le résumé', 'Print the summary')} />}
       {showCost && costKnown && missing > 0 && <Banner tone="warn">{pick(lang, `Coût partiel : ${missing} employé(s) sans taux horaire. Le coût et le % sont plus bas que la réalité.`, `Partial cost: ${missing} employee(s) without a wage. Cost and % are lower than reality.`)} <a href="/app/wages">{pick(lang, 'Entrer les taux', 'Enter the wages')}</a></Banner>}
       <div className="grid">
         <Stat label={pick(lang, 'Heures', 'Hours')} value={num(lang, r.totalHours)} note={`${r.rows.length} ${pick(lang, r.rows.length > 1 ? 'employés' : 'employé', r.rows.length === 1 ? 'employee' : 'employees')}`} />
@@ -122,10 +126,12 @@ async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   );
 }
 
-async function Messages({ ctx }: { ctx: PageCtx }) {
+async function Messages({ ctx, query }: { ctx: PageCtx; query?: Query }) {
   const { lang, merchantId } = ctx;
   const all = await listMessages(merchantId!, 10_000);
-  const list = all.slice(0, 50);
+  const q = param(query, 'q');
+  const found = all.filter((m) => matches(q, m.text, m.author));
+  const list = found.slice(0, 50);
   const canPost = ctx.can('staff.post_messages');
   return (
     <>
@@ -135,9 +141,10 @@ async function Messages({ ctx }: { ctx: PageCtx }) {
         </Card>
       )}
       {ctx.can('account.devices') && <p className="muted small">{pick(lang, 'Sur un appareil du commerce : ouvrez ', 'On a store device: open ')}<a href="/team">/team</a>{pick(lang, ' et collez une clé créée dans ', ' and paste a key made in ')}<a href="/app/account/devices">{pick(lang, 'Compte → Appareils', 'Account → Devices')}</a>.</p>}
+      {all.length > 0 && <ListTools lang={lang} path="/app/messages" q={q} placeholder={pick(lang, 'Mot ou auteur', 'Word or author')} found={found.length} total={all.length} />}
       <Card title={pick(lang, 'Messages', 'Messages')} icon="list" right={<Badge>{all.length}</Badge>}>
-        {list.length === 0 ? <Empty icon="chat">{pick(lang, 'Aucun message.', 'No message.')}</Empty> : (
-          <><div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td style={{ overflowWrap: 'anywhere' }}>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: appTimeZone(), dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RevokeButton url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce message pour toute l’équipe ?', 'Remove this message for the whole team?')} /></td>}</tr>)}</tbody></table></div>{all.length > list.length && <p className="muted small">{pick(lang, `Les ${list.length} plus récents sur ${all.length} sont affichés.`, `Showing the ${list.length} most recent of ${all.length}.`)}</p>}</>
+        {all.length === 0 ? <Empty icon="chat">{pick(lang, 'Aucun message.', 'No message.')}</Empty> : found.length === 0 ? <Empty icon="chat">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : (
+          <><div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td style={{ overflowWrap: 'anywhere' }}>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: appTimeZone(), dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RevokeButton url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce message pour toute l’équipe ?', 'Remove this message for the whole team?')} /></td>}</tr>)}</tbody></table></div>{found.length > list.length && <p className="muted small">{pick(lang, `Les ${list.length} plus récents sur ${found.length} sont affichés.`, `Showing the ${list.length} most recent of ${found.length}.`)}</p>}</>
         )}
       </Card>
     </>
@@ -169,7 +176,7 @@ async function TimeOff({ ctx }: { ctx: PageCtx }) {
   );
 }
 
-async function Alerts({ ctx }: { ctx: PageCtx }) {
+async function Alerts({ ctx, query }: { ctx: PageCtx; query?: Query }) {
   const { lang, merchantId } = ctx;
   const w = weekOf(localDate(), 0);
   const [r, rules, roster] = await Promise.all([weekReport(merchantId!, w.from, w.to), getRules(merchantId!), employees(merchantId!)]);
@@ -183,7 +190,7 @@ async function Alerts({ ctx }: { ctx: PageCtx }) {
           <div className="table-wrap"><table><tbody>{r.alerts.map((a, i) => <tr key={i}><td style={{ overflowWrap: 'anywhere' }}><Badge tone={a.kind === 'open' ? 'stop' : 'warn'}>{label[a.kind]}</Badge><div className="muted small">{dayLabel(lang, a.date)} · {a.name}</div></td><td className="right nowrap">{duration(lang, a.minutes)}</td></tr>)}</tbody></table></div>
         )}
       </Card>
-      <AlertLog merchantId={merchantId!} lang={lang} names={names} />
+      <AlertLog query={query} merchantId={merchantId!} lang={lang} names={names} />
       {ctx.can('staff.wages') && <AlertSettings merchantId={merchantId!} lang={lang} />}
       {ctx.can('staff.wages') && (
         <Card title={pick(lang, 'Règles', 'Rules')} icon="shield" sub={pick(lang, 'Valeurs de départ tirées des normes générales du Québec ; des exceptions existent. À vérifier pour votre commerce.', 'Starting values from Québec general standards; exceptions exist. Check them for your business.')}>
@@ -200,9 +207,9 @@ async function Alerts({ ctx }: { ctx: PageCtx }) {
   );
 }
 
-async function Outbox({ ctx }: { ctx: PageCtx }) {
+async function Outbox({ ctx, query }: { ctx: PageCtx; query?: Query }) {
   const roster = await employees(ctx.merchantId!);
-  return <OutboxScreen merchantId={ctx.merchantId!} lang={ctx.lang} names={new Map((roster.ok ? roster.list : []).map((x) => [x.id, x.name]))} />;
+  return <OutboxScreen query={query} merchantId={ctx.merchantId!} lang={ctx.lang} names={new Map((roster.ok ? roster.list : []).map((x) => [x.id, x.name]))} />;
 }
 
 async function Payroll({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; weeks: number }) {
@@ -259,19 +266,24 @@ function NoStaff({ lang }: { lang: 'fr' | 'en' }) {
   return <Empty icon="users">{pick(lang, 'Aucun employé dans Clover. Ajoutez-en dans Clover → Employés, puis revenez ici.', 'No employee in Clover. Add some in Clover → Employees, then come back.')}</Empty>;
 }
 
-async function Employees({ ctx }: { ctx: PageCtx }) {
+async function Employees({ ctx, query }: { ctx: PageCtx; query?: Query }) {
   const { lang, merchantId } = ctx;
   const e = await employees(merchantId!);
   if (!e.ok) return <Banner tone="warn">{say(ctx.lang, e.error)}</Banner>;
+  const q = param(query, 'q');
+  const found = e.list.filter((x) => matches(q, x.name, roleName(lang, x.role))).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   return (
+    <>
+    {e.list.length > 0 && <ListTools lang={lang} path="/app/employees" q={q} placeholder={pick(lang, 'Nom ou rôle', 'Name or role')} found={found.length} total={e.list.length} />}
     <Card title={pick(lang, 'Employés dans Clover', 'Employees in Clover')} icon="users" right={<Badge>{e.list.length}</Badge>} sub={pick(lang, 'Pour ajouter ou retirer un employé : Clover → Employés.', 'To add or remove an employee: Clover → Employees.')}>
-      {e.list.length === 0 ? <Empty icon="users">{pick(lang, 'Aucun employé dans Clover.', 'No employee in Clover.')}</Empty> : (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{e.list.map((x) => <li key={x.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid rgba(255,255,255,.08)' }}>
+      {e.list.length === 0 ? <Empty icon="users">{pick(lang, 'Aucun employé dans Clover.', 'No employee in Clover.')}</Empty> : found.length === 0 ? <Empty icon="users">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : (
+        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{found.map((x) => <li key={x.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid rgba(255,255,255,.08)' }}>
           <div style={{ flex: '1 1 150px', minWidth: 0 , overflowWrap: 'anywhere' }}>{x.name}<div className="muted small">{roleName(lang, x.role)}</div></div>
           {ctx.can('staff.wages') && <div style={{ marginLeft: 'auto' }}>{x.wageCents === null ? <span className="muted">{pick(lang, 'Taux non entré', 'No wage entered')}</span> : `${money(x.wageCents, lang)}/h`}</div>}
         </li>)}</ul>
       )}
     </Card>
+    </>
   );
 }
 
@@ -293,20 +305,25 @@ async function Wages({ ctx }: { ctx: PageCtx }) {
   );
 }
 
-async function Schedule({ ctx, offset }: { ctx: PageCtx; offset: number }) {
+async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; query?: Query }) {
   const { lang, merchantId } = ctx;
   const w = weekOf(localDate(), offset);
   const [e, list, leave] = await Promise.all([employees(merchantId!), listPlanned(merchantId!, w.from, w.to), listLeave(merchantId!)]);
   const names = new Map((e.ok ? e.list : []).map((x) => [x.id, x.name]));
   const week = list.filter((p) => p.date >= w.from && p.date <= w.to).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
+  const q = param(query, 'q');
+  const found = week.filter((p) => matches(q, names.get(p.employeeId) ?? p.employeeId));
   return (
     <>
       <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app/schedule" ahead={WEEKS_AHEAD} />
-      <Card title={pick(lang, 'Quarts prévus', 'Planned shifts')} icon="calendar" right={<Badge>{num(lang, week.reduce((s, p) => s + plannedLength(p), 0))} h</Badge>}>
-        {week.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine.', 'No shift planned this week.')}</Empty> : (
-          <div className="table-wrap"><table><tbody>{week.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? p.employeeId}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RevokeButton url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le quart du ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove the ${dayLabel(lang, p.date)} shift, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
+      {week.length > 0 && <ListTools lang={lang} path="/app/schedule" keep={offset ? { week: String(offset) } : {}} q={q} placeholder={pick(lang, 'Nom de l’employé', 'Employee name')} found={found.length} total={week.length} />}
+      {week.length > 0 && <PrintButton label={pick(lang, 'Imprimer l’horaire', 'Print the schedule')} />}
+      <Card title={pick(lang, 'Quarts prévus', 'Planned shifts')} icon="calendar" right={<Badge>{num(lang, found.reduce((s, p) => s + plannedLength(p), 0))} h</Badge>} sub={`${dayLabel(lang, w.from)} → ${dayLabel(lang, w.to)}`}>
+        {week.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine.', 'No shift planned this week.')}</Empty> : found.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : (
+          <div className="table-wrap"><table><tbody>{found.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? p.employeeId}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RevokeButton url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le quart du ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove the ${dayLabel(lang, p.date)} shift, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
         )}
       </Card>
+      <div className="no-print">
       <Card title={pick(lang, 'Copier la semaine précédente', 'Copy the previous week')} icon="repeat" sub={pick(lang, `Semaine visée : ${dayLabel(lang, w.from)} · les quarts identiques ne sont pas doublés.`, `Target week: ${dayLabel(lang, w.from)} · identical shifts are not doubled.`)}>
         <ApiForm action="/api/staff/schedule" fields={[]} extra={{ copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s), {onLeave} pendant un congé.', '{added} shift(s) copied, {skipped} skipped, {onLeave} during time off.')} lang={lang} />
       </Card>
@@ -318,6 +335,7 @@ async function Schedule({ ctx, offset }: { ctx: PageCtx; offset: number }) {
           { name: 'end', label: pick(lang, 'Fin (HH:MM)', 'End (HH:MM)'), required: true, placeholder: '19:00' },
         ]} submit={pick(lang, 'Ajouter', 'Add')} lang={lang} result={pick(lang, '{onLeave?Quart ajouté. Attention : cet employé est en congé ce jour-là.|Quart ajouté.}', '{onLeave?Shift added. Warning: this employee is off that day.|Shift added.}')} />}
       </Card>
+      </div>
     </>
   );
 }
