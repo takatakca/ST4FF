@@ -19,7 +19,7 @@ The merchant (the employer) who installs ST4FF is responsible for its employees�
 - **Entered in ST4FF**: hourly wage per employee, planned shifts, calculation rules, team messages (and their author’s name).
 - **Person opening the app**: Clover ID, name and role, in a 7-day session cookie.
 - **Activity log**: who did which sensitive action, and when.
-- **Devices**: device name and a fingerprint of its key.
+- **Devices**: device name and a fingerprint of its key. A team device shows the messages and the week’s schedule (first names, hours, time off), with no wage and no reason.
 - **Sales**: Clover payment amounts, for the labour percentage.
 
 ST4FF does no time clocking and collects no location, health information, job applications or card numbers.

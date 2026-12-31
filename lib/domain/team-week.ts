@@ -1,0 +1,38 @@
+// Premium — the week's planned schedule as shown on a team device: first names, days, hours and "off".
+// Never wages, Clover IDs or reasons.
+import { getStore } from '../core/store';
+import { localDate } from '../core/time';
+import { listLeave } from './leave';
+import { employees, PLANNED, weekOf, type Planned } from './staff';
+
+export interface TeamDay { date: string; shifts: Array<{ name: string; start: string; end: string; off: boolean }>; off: string[] }
+
+/** First name, with the initial of the last name when two people share the first one. */
+export function shortNames(list: Array<{ id: string; name: string }>): Map<string, string> {
+  const parts = list.map((e) => ({ id: e.id, words: e.name.trim().split(/\s+/) }));
+  const count = new Map<string, number>();
+  for (const p of parts) count.set(p.words[0].toLowerCase(), (count.get(p.words[0].toLowerCase()) ?? 0) + 1);
+  return new Map(parts.map((p) => [p.id, (count.get(p.words[0].toLowerCase()) ?? 0) > 1 && p.words.length > 1 ? `${p.words[0]} ${p.words[p.words.length - 1][0]}.` : p.words[0]]));
+}
+
+export async function teamWeek(mid: string): Promise<{ ok: true; from: string; to: string; days: TeamDay[] } | { ok: false; error: string }> {
+  const roster = await employees(mid);
+  if (!roster.ok) return { ok: false, error: roster.error };
+  const names = shortNames(roster.list);
+  const w = weekOf(localDate());
+  const planned = (await getStore().list<Planned>(PLANNED, { merchantId: mid, limit: 5000 })).map((d) => d.data);
+  const leave = await listLeave(mid);
+  const days: TeamDay[] = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(`${w.from}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i);
+    const date = d.toISOString().slice(0, 10);
+    // People no longer active in Clover are left out.
+    const away = new Set(leave.filter((l) => l.from <= date && date <= l.to && names.has(l.employeeId)).map((l) => l.employeeId));
+    const shifts = planned.filter((p) => p.date === date && names.has(p.employeeId)).sort((a, b) => a.start.localeCompare(b.start));
+    return {
+      date,
+      shifts: shifts.map((p) => ({ name: names.get(p.employeeId)!, start: p.start, end: p.end, off: away.has(p.employeeId) })),
+      off: [...away].filter((id) => !shifts.some((p) => p.employeeId === id)).map((id) => names.get(id)!).sort(),
+    };
+  });
+  return { ok: true, ...w, days };
+}
