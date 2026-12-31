@@ -4,15 +4,15 @@
 import { getStore } from '../core/store';
 import { readOnlyMerchants } from '../app';
 
-export interface Rules { weekHours: number; multiplier: number; breakAfterHours: number; lateGraceMinutes: number }
-export const DEFAULT_RULES: Rules = { weekHours: 40, multiplier: 1.5, breakAfterHours: 5, lateGraceMinutes: 10 };
+export interface Rules { weekHours: number; multiplier: number; breakAfterHours: number; lateGraceMinutes: number; notify: number }
+export const DEFAULT_RULES: Rules = { weekHours: 40, multiplier: 1.5, breakAfterHours: 5, lateGraceMinutes: 10, notify: 0 };
 const key = (mid: string) => `m:${mid}:st4ff:rules`;
 
 export async function getRules(mid: string): Promise<Rules> {
   return { ...DEFAULT_RULES, ...((await getStore().getKv<Partial<Rules>>(key(mid))) ?? {}) };
 }
 
-const LIMITS: Record<keyof Rules, [number, number]> = { weekHours: [1, 80], multiplier: [1, 3], breakAfterHours: [1, 12], lateGraceMinutes: [0, 120] };
+const LIMITS: Record<keyof Rules, [number, number]> = { weekHours: [1, 80], multiplier: [1, 3], breakAfterHours: [1, 12], lateGraceMinutes: [0, 120], notify: [0, 1] };
 
 export async function saveRules(mid: string, input: Record<string, unknown>): Promise<{ ok: true; rules: Rules } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
@@ -20,7 +20,7 @@ export async function saveRules(mid: string, input: Record<string, unknown>): Pr
   for (const k of Object.keys(LIMITS) as Array<keyof Rules>) {
     if (input[k] === undefined || input[k] === '') continue;
     const v = Number(input[k]); const [min, max] = LIMITS[k];
-    if (!Number.isFinite(v) || v < min || v > max) return { ok: false, error: `${k}: ${min} to ${max}.` };
+    if (!Number.isFinite(v) || v < min || v > max || (k === 'notify' && !Number.isInteger(v))) return { ok: false, error: `${k}: ${min} to ${max}.` };
     next[k] = v;
   }
   await getStore().setKv(key(mid), next);

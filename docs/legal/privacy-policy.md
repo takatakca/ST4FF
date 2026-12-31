@@ -37,7 +37,7 @@ Compute hours, overtime and labour cost; compare with the plan; flag late arriva
 
 ## Sharing and hosting
 
-Data is kept in the database of the ST4FF server operated by TAKATAK; employees, shifts and payments stay with Clover. If the TAKATAK Food Hub link is on, the business ID and the app’s address are sent to it. *(Host and hosting country to be confirmed before publication.)*
+Data is kept in the database of the ST4FF server operated by TAKATAK; employees, shifts and payments stay with Clover. If the TAKATAK Food Hub link is on, the business ID and the app’s address are sent to it. If the merchant turns alert reporting on, the number of alerts by type and the week are sent too, with no employee name or ID. *(Host and hosting country to be confirmed before publication.)*
 
 ## Security
 

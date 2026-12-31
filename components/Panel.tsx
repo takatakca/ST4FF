@@ -112,6 +112,7 @@ async function Alerts({ ctx }: { ctx: PageCtx }) {
             { name: 'multiplier', label: pick(lang, 'Taux des heures sup.', 'Overtime rate'), type: 'number', defaultValue: String(rules.multiplier) },
             { name: 'breakAfterHours', label: pick(lang, 'Pause après (h)', 'Break after (h)'), type: 'number', defaultValue: String(rules.breakAfterHours) },
             { name: 'lateGraceMinutes', label: pick(lang, 'Tolérance de retard (min)', 'Late grace (min)'), type: 'number', defaultValue: String(rules.lateGraceMinutes) },
+            { name: 'notify', label: pick(lang, 'Signaler à la Suite TAKATAK (sans noms)', 'Tell the TAKATAK Suite (no names)'), type: 'select', defaultValue: String(rules.notify), options: [{ value: '0', label: pick(lang, 'Non', 'No') }, { value: '1', label: pick(lang, 'Oui', 'Yes') }] },
           ]} submit={pick(lang, 'Enregistrer', 'Save')} done={pick(lang, 'Règles enregistrées.', 'Rules saved.')} />
         </Card>
       )}
