@@ -1,4 +1,5 @@
 import { pick, type Lang } from '@/lib/core/i18n';
+import { dayLabel } from '@/lib/domain/format';
 import { channels, getWatch, listEntries, type ChannelState, type Kind } from '@/lib/domain/journal';
 import { ApiForm } from './ApiForm';
 import { RevokeButton } from './RevokeButton';
@@ -20,11 +21,8 @@ export async function AlertLog({ merchantId, lang, names }: { merchantId: string
       sub={pick(lang, 'Gardé 90 jours. Rempli par la vérification automatique, le bouton ci-dessous et les changements d’employés reçus de Clover.', 'Kept 90 days. Filled by the scheduled check, the button below and employee changes received from Clover.')}>
       <RevokeButton url="/api/staff/alerts" method="POST" label={pick(lang, 'Vérifier maintenant', 'Check now')} />
       {list.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune alerte enregistrée.', 'No alert recorded.')}</Empty> : (
-        <div className="table-wrap"><table><thead><tr><th>Date</th><th>{pick(lang, 'Employé', 'Employee')}</th><th>{pick(lang, 'Alerte', 'Alert')}</th><th>{pick(lang, 'Détail', 'Detail')}</th><th /></tr></thead>
-          <tbody>{list.map((e) => <tr key={e.id}>
-            <td className="nowrap">{e.date}</td><td>{names.get(e.employeeId) ?? e.employeeId}</td>
-            <td><Badge tone={e.kind === 'open' ? 'stop' : e.kind === 'employee' ? 'brand' : 'warn'}>{kindLabel(lang, e.kind)}</Badge></td>
-            <td>{e.kind === 'employee' ? changeLabel(lang, e.change) : e.minutes === null ? '—' : `${e.minutes} min`}</td>
+        <div className="table-wrap"><table><tbody>{list.map((e) => <tr key={e.id}>
+            <td><Badge tone={e.kind === 'open' ? 'stop' : e.kind === 'employee' ? 'brand' : 'warn'}>{kindLabel(lang, e.kind)}</Badge><div className="muted small">{dayLabel(lang, e.date)} · {names.get(e.employeeId) ?? e.employeeId} · {e.kind === 'employee' ? changeLabel(lang, e.change) : e.minutes === null ? '—' : `${e.minutes} min`}</div></td>
             <td className="right">{e.seenAt ? <span className="muted small">{pick(lang, 'Vue', 'Seen')}</span> : <RevokeButton url={`/api/staff/alerts?seen=${encodeURIComponent(e.id)}`} method="POST" label={pick(lang, 'Marquer vue', 'Mark seen')} />}</td>
           </tr>)}</tbody></table></div>
       )}

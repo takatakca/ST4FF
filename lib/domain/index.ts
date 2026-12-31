@@ -61,7 +61,7 @@ export const tierFeatures: TierFeatures = {
   vip: [
     ['Heures supplémentaires calculées selon vos règles', 'Overtime computed from your rules'],
     ['Alertes à l’écran : retard, quart non fermé, pause à vérifier', 'On-screen alerts: late, shift left open, break to check'],
-    ['Export de paie en CSV', 'Payroll export as CSV'],
+    ['Export de paie en CSV ou JSON', 'Payroll export as CSV or JSON'],
     ['Journal des alertes, dont les employés modifiés dans Clover', 'Alert log, including employees changed in Clover'],
   ],
 };
