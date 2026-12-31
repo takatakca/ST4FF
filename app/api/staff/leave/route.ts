@@ -1,3 +1,4 @@
+import { oddDate } from '@/lib/domain/date-check';
 import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
@@ -12,7 +13,7 @@ export async function POST(req: Request) {
   const b = await readJson(req);
   if (!b) return fail(say(langOf(req), 'JSON body required'));
   const r = await addLeave(c.merchantId, b);
-  return r.ok ? ok({ leave: r.leave }) : fail(say(langOf(req), r.error));
+  return r.ok ? ok({ leave: r.leave, past: oddDate(r.leave.to) === 'past', far: oddDate(r.leave.from) === 'far' }) : fail(say(langOf(req), r.error));
 }
 
 export async function DELETE(req: Request) {

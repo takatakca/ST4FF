@@ -31,7 +31,7 @@ import { Badge, Banner, Bars, Card, Empty, Stat } from './ui';
 // The week comes from the address (?week=0 this week, -1 last week…).
 // Worked hours only exist for past weeks; planned schedules also go forward (`ahead`).
 const weekParam = (q?: Record<string, string>, ahead = 0) => Math.max(-52, Math.min(ahead, Math.trunc(Number(q?.week ?? 0)) || 0));
-const WEEKS_AHEAD = 8;
+const WEEKS_AHEAD = 53; // every date planShift accepts can be shown
 
 /** What was just removed, said after the row is gone. */
 const REMOVED: Record<string, [string, string]> = {
@@ -203,7 +203,7 @@ async function TimeOff({ ctx }: { ctx: PageCtx }) {
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: e.list.map((s) => ({ value: s.id, label: s.name })) },
           { name: 'from', label: pick(lang, 'Début', 'Start'), type: 'date', required: true },
           { name: 'to', label: pick(lang, 'Fin', 'End'), type: 'date' },
-        ]} submit={pick(lang, 'Enregistrer', 'Save')} done={pick(lang, 'Congé noté.', 'Time off noted.')} />}
+        ]} submit={pick(lang, 'Enregistrer', 'Save')} result={pick(lang, 'Congé noté : du {leave.from} au {leave.to}.{past? Vérifiez l’année : un congé passé n’apparaît pas dans la liste.|}{far? Vérifiez l’année : c’est dans plus d’un an.|}', 'Time off noted: {leave.from} to {leave.to}.{past? Check the year: past time off is not listed.|}{far? Check the year: this is more than a year ahead.|}')} />}
       </Card>
     </>
   );
@@ -228,12 +228,12 @@ async function Alerts({ ctx, query }: { ctx: PageCtx; query?: Query }) {
       {ctx.can('staff.wages') && (
         <Card title={pick(lang, 'Règles', 'Rules')} icon="shield" sub={pick(lang, 'Valeurs de départ tirées des normes générales du Québec ; des exceptions existent. À vérifier pour votre commerce.', 'Starting values from Québec general standards; exceptions exist. Check them for your business.')}>
           <ApiForm action="/api/staff/rules" method="PUT" fields={[
-            { name: 'weekHours', label: pick(lang, 'Semaine normale (h)', 'Normal week (h)'), type: 'number', defaultValue: String(rules.weekHours) },
-            { name: 'multiplier', label: pick(lang, 'Taux des heures sup.', 'Overtime rate'), type: 'number', defaultValue: String(rules.multiplier) },
-            { name: 'breakAfterHours', label: pick(lang, 'Pause après (h)', 'Break after (h)'), type: 'number', defaultValue: String(rules.breakAfterHours) },
-            { name: 'lateGraceMinutes', label: pick(lang, 'Tolérance de retard (min)', 'Late grace (min)'), type: 'number', defaultValue: String(rules.lateGraceMinutes) },
+            { name: 'weekHours', label: pick(lang, 'Semaine normale (h)', 'Normal week (h)'), type: 'number', required: true, defaultValue: String(rules.weekHours) },
+            { name: 'multiplier', label: pick(lang, 'Taux des heures sup.', 'Overtime rate'), type: 'number', required: true, defaultValue: String(rules.multiplier) },
+            { name: 'breakAfterHours', label: pick(lang, 'Pause après (h)', 'Break after (h)'), type: 'number', required: true, defaultValue: String(rules.breakAfterHours) },
+            { name: 'lateGraceMinutes', label: pick(lang, 'Tolérance de retard (min)', 'Late grace (min)'), type: 'number', required: true, defaultValue: String(rules.lateGraceMinutes) },
             { name: 'notify', label: pick(lang, 'Signaler à la Suite TAKATAK (sans noms)', 'Tell the TAKATAK Suite (no names)'), type: 'select', defaultValue: String(rules.notify), options: [{ value: '0', label: pick(lang, 'Non', 'No') }, { value: '1', label: pick(lang, 'Oui', 'Yes') }] },
-          ]} submit={pick(lang, 'Enregistrer', 'Save')} done={pick(lang, 'Règles enregistrées.', 'Rules saved.')} />
+          ]} submit={pick(lang, 'Enregistrer', 'Save')} result="{said}" done={pick(lang, 'Règles enregistrées.', 'Rules saved.')} />
         </Card>
       )}
     </>
@@ -332,7 +332,7 @@ async function Wages({ ctx }: { ctx: PageCtx }) {
         {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/wages" method="PUT" fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: e.list.map((s) => ({ value: s.id, label: `${s.name}${s.wageCents !== null ? ` (${money(s.wageCents, lang)})` : ''}` })) },
           { name: 'wageCents', label: pick(lang, 'Taux ($/h)', 'Wage ($/h)'), type: 'money', required: true },
-        ]} submit={pick(lang, 'Enregistrer', 'Save')} done={pick(lang, 'Taux enregistré.', 'Wage saved.')} />}
+        ]} submit={pick(lang, 'Enregistrer', 'Save')}  lang={lang} result={pick(lang, 'Taux enregistré : {wageCents|money} l’heure.', 'Wage saved: {wageCents|money} an hour.')} />}
       </Card>
     </>
   );
@@ -366,7 +366,7 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
           { name: 'date', label: 'Date', type: 'date', required: true },
           { name: 'start', label: pick(lang, 'Début (HH:MM)', 'Start (HH:MM)'), required: true, placeholder: '11:00' },
           { name: 'end', label: pick(lang, 'Fin (HH:MM)', 'End (HH:MM)'), required: true, placeholder: '19:00' },
-        ]} submit={pick(lang, 'Ajouter', 'Add')} lang={lang} result={pick(lang, '{onLeave?Quart ajouté. Attention : cet employé est en congé ce jour-là.|Quart ajouté.}', '{onLeave?Shift added. Warning: this employee is off that day.|Shift added.}')} />}
+        ]} submit={pick(lang, 'Ajouter', 'Add')} lang={lang} result={pick(lang, '{onLeave?Quart ajouté. Attention : cet employé est en congé ce jour-là.|Quart ajouté.}{far? Vérifiez l’année : le {planned.date} est dans plus d’un an et n’est pas affiché ici.|}', '{onLeave?Shift added. Warning: this employee is off that day.|Shift added.}{far? Check the year: {planned.date} is more than a year ahead and is not shown here.|}')} />}
       </Card>
       </div>
     </>
