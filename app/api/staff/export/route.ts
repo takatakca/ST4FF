@@ -1,24 +1,21 @@
-import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail } from '@/lib/core/http';
-import { localDate } from '@/lib/core/time';
-import { csv } from '@/lib/domain/rules';
-import { weekOf, weekReport } from '@/lib/domain/staff';
+import { langOf, say } from '@/lib/domain/errors';
+import { payroll, payrollCsv, period } from '@/lib/domain/payroll';
 
 export const dynamic = 'force-dynamic';
 
-// VIP: one week of payroll as CSV (?week=0 this week, -1 last week…). Wages, so staff.wages; every export is logged.
+// VIP: payroll file (?week=0 last week of the period, ?weeks=1..6, ?format=csv|json). Wages, so staff.wages; every
+// export is logged. Downloaded by a person; nothing is sent to another system.
 export async function GET(req: Request) {
   const c = await requireMerchant(req, 'vip', { action: 'staff.wages', audit: 'always' });
   if (!isCtx(c)) return c;
-  const offset = Math.max(-52, Math.min(0, Number(new URL(req.url).searchParams.get('week') ?? 0) || 0));
-  const w = weekOf(localDate(), offset);
-  const r = await weekReport(c.merchantId, w.from, w.to);
+  const q = new URL(req.url).searchParams;
+  const p = period(q.get('week'), q.get('weeks'));
+  const r = await payroll(c.merchantId, p.offset, p.weeks);
   if (!r.ok) return fail(say(langOf(req), r.error), 502);
-  const money = (cents: number | null) => (cents === null ? '' : (cents / 100).toFixed(2));
-  const body = csv([
-    ['week_from', 'week_to', 'employee_id', 'name', 'regular_hours', 'overtime_hours', 'gross_pay_cad'],
-    ...r.rows.map((x) => [w.from, w.to, x.employeeId, x.name, x.regularHours.toFixed(2), x.overtimeHours.toFixed(2), money(x.payCents)]),
-  ]);
-  return new Response(body, { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="paie-${w.from}.csv"`, 'cache-control': 'no-store' } });
+  const json = q.get('format') === 'json';
+  return new Response(json ? JSON.stringify(r.data, null, 2) : payrollCsv(r.data), {
+    headers: { 'content-type': `${json ? 'application/json' : 'text/csv'}; charset=utf-8`, 'content-disposition': `attachment; filename="paie-${r.data.from}_${r.data.to}.${json ? 'json' : 'csv'}"`, 'cache-control': 'no-store' },
+  });
 }
