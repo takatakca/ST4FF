@@ -12,5 +12,11 @@ export async function PUT(req: Request) {
   const b = await readJson(req);
   if (!b) return fail(say(langOf(req), 'JSON body required'));
   const r = await saveRules(c.merchantId, b);
-  return r.ok ? ok({ rules: r.rules }) : fail(say(langOf(req), r.error));
+  if (!r.ok) return fail(say(langOf(req), r.error));
+  // What is now stored, in words: a value read differently than typed is seen at once.
+  const lang = langOf(req); const n = (v: number) => v.toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA'); const k = r.rules;
+  const said = lang === 'en'
+    ? `Rules saved: week ${n(k.weekHours)} h, overtime × ${n(k.multiplier)}, break after ${n(k.breakAfterHours)} h, late grace ${n(k.lateGraceMinutes)} min.`
+    : `Règles enregistrées : semaine ${n(k.weekHours)} h, heures sup. × ${n(k.multiplier)}, pause après ${n(k.breakAfterHours)} h, tolérance ${n(k.lateGraceMinutes)} min.`;
+  return ok({ rules: r.rules, said });
 }

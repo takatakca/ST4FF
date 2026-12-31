@@ -14,5 +14,5 @@ export async function PUT(req: Request) {
   // The form sends null for text that is not a number ("20 $", "abc"): refuse it, Number(null) would save 0 $.
   if (typeof b.wageCents !== 'number') return fail(say(langOf(req), 'Enter the wage as a number, for example 17.50.'));
   const r = await setWage(c.merchantId, String(b.employeeId ?? ''), b.wageCents);
-  return r.ok ? ok() : fail(say(langOf(req), r.error ?? 'Not saved'));
+  return r.ok ? ok({ wageCents: b.wageCents }) : fail(say(langOf(req), r.error ?? 'Not saved'));
 }
