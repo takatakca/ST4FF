@@ -13,7 +13,7 @@ import { SCREEN_HELP } from '@/lib/domain/screen-help';
 import { listDeviceKeys } from '@/lib/core/devices';
 import { getStore } from '@/lib/core/store';
 import { teamWeek } from '@/lib/domain/team-week';
-import { dayLabel, duration, num, roleName } from '@/lib/domain/format';
+import { dayLabel, duration, num, roleName, goneName } from '@/lib/domain/format';
 import { appTimeZone } from '@/lib/core/time';
 import type { ShiftSales } from '@/lib/domain/shift-sales';
 import { payroll, period } from '@/lib/domain/payroll';
@@ -131,6 +131,7 @@ async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
       <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app" />
       {offset === 0 && <Start ctx={ctx} />}
       {r.rows.length > 0 && <PrintButton label={pick(lang, 'Imprimer le résumé', 'Print the summary')} />}
+      <p className="muted small">{LEFT_OUT(lang)}</p>
       {showCost && costKnown && missing > 0 && <Banner tone="warn">{pick(lang, `Coût partiel : ${missing} employé(s) sans taux horaire. Le coût et le % sont plus bas que la réalité.`, `Partial cost: ${missing} employee(s) without a wage. Cost and % are lower than reality.`)} <a href="/app/wages">{pick(lang, 'Entrer les taux', 'Enter the wages')}</a></Banner>}
       <div className="grid">
         <Stat label={pick(lang, 'Heures', 'Hours')} value={num(lang, r.totalHours)} note={`${r.rows.length} ${pick(lang, r.rows.length > 1 ? 'employés' : 'employé', r.rows.length === 1 ? 'employee' : 'employees')}`} />
@@ -198,7 +199,7 @@ async function TimeOff({ ctx }: { ctx: PageCtx }) {
     <>
       <Card title={pick(lang, 'Congés à venir et en cours', 'Current and upcoming time off')} icon="calendar" right={<Badge>{list.length}</Badge>}>
         {list.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun congé à venir. Notez-en un ci-dessous.', 'No upcoming time off. Note one below.')}</Empty> : (
-          <div className="table-wrap"><table><tbody>{list.map((l) => <tr key={l.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(l.employeeId) ?? l.employeeId}{l.from <= today && <> <Badge tone="warn">{pick(lang, 'En cours', 'Now')}</Badge></>}<div className="muted small">{dayLabel(lang, l.from)}{l.to !== l.from && <> → {dayLabel(lang, l.to)}</>}</div></td><td className="right"><RemoveButton lang={lang} done="conge" url={`/api/staff/leave?id=${l.id}`} label={pick(lang, 'Retirer', 'Remove')} who={l.employeeId} confirm={pick(lang, `Retirer le congé de ${names.get(l.employeeId) ?? l.employeeId}, du ${dayLabel(lang, l.from)} au ${dayLabel(lang, l.to)} ?`, `Remove ${names.get(l.employeeId) ?? l.employeeId}’s time off, ${dayLabel(lang, l.from)} to ${dayLabel(lang, l.to)}?`)} /></td></tr>)}</tbody></table></div>
+          <div className="table-wrap"><table><tbody>{list.map((l) => <tr key={l.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(l.employeeId) ?? goneName(lang, l.employeeId)}{l.from <= today && <> <Badge tone="warn">{pick(lang, 'En cours', 'Now')}</Badge></>}<div className="muted small">{dayLabel(lang, l.from)}{l.to !== l.from && <> → {dayLabel(lang, l.to)}</>}</div></td><td className="right"><RemoveButton lang={lang} done="conge" url={`/api/staff/leave?id=${l.id}`} label={pick(lang, 'Retirer', 'Remove')} who={l.employeeId} confirm={pick(lang, `Retirer le congé de ${names.get(l.employeeId) ?? goneName(lang, l.employeeId)}, du ${dayLabel(lang, l.from)} au ${dayLabel(lang, l.to)} ?`, `Remove ${names.get(l.employeeId) ?? goneName(lang, l.employeeId)}’s time off, ${dayLabel(lang, l.from)} to ${dayLabel(lang, l.to)}?`)} /></td></tr>)}</tbody></table></div>
         )}
       </Card>
       <Card title={pick(lang, 'Noter un congé', 'Note time off')} icon="plus" sub={pick(lang, 'Aucun motif à inscrire. Pour une seule journée, laissez la fin vide.', 'No reason to enter. For a single day, leave the end empty.')}>
@@ -256,6 +257,7 @@ async function Payroll({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; w
   const file = (format: string) => `/api/staff/export?week=${offset}&weeks=${weeks}&format=${format}`;
   return (
     <>
+      <Banner tone="warn">{LEFT_OUT(lang)}</Banner>
       <Card title={pick(lang, 'Période', 'Period')} icon="calendar" sub={`${dayLabel(lang, from)} → ${dayLabel(lang, to)}`}>
         <div className="row">
           {[1, 2, 4].map((n) => <a key={n} className={`btn${n === weeks ? '' : ' ghost'}`} href={`/app/payroll?week=${offset}&weeks=${n}`}>{n} {pick(lang, n > 1 ? 'semaines' : 'semaine', n > 1 ? 'weeks' : 'week')}</a>)}
@@ -279,6 +281,9 @@ const choose = (lang: 'fr' | 'en') => ({ value: '', label: pick(lang, 'Choisir u
 
 /** « Camille Tremblay (#0002) » → « #0002 · Camille Tremblay » where a long label is cut at the end. */
 const markFirst = (name: string) => name.replace(/^(.*) \((#\w+)\)$/, '$2 · $1');
+
+/** Said on the screens that add hours up: the reports only read people still in Clover. */
+const LEFT_OUT = (lang: 'fr' | 'en') => pick(lang, 'Les employés retirés de Clover ne sont pas comptés ici, même s’ils ont travaillé pendant la période. Vérifiez leurs heures dans Clover.', 'Employees removed from Clover are not counted here, even if they worked during the period. Check their hours in Clover.');
 
 const FOLD = 20;
 function Fold({ when, label, children }: { when: boolean; label: string; children: React.ReactNode }) {
@@ -354,7 +359,7 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
   const names = new Map((e.ok ? e.list : []).map((x) => [x.id, x.name]));
   const week = list.filter((p) => p.date >= w.from && p.date <= w.to).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
   const q = param(query, 'q');
-  const found = week.filter((p) => matches(q, names.get(p.employeeId) ?? p.employeeId));
+  const found = week.filter((p) => matches(q, names.get(p.employeeId) ?? goneName(lang, p.employeeId)));
   return (
     <>
       <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app/schedule" ahead={WEEKS_AHEAD} />
@@ -362,7 +367,7 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       {week.length > 0 && <PrintButton label={pick(lang, 'Imprimer l’horaire', 'Print the schedule')} />}
       <Card title={pick(lang, 'Quarts prévus', 'Planned shifts')} icon="calendar" right={<Badge>{num(lang, found.reduce((s, p) => s + plannedLength(p), 0))} h</Badge>} sub={`${dayLabel(lang, w.from)} → ${dayLabel(lang, w.to)}`}>
         {week.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine. Ajoutez-en un ci-dessous, ou copiez la semaine précédente.', 'No shift planned this week. Add one below, or copy the previous week.')}</Empty> : found.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : (
-          <div className="table-wrap"><table><tbody>{found.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? p.employeeId}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? p.employeeId}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? p.employeeId}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
+          <div className="table-wrap"><table><tbody>{found.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? goneName(lang, p.employeeId)}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
         )}
       </Card>
       <div className="no-print">

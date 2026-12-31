@@ -22,3 +22,6 @@ export const duration = (lang: Lang, minutes: number) => {
 const ROLE: Record<string, [string, string]> = { admin: ['Administrateur', 'Admin'], manager: ['Gérant', 'Manager'], employee: ['Employé', 'Employee'], owner: ['Propriétaire', 'Owner'] };
 /** Clover's standard roles are translated; a role the merchant named is shown as it is. */
 export const roleName = (lang: Lang, role: string | null) => (role ? ROLE[role.toLowerCase()]?.[lang === 'en' ? 1 : 0] ?? role : '—');
+
+/** Someone no longer in Clover: a readable label instead of the raw identifier (the name is not ours to keep showing). */
+export const goneName = (lang: Lang, id: string) => (lang === 'en' ? `Former employee (#${id.slice(-4)})` : `Employé retiré (#${id.slice(-4)})`);
