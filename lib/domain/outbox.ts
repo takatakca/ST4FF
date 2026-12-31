@@ -1,6 +1,7 @@
 // VIP — the send queue for alerts, ready for a channel that is not chosen yet. No provider, no address, no secret.
 // Every alert written to the log is queued. Sending stays "not connected" until `send` below is replaced by a real
 // channel; nothing leaves the app. Only the alert kind, date and Clover employee ID are kept, 90 days.
+import { listAll } from './all';
 import { getStore } from '../core/store';
 import type { Kind } from './journal';
 
@@ -23,7 +24,7 @@ export async function queue(mid: string, id: string, e: { kind: Kind; employeeId
 
 export async function listOutbox(mid: string): Promise<Item[]> {
   const since = new Date(Date.now() - KEEP_DAYS * 86400_000).toISOString();
-  return (await getStore().list<Item>(OUTBOX, { merchantId: mid, since, limit: 10_000 })).map((d) => d.data);
+  return (await listAll<Item>(OUTBOX, { merchantId: mid, since })).map((d) => d.data);
 }
 
 /** retry: try to send a waiting or failed item. cancel: drop it from the queue (kept as cancelled). */

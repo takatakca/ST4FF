@@ -1,5 +1,6 @@
 // Premium — time off entered by the manager: who and which dates, never a reason. It only warns when a shift is
 // planned on those days; it blocks nothing. Entries are erased one year after they end.
+import { listAll } from './all';
 import crypto from 'node:crypto';
 import { readOnlyMerchants } from '../app';
 import { getStore } from '../core/store';
@@ -17,7 +18,7 @@ const day = (s: string) => {
 };
 
 export async function listLeave(mid: string): Promise<Leave[]> {
-  return (await getStore().list<Leave>(LEAVE, { merchantId: mid, limit: 2000 })).map((d) => d.data).sort((a, b) => a.from.localeCompare(b.from));
+  return (await listAll<Leave>(LEAVE, { merchantId: mid })).map((d) => d.data).sort((a, b) => a.from.localeCompare(b.from));
 }
 
 export const onLeave = (list: Leave[], employeeId: string, date: string) => list.some((l) => l.employeeId === employeeId && l.from <= date && date <= l.to);

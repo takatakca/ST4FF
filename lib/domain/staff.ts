@@ -3,6 +3,7 @@
 //  - Hours per employee for a week (Monday → Sunday, Montréal time), from Clover shifts; a manager's override of the
 //    in/out time wins; an open shift counts until now and is flagged (VIP: alert when open > 12 h).
 //  - Premium: labour cost vs sales (Clover payments, pre-tax) and planned shifts compared with the real ones.
+import { listAll } from './all';
 import crypto from 'node:crypto';
 import { cloverGetAll, mpath } from '../clover/api';
 import { getStore } from '../core/store';
@@ -34,7 +35,7 @@ export function weekOf(date: string, offset = 0): { from: string; to: string } {
 export async function employees(mid: string): Promise<{ ok: true; list: Employee[] } | { ok: false; error: string }> {
   const r = await cloverGetAll<any>(mid, mpath(mid, '/employees'), { expand: 'roles' });
   if (!r.ok) return { ok: false, error: r.error ?? 'Could not read Clover employees.' };
-  const wages = Object.fromEntries((await getStore().list<{ employeeId: string; wageCents: number }>(WAGES, { merchantId: mid, limit: 1000 })).map((d) => [d.data.employeeId, d.data.wageCents]));
+  const wages = Object.fromEntries((await listAll<{ employeeId: string; wageCents: number }>(WAGES, { merchantId: mid })).map((d) => [d.data.employeeId, d.data.wageCents]));
   return { ok: true, list: r.items.filter((e) => !e.deletedTime).map((e) => ({ id: String(e.id), name: String(e.name ?? e.nickname ?? e.id), role: e.roles?.elements?.[0]?.name ?? e.role ?? null, wageCents: wages[String(e.id)] ?? null })) };
 }
 
@@ -76,11 +77,13 @@ async function shiftsOf(mid: string, employeeId: string, start: number): Promise
   return { ok: false, error: all.error ?? r.error ?? 'Could not read Clover shifts.' };
 }
 
+const MAX_PAYMENTS = 100_000;
+
 export async function weekReport(mid: string, from: string, to: string, now = Date.now()): Promise<{ ok: true; rows: ShiftRow[]; alerts: Alert[]; days: DayRow[]; shifts: ShiftSales[]; totalHours: number; costCents: number; salesCents: number | null } | { ok: false; error: string }> {
   const e = await employees(mid);
   if (!e.ok) return e;
   const start = localDayRange(from)[0]; const end = localDayRange(to)[1];
-  const planned = (await getStore().list<Planned>(PLANNED, { merchantId: mid, limit: 5000 })).map((d) => d.data).filter((p) => p.date >= from && p.date <= to);
+  const planned = (await listPlanned(mid, from, to)).filter((p) => p.date >= from && p.date <= to);
   const rows: ShiftRow[] = [];
   const alerts: Alert[] = [];
   const rules = await getRules(mid);
@@ -124,7 +127,8 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
     if (!hours && !plannedHours) continue;
     rows.push({ employeeId: emp.id, name: emp.name, role: emp.role, hours: Math.round(hours * 100) / 100, shifts: shifts.length, open, longOpen, costCents: emp.wageCents === null ? null : Math.round(hours * emp.wageCents), plannedHours, ...splitWeek(hours, emp.wageCents, rules) });
   }
-  const pay = await cloverGetAll<any>(mid, mpath(mid, '/payments'), { filter: [`createdTime>=${start}`, `createdTime<${end}`] });
+  const pay = await cloverGetAll<any>(mid, mpath(mid, '/payments'), { filter: [`createdTime>=${start}`, `createdTime<${end}`] }, MAX_PAYMENTS);
+  if (pay.ok && pay.items.length >= MAX_PAYMENTS) pay.ok = false;
   const salesCents = pay.ok ? pay.items.filter((p) => !p.result || p.result === 'SUCCESS').reduce((t, p) => t + (Number(p.amount) || 0) - (Number(p.taxAmount) || 0), 0) : null;
   const net = (p: any) => (Number(p.amount) || 0) - (Number(p.taxAmount) || 0);
   const byDay: DayRow[] = days.map((d) => ({
@@ -137,6 +141,11 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
 
 const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
 /** Hours really elapsed: a night shift is 7 or 9 h when the clocks change (without a date, the wall-clock length). */
+/** Planned shifts around the dates asked (not "the latest N": an old week would come back empty). */
+export async function listPlanned(mid: string, from: string, to: string): Promise<Planned[]> {
+  return (await listAll<Planned>(PLANNED, { merchantId: mid, since: `${from}T00:00:00.000Z`, until: `${nextDay(to)}T23:59:59.999Z` })).map((d) => d.data);
+}
+
 export const plannedLength = (p: Pick<Planned, 'start' | 'end'> & { date?: string }) => {
   const a = toMin(p.start); const b = toMin(p.end); const over = b <= a;
   if (!p.date) return (b - a + (over ? 24 * 60 : 0)) / 60;
@@ -170,8 +179,8 @@ export async function removeShift(mid: string, id: string): Promise<boolean> {
 /** Copy the planned shifts of the week before \`from\` into the week starting \`from\`; identical shifts are not doubled. */
 export async function copyWeek(mid: string, from: string): Promise<{ ok: true; added: number; skipped: number; onLeave: number } | { ok: false; error: string }> {
   const prev = weekOf(from, -1);
-  const all = (await getStore().list<Planned>(PLANNED, { merchantId: mid, limit: 5000 })).map((d) => d.data);
   const target = weekOf(from);
+  const all = await listPlanned(mid, prev.from, target.to);
   const same = (p: Planned) => `${p.employeeId}|${p.date}|${p.start}|${p.end}`;
   const existing = new Set(all.filter((p) => p.date >= target.from && p.date <= target.to).map(same));
   let added = 0; let skipped = 0; let warned = 0;
