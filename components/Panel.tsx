@@ -126,7 +126,8 @@ async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
 
 async function Messages({ ctx }: { ctx: PageCtx }) {
   const { lang, merchantId } = ctx;
-  const list = await listMessages(merchantId!);
+  const all = await listMessages(merchantId!, 10_000);
+  const list = all.slice(0, 50);
   const canPost = ctx.can('staff.post_messages');
   return (
     <>
@@ -136,9 +137,9 @@ async function Messages({ ctx }: { ctx: PageCtx }) {
         </Card>
       )}
       {ctx.can('account.devices') && <p className="muted small">{pick(lang, 'Sur un appareil du commerce : ouvrez ', 'On a store device: open ')}<a href="/team">/team</a>{pick(lang, ' et collez une clé créée dans ', ' and paste a key made in ')}<a href="/app/account/devices">{pick(lang, 'Compte → Appareils', 'Account → Devices')}</a>.</p>}
-      <Card title={pick(lang, 'Messages', 'Messages')} icon="list" right={<Badge>{list.length}</Badge>}>
+      <Card title={pick(lang, 'Messages', 'Messages')} icon="list" right={<Badge>{all.length}</Badge>}>
         {list.length === 0 ? <Empty icon="chat">{pick(lang, 'Aucun message.', 'No message.')}</Empty> : (
-          <div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td style={{ overflowWrap: 'anywhere' }}>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RevokeButton url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce message pour toute l’équipe ?', 'Remove this message for the whole team?')} /></td>}</tr>)}</tbody></table></div>
+          <><div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td style={{ overflowWrap: 'anywhere' }}>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: appTimeZone(), dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RevokeButton url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce message pour toute l’équipe ?', 'Remove this message for the whole team?')} /></td>}</tr>)}</tbody></table></div>{all.length > list.length && <p className="muted small">{pick(lang, `Les ${list.length} plus récents sur ${all.length} sont affichés.`, `Showing the ${list.length} most recent of ${all.length}.`)}</p>}</>
         )}
       </Card>
     </>
