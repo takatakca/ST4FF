@@ -1,3 +1,4 @@
+- 2026-12-31 | PERSO (Claude cloud) | claude/vip-fonctions-20261231 → PR #13 | à relire | retrait d'un message d'équipe depuis l'écran ; tests et essai navigateur local | oui du propriétaire avant fusion
 - 2026-12-31 | Claude (cloud) | claude/vip-fonctions-20261231 → PR brouillon | à relire | messages d’équipe (Premium), heures supplémentaires, alertes, export CSV (VIP) ; 81/81, essai local 25/25 avec faux Clover | essai sur marchand Clover de test ; oui du propriétaire avant fusion
 - 2026-12-26 | Claude C6 | claude/c6-vite-advisory → PR | done, à relire | Vite 8.3.5 → 8.4.6 (alerte critique GHSA-p4f5-76q4-ffq7, dépendance d’essai) ; verrou seul ; 75/75 | fusion par le propriétaire ; aucun déploiement
 - 2026-12-20 | Codex | taktak/reprise-live-20261205 → #5 | conflit résolu | Intégration de main f5a91ec7 sans changement métier, historiques préservés | Vérifier la CI et soumettre à Matt avant toute fusion.

@@ -7,6 +7,7 @@ import { getRules } from '@/lib/domain/rules';
 import { listMessages } from '@/lib/domain/messages';
 import { employees, PLANNED, plannedLength, weekOf, weekReport, type Planned } from '@/lib/domain/staff';
 import { ApiForm } from './ApiForm';
+import { RevokeButton } from './RevokeButton';
 import { Icon } from './icons';
 import { Badge, Banner, Bars, Card, Empty, Stat } from './ui';
 
@@ -83,7 +84,7 @@ async function Messages({ ctx }: { ctx: PageCtx }) {
       )}
       <Card title={pick(lang, 'Messages', 'Messages')} icon="list" right={<Badge>{list.length}</Badge>}>
         {list.length === 0 ? <Empty icon="chat">{pick(lang, 'Aucun message.', 'No message.')}</Empty> : (
-          <div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' })}</div></td></tr>)}</tbody></table></div>
+          <div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RevokeButton url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce message pour toute l’équipe ?', 'Remove this message for the whole team?')} /></td>}</tr>)}</tbody></table></div>
         )}
       </Card>
     </>
