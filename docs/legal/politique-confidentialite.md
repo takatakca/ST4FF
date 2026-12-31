@@ -37,7 +37,7 @@ Calculer les heures, les heures supplémentaires et le coût de main-d’œuvre 
 
 ## Communication et hébergement
 
-Les données sont gardées dans la base de données du serveur ST4FF exploité par TAKATAK ; les employés, quarts et paiements restent chez Clover. Si le lien avec TAKATAK Food Hub est activé, l’identifiant du commerce et l’adresse de l’application lui sont envoyés. *(Hébergeur et pays d’hébergement à confirmer avant publication.)*
+Les données sont gardées dans la base de données du serveur ST4FF exploité par TAKATAK ; les employés, quarts et paiements restent chez Clover. Si le lien avec TAKATAK Food Hub est activé, l’identifiant du commerce et l’adresse de l’application lui sont envoyés. Si le commerçant active le signalement des alertes, le nombre d’alertes par type et la semaine le sont aussi, sans nom ni identifiant d’employé. *(Hébergeur et pays d’hébergement à confirmer avant publication.)*
 
 ## Sécurité
 

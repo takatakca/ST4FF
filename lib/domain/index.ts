@@ -3,9 +3,10 @@
 import type { AppHooks } from '../hooks';
 import type { AppAction, AppSection, DeviceKind, TierFeatures } from '../nav';
 import { sweepMessages } from './messages';
+import { notifyAlerts } from './notify';
 
 export const hooks: AppHooks = {
-  async tick() { return { messagesRemoved: await sweepMessages() }; },
+  async tick() { return { messagesRemoved: await sweepMessages(), alertsSent: await notifyAlerts() }; },
 };
 
 export const sections: AppSection[] = [
