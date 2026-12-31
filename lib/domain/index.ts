@@ -19,8 +19,9 @@ export const hooks: AppHooks = {
 };
 
 export const sections: AppSection[] = [
-  { slug: '', fr: 'Semaine', en: 'Week', icon: 'clock', view: 'staff.view', hintFr: 'Heures par employé selon les quarts Clover, et ce qu’elles coûtent.', hintEn: 'Hours per employee from Clover shifts, and what they cost.' },
-  { slug: 'team', fr: 'Équipe', en: 'Team', icon: 'users', hub: true, view: 'staff.view', hintFr: 'Employés, taux horaires et horaires planifiés.', hintEn: 'Employees, hourly wages and planned schedules.' },
+  // No `view` here: without `staff.view` the screen shows the person's schedule instead (components/Panel.tsx, Week).
+  { slug: '', fr: 'Semaine', en: 'Week', icon: 'clock', hintFr: 'La semaine selon votre rôle : heures et coûts de l’équipe, ou l’horaire.', hintEn: 'The week by your role: the team’s hours and costs, or the schedule.' },
+  { slug: 'team', fr: 'Équipe', en: 'Team', icon: 'users', hub: true, hintFr: 'Votre équipe : les écrans que votre rôle ouvre.', hintEn: 'Your team: the screens your role opens.' },
   { slug: 'employees', parent: 'team', fr: 'Employés', en: 'Employees', icon: 'user', view: 'staff.view', hintFr: 'Lus dans Clover : nom et rôle.', hintEn: 'Read from Clover: name and role.' },
   { slug: 'wages', parent: 'team', fr: 'Taux horaires', en: 'Hourly wages', icon: 'money', view: 'staff.wages', hintFr: 'Clover ne garde pas les salaires : entrez-les ici.', hintEn: 'Clover does not keep wages: enter them here.' },
   { slug: 'schedule', parent: 'team', fr: 'Horaires planifiés', en: 'Planned schedule', icon: 'calendar', tier: 'premium', view: 'staff.schedule', hintFr: 'Les quarts prévus, comparés aux quarts réels.', hintEn: 'Planned shifts, compared with the real ones.' },
