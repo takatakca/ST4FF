@@ -1,3 +1,5 @@
+- 2026-12-31 | PERSO (Claude cloud) | claude/ecran-etroit-20261231 → PR brouillon | code écrit ; tests à Taktak | écran étroit et zoom 200 % : file d’envoi et employés qui se replient | Taktak : tests
+- 2026-12-31 | PERSO (Claude cloud) | claude/anglais-20261231 → PR brouillon | code écrit ; tests à Taktak | « \u00a0 » affiché dans les horaires (défaut introduit par #24) ; durées et ponctuation en anglais | Taktak : tests
 - 2026-12-31 | PERSO (Claude cloud) | claude/employe-et-vide-20261231 → PR brouillon | code écrit ; tests à Taktak | l’employé voit son horaire et ses messages au lieu d’un refus ; formulaires sans employé expliqués | Taktak : vérifier les accès par rôle
 - 2026-12-31 | PERSO (Claude cloud) | claude/detail-durees-20261231 → PR brouillon | code écrit ; tests à Taktak | tableau Détail sur téléphone, « 1er », durées lisibles | Taktak : tests
 - 2026-12-31 | PERSO (Claude cloud) | claude/defauts-visibles-20261231 → PR brouillon | code écrit ; tests à Taktak | boutons visibles sur téléphone, dates et décimales en français, « pointeuse » retirée de la page publique | Taktak : tests ; « Vos données » (kit partagé) affiche des noms bruts
