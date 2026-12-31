@@ -1,3 +1,4 @@
+- 2026-12-31 | PERSO (Claude cloud) | claude/horaire-equipe-20261231 → PR brouillon | code écrit ; tests à Taktak | horaire de la semaine sur /team (prénoms, heures, congés ; jamais de salaire) | Taktak : tests et essai
 - 2026-12-31 | PERSO (Claude cloud) | claude/conges-20261231 → PR brouillon | code écrit ; tests à Taktak | congés saisis par le gérant (sans motif), signalés dans les horaires et la copie de semaine | Taktak : tests et essai ; validation des textes
 - 2026-12-31 | PERSO (Claude cloud) | claude/journal-alertes-20261231 → PR #16 | code écrit ; tests à Taktak | main-d’œuvre et ventes jour par jour (Premium) | Taktak : tests et essai
 - 2026-12-31 | PERSO (Claude cloud) | claude/journal-alertes-20261231 | code écrit ; tests à Taktak | écran d’appareil /team ; retirer un quart prévu et copier la semaine précédente | Taktak : tests et essai

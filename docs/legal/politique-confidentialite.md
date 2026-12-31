@@ -19,7 +19,7 @@ Le commerçant (l’employeur) qui installe ST4FF est responsable des renseignem
 - **Saisis dans ST4FF** : taux horaire par employé, quarts planifiés, règles de calcul, messages d’équipe (et le nom de leur auteur).
 - **Personne qui ouvre l’application** : identifiant, nom et rôle Clover, dans un témoin de session de 7 jours.
 - **Journal d’activité** : qui a fait quelle action sensible, et quand.
-- **Appareils** : nom de l’appareil et empreinte de sa clé.
+- **Appareils** : nom de l’appareil et empreinte de sa clé. Un appareil d’équipe affiche les messages et l’horaire de la semaine (prénoms, heures, congés), sans salaire ni motif.
 - **Ventes** : montants des paiements Clover, pour le pourcentage de main-d’œuvre.
 
 ST4FF ne fait pas de pointage, ne recueille aucune position, aucun renseignement de santé, aucune candidature, aucun numéro de carte.

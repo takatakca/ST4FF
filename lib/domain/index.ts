@@ -33,6 +33,7 @@ export const actions: AppAction[] = [
   { key: 'staff.view', fr: 'Voir les heures et le coût de main-d’œuvre', en: 'See hours and labour cost', min: 'manager' },
   { key: 'staff.wages', fr: 'Voir et changer les taux horaires', en: 'See and change hourly wages', min: 'admin' },
   { key: 'staff.schedule', fr: 'Planifier des quarts', en: 'Plan shifts', min: 'manager' },
+  { key: 'staff.team_week', fr: 'Voir l’horaire de l’équipe', en: 'See the team schedule', min: 'employee' },
   { key: 'staff.read_messages', fr: 'Lire les messages d’équipe', en: 'Read team messages', min: 'employee' },
   { key: 'staff.post_messages', fr: 'Écrire et retirer des messages d’équipe', en: 'Post and remove team messages', min: 'manager' },
 ];
@@ -51,6 +52,7 @@ export const tierFeatures: TierFeatures = {
     ['Horaires planifiés comparés au réel', 'Planned schedules compared with the real ones'],
     ['Messages à l’équipe, lus au tableau de bord et sur les appareils', 'Team messages, read on the dashboard and on devices'],
     ['Congés notés par le gérant, signalés dans les horaires', 'Time off noted by the manager, flagged in schedules'],
+    ['Horaire de la semaine affiché sur un appareil du commerce', 'The week’s schedule shown on a store device'],
   ],
   vip: [
     ['Heures supplémentaires calculées selon vos règles', 'Overtime computed from your rules'],
