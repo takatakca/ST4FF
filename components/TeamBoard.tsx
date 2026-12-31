@@ -18,6 +18,11 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
   const [error, setError] = useState('');
   const [days, setDays] = useState<Day[] | null>(null);
   const [weekError, setWeekError] = useState('');
+  // When what is on screen was read: a board on the wall must not pass old content for today's.
+  const [readAt, setReadAt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const clock = () => new Date().toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA', { hour: '2-digit', minute: '2-digit' });
+  const retry = async () => { setBusy(true); await load(key); setBusy(false); };
 
   const load = useCallback(async (k: string) => {
     const res = await fetch('/api/staff/messages', { headers: { authorization: `Bearer ${k}` }, cache: 'no-store' }).catch(() => null);
@@ -26,7 +31,7 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
     if (res.status === 402) return setError(t('Les messages d’équipe demandent le forfait Premium.', 'Team messages need the Premium plan.'));
     const j = await res.json().catch(() => ({}));
     if (!res.ok) return setError(j.error ?? t('Messages indisponibles pour le moment. Nouvel essai dans une minute.', 'Messages are unavailable right now. Trying again in a minute.'));
-    setError(''); setList(j.messages ?? []);
+    setError(''); setList(j.messages ?? []); setReadAt(clock());
     const week = await fetch('/api/staff/team-week', { headers: { authorization: `Bearer ${k}` }, cache: 'no-store' }).catch(() => null);
     const w = week ? await week.json().catch(() => ({})) : {};
     if (week?.ok) { setDays(w.days ?? []); setWeekError(''); } else setWeekError(t('Horaire indisponible pour le moment.', 'Schedule unavailable right now.'));
@@ -56,7 +61,8 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
   return (
     <main style={{ maxWidth: 720, margin: '0 auto', padding: 20 , overflowWrap: 'anywhere' }}>
       <h1 ref={title} tabIndex={-1}>{t('Équipe', 'Team')}</h1>
-      {error && <p className="banner banner-warn" role="alert">{error}</p>}
+      {error && <p className="banner banner-warn" role="alert">{error}{key && readAt ? t(` Affiché tel que lu à ${readAt}.`, ` Shown as read at ${readAt}.`) : ''}</p>}
+      {key && (error || weekError) && <button type="button" className="ghost" disabled={busy} onClick={retry}>{busy ? '…' : t('Réessayer maintenant', 'Try again now')}</button>}
       {!key ? (
         <form onSubmit={connect} className="api-form">
           <p className="muted">{t('Collez la clé créée dans Compte → Appareils (type « Appareil d’équipe »).', 'Paste the key made in Account → Devices (kind “Team device”).')}</p>
