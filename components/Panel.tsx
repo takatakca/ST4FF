@@ -1,11 +1,9 @@
 import { tierAtLeast } from '@/lib/app';
 import { money, pick } from '@/lib/core/i18n';
 import type { PageCtx } from '@/lib/core/page';
-import { getStore } from '@/lib/core/store';
 import { localDate } from '@/lib/core/time';
 import { getRules } from '@/lib/domain/rules';
 import { say } from '@/lib/domain/errors';
-import { nextDay } from '@/lib/domain/wall';
 import { teamWeek } from '@/lib/domain/team-week';
 import { dayLabel, duration, num, roleName } from '@/lib/domain/format';
 import { appTimeZone } from '@/lib/core/time';
@@ -15,7 +13,7 @@ import { LocationsScreen } from './LocationsScreen';
 import { OutboxScreen } from './OutboxScreen';
 import { listMessages } from '@/lib/domain/messages';
 import { listLeave, onLeave } from '@/lib/domain/leave';
-import { employees, PLANNED, plannedLength, weekOf, weekReport, type Planned } from '@/lib/domain/staff';
+import { employees, listPlanned, plannedLength, weekOf, weekReport } from '@/lib/domain/staff';
 import { AlertLog, AlertSettings } from './AlertCenter';
 import { ApiForm } from './ApiForm';
 import { RevokeButton } from './RevokeButton';
@@ -298,9 +296,9 @@ async function Wages({ ctx }: { ctx: PageCtx }) {
 async function Schedule({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   const { lang, merchantId } = ctx;
   const w = weekOf(localDate(), offset);
-  const [e, docs, leave] = await Promise.all([employees(merchantId!), getStore().list<Planned>(PLANNED, { merchantId: merchantId!, since: `${w.from}T00:00:00.000Z`, until: `${nextDay(w.to)}T23:59:59.999Z`, limit: 5000 }), listLeave(merchantId!)]);
+  const [e, list, leave] = await Promise.all([employees(merchantId!), listPlanned(merchantId!, w.from, w.to), listLeave(merchantId!)]);
   const names = new Map((e.ok ? e.list : []).map((x) => [x.id, x.name]));
-  const week = docs.map((d) => d.data).filter((p) => p.date >= w.from && p.date <= w.to).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
+  const week = list.filter((p) => p.date >= w.from && p.date <= w.to).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
   return (
     <>
       <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app/schedule" ahead={WEEKS_AHEAD} />

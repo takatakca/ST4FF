@@ -1,6 +1,7 @@
 // VIP — the alert log shown on screen: what was detected, when, and whether someone has seen it. Also the list of
 // send channels and their real state. Only Clover employee IDs are stored; names are read from Clover when shown.
 // Entries are kept 90 days.
+import { listAll } from './all';
 import { getStore } from '../core/store';
 import { suiteConfig } from '../suite';
 import { getRules } from './rules';
@@ -53,9 +54,9 @@ export async function recordEmployeeChange(mid: string, employeeId: string, chan
   return add(mid, `employee:${employeeId}:${change}:${ts ?? date}`, { kind: 'employee', employeeId, date, minutes: null, change });
 }
 
-export async function listEntries(mid: string, limit = 10_000): Promise<Entry[]> {
+export async function listEntries(mid: string): Promise<Entry[]> {
   const since = new Date(Date.now() - KEEP_DAYS * 86400_000).toISOString();
-  return (await getStore().list<Entry>(JOURNAL, { merchantId: mid, since, limit })).map((d) => d.data);
+  return (await listAll<Entry>(JOURNAL, { merchantId: mid, since })).map((d) => d.data);
 }
 
 export async function markSeen(mid: string, id: string): Promise<boolean> {
