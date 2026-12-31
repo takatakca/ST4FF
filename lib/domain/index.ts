@@ -20,11 +20,11 @@ export const hooks: AppHooks = {
 
 export const sections: AppSection[] = [
   // No `view` here: without `staff.view` the screen shows the person's schedule instead (components/Panel.tsx, Week).
-  { slug: '', fr: 'Semaine', en: 'Week', icon: 'clock', hintFr: 'La semaine selon votre rôle : heures et coûts de l’équipe, ou l’horaire.', hintEn: 'The week by your role: the team’s hours and costs, or the schedule.' },
+  { slug: '', fr: 'Semaine', en: 'Week', icon: 'clock', hintFr: 'La semaine selon votre rôle : heures et coûts de l’équipe, ou l’horaire. Imprimable.', hintEn: 'The week by your role: the team’s hours and costs, or the schedule. Printable.' },
   { slug: 'team', fr: 'Équipe', en: 'Team', icon: 'users', hub: true, hintFr: 'Votre équipe : les écrans que votre rôle ouvre.', hintEn: 'Your team: the screens your role opens.' },
-  { slug: 'employees', parent: 'team', fr: 'Employés', en: 'Employees', icon: 'user', view: 'staff.view', hintFr: 'Lus dans Clover : nom et rôle.', hintEn: 'Read from Clover: name and role.' },
+  { slug: 'employees', parent: 'team', fr: 'Employés', en: 'Employees', icon: 'user', view: 'staff.view', hintFr: 'Lus dans Clover : nom et rôle, avec recherche.', hintEn: 'Read from Clover: name and role, with search.' },
   { slug: 'wages', parent: 'team', fr: 'Taux horaires', en: 'Hourly wages', icon: 'money', view: 'staff.wages', hintFr: 'Clover ne garde pas les salaires : entrez-les ici.', hintEn: 'Clover does not keep wages: enter them here.' },
-  { slug: 'schedule', parent: 'team', fr: 'Horaires planifiés', en: 'Planned schedule', icon: 'calendar', tier: 'premium', view: 'staff.schedule', hintFr: 'Les quarts prévus, comparés aux quarts réels.', hintEn: 'Planned shifts, compared with the real ones.' },
+  { slug: 'schedule', parent: 'team', fr: 'Horaires planifiés', en: 'Planned schedule', icon: 'calendar', tier: 'premium', view: 'staff.schedule', hintFr: 'Les quarts prévus, avec recherche, copie de semaine et impression.', hintEn: 'Planned shifts, with search, week copy and printing.' },
   { slug: 'leave', parent: 'team', fr: 'Congés', en: 'Time off', icon: 'calendar', tier: 'premium', view: 'staff.schedule', hintFr: 'Qui est absent et quand, sans motif. Les horaires le signalent.', hintEn: 'Who is away and when, with no reason. Schedules flag it.' },
   { slug: 'messages', parent: 'team', fr: 'Messages', en: 'Messages', icon: 'chat', tier: 'premium', view: 'staff.read_messages', hintFr: 'Des mots courts à l’équipe, lus ici et sur les appareils.', hintEn: 'Short notes to the team, read here and on devices.' },
   { slug: 'alerts', fr: 'Alertes', en: 'Alerts', icon: 'megaphone', tier: 'vip', view: 'staff.view', hintFr: 'Retards, quarts non fermés, pauses à vérifier.', hintEn: 'Late arrivals, shifts left open, breaks to check.' },
