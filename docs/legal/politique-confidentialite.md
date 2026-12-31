@@ -31,6 +31,7 @@ Calculer les heures, les heures supplémentaires et le coût de main-d’œuvre 
 ## Conservation
 
 - Messages d’équipe : 90 jours.
+- File d’envoi des alertes (identifiant Clover de l’employé, type, date, état) : 90 jours.
 - Congés notés par le gérant (employé et dates, sans motif) : un an après la fin.
 - Journal des alertes (identifiant Clover de l’employé, type, date) : 90 jours.
 - Journal d’activité : 180 jours.

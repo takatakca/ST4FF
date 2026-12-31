@@ -5,6 +5,9 @@ import { getStore } from '@/lib/core/store';
 import { localDate } from '@/lib/core/time';
 import { getRules } from '@/lib/domain/rules';
 import { say } from '@/lib/domain/errors';
+import { payroll, period } from '@/lib/domain/payroll';
+import { LocationsScreen } from './LocationsScreen';
+import { OutboxScreen } from './OutboxScreen';
 import { listMessages } from '@/lib/domain/messages';
 import { listLeave, onLeave } from '@/lib/domain/leave';
 import { employees, PLANNED, plannedLength, weekOf, weekReport, type Planned } from '@/lib/domain/staff';
@@ -27,7 +30,9 @@ export async function Panel({ ctx, section, query }: { ctx: PageCtx; section: st
     case 'messages': return <Messages ctx={ctx} />;
     case 'leave': return <TimeOff ctx={ctx} />;
     case 'alerts': return <Alerts ctx={ctx} />;
-    case 'payroll': return <Payroll ctx={ctx} offset={weekParam(query)} />;
+    case 'payroll': { const p = period(query?.week, query?.weeks); return <Payroll ctx={ctx} offset={p.offset} weeks={p.weeks} />; }
+    case 'outbox': return <Outbox ctx={ctx} />;
+    case 'locations': return <LocationsScreen merchantId={ctx.merchantId!} lang={ctx.lang} />;
     default: return null;
   }
 }
@@ -163,18 +168,30 @@ async function Alerts({ ctx }: { ctx: PageCtx }) {
   );
 }
 
-async function Payroll({ ctx, offset }: { ctx: PageCtx; offset: number }) {
+async function Outbox({ ctx }: { ctx: PageCtx }) {
+  const roster = await employees(ctx.merchantId!);
+  return <OutboxScreen merchantId={ctx.merchantId!} lang={ctx.lang} names={new Map((roster.ok ? roster.list : []).map((x) => [x.id, x.name]))} />;
+}
+
+async function Payroll({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; weeks: number }) {
   const { lang, merchantId } = ctx;
-  const w = weekOf(localDate(), offset);
-  const r = await weekReport(merchantId!, w.from, w.to);
-  if (!r.ok) return <Banner tone="warn">{say(ctx.lang, r.error)}</Banner>;
+  const r = await payroll(merchantId!, offset, weeks);
+  if (!r.ok) return <Banner tone="warn">{say(lang, r.error)}</Banner>;
+  const { from, to, lines } = r.data;
+  const file = (format: string) => `/api/staff/export?week=${offset}&weeks=${weeks}&format=${format}`;
   return (
     <>
-      <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app/payroll" />
-      <Card title={pick(lang, 'Aperçu', 'Preview')} icon="money" right={<a className="btn" href={`/api/staff/export?week=${offset}`}>{pick(lang, 'Télécharger CSV', 'Download CSV')}</a>} sub={pick(lang, 'Montants avant déductions, à vérifier avant de payer.', 'Gross amounts before deductions, to check before paying.')}>
-        {r.rows.length === 0 ? <Empty icon="money">{pick(lang, 'Aucune heure cette semaine.', 'No hours this week.')}</Empty> : (
-          <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Régulières', 'Regular')}</th><th className="right">{pick(lang, 'Supplémentaires', 'Overtime')}</th><th className="right">{pick(lang, 'Brut', 'Gross')}</th></tr></thead>
-            <tbody>{r.rows.map((x) => <tr key={x.employeeId}><td>{x.name}</td><td className="right">{x.regularHours.toFixed(2)}</td><td className="right">{x.overtimeHours.toFixed(2)}</td><td className="right">{x.payCents === null ? '—' : money(x.payCents, lang)}</td></tr>)}</tbody></table></div>
+      <Card title={pick(lang, 'Période', 'Period')} icon="calendar" sub={`${from} → ${to}`}>
+        <div className="row">
+          {[1, 2, 4].map((n) => <a key={n} className={`btn${n === weeks ? '' : ' ghost'}`} href={`/app/payroll?week=${offset}&weeks=${n}`}>{n} {pick(lang, n > 1 ? 'semaines' : 'semaine', n > 1 ? 'weeks' : 'week')}</a>)}
+          <a className="btn ghost" href={`/app/payroll?week=${offset - weeks}&weeks=${weeks}`}>{pick(lang, 'Période précédente', 'Previous period')}</a>
+          {offset < 0 && <a className="btn ghost" href={`/app/payroll?week=${Math.min(0, offset + weeks)}&weeks=${weeks}`}>{pick(lang, 'Période suivante', 'Next period')}</a>}
+        </div>
+      </Card>
+      <Card title={pick(lang, 'Aperçu', 'Preview')} icon="money" right={<div className="row"><a className="btn" href={file('csv')}>CSV</a><a className="btn ghost" href={file('json')}>JSON</a></div>} sub={pick(lang, 'Une ligne par employé et par semaine. Montants avant déductions, à vérifier. Rien n’est envoyé automatiquement.', 'One line per employee per week. Gross amounts, to check. Nothing is sent automatically.')}>
+        {lines.length === 0 ? <Empty icon="money">{pick(lang, 'Aucune heure sur la période.', 'No hours in the period.')}</Empty> : (
+          <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Semaine du', 'Week of')}</th><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Régulières', 'Regular')}</th><th className="right">{pick(lang, 'Supplémentaires', 'Overtime')}</th><th className="right">{pick(lang, 'Brut', 'Gross')}</th></tr></thead>
+            <tbody>{lines.map((l) => <tr key={`${l.weekFrom}-${l.employeeId}`}><td className="nowrap">{l.weekFrom}</td><td>{l.name}</td><td className="right">{l.regularHours.toFixed(2)}</td><td className="right">{l.overtimeHours.toFixed(2)}</td><td className="right">{l.grossPayCad === null ? '—' : money(Math.round(l.grossPayCad * 100), lang)}</td></tr>)}</tbody></table></div>
         )}
       </Card>
     </>

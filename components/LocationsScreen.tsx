@@ -1,0 +1,28 @@
+import { pick, type Lang } from '@/lib/core/i18n';
+import { ROLE_LABEL, ROLES } from '@/lib/core/roles';
+import { actions } from '@/lib/domain';
+import { listLocations } from '@/lib/domain/locations';
+import { ApiForm } from './ApiForm';
+import { RevokeButton } from './RevokeButton';
+import { Banner, Card, Empty } from './ui';
+
+export async function LocationsScreen({ merchantId, lang }: { merchantId: string; lang: Lang }) {
+  const list = await listLocations(merchantId);
+  const t = (fr: string, en: string) => pick(lang, fr, en);
+  const options = [{ value: 'general', label: t('Règle générale', 'General rule') }, ...ROLES.map((r) => ({ value: r, label: pick(lang, ROLE_LABEL[r][0], ROLE_LABEL[r][1]) }))];
+  return (
+    <>
+      <Banner tone="warn">{t('Configuration seulement : ces réglages ne sont pas encore appliqués. Les droits en vigueur restent ceux de Compte → Actions autorisées.', 'Configuration only: these settings are not applied yet. The rights in force stay those of Account → Authorized actions.')}</Banner>
+      <Card title={t('Ajouter un emplacement', 'Add a location')} icon="plus">
+        <ApiForm action="/api/staff/locations" lang={lang} fields={[{ name: 'name', label: t('Nom', 'Name'), required: true }]} submit={t('Ajouter', 'Add')} done={t('Emplacement ajouté.', 'Location added.')} />
+      </Card>
+      {list.length === 0 ? <Card title={t('Emplacements', 'Locations')} icon="store"><Empty icon="store">{t('Aucun emplacement saisi.', 'No location entered.')}</Empty></Card> : list.map((l) => (
+        <Card key={l.id} title={l.name} icon="store" right={<RevokeButton url={`/api/staff/locations?id=${l.id}`} label={t('Retirer', 'Remove')} confirm={t(`Retirer « ${l.name} » ?`, `Remove “${l.name}”?`)} />} sub={t('Rôle minimal souhaité pour chaque action.', 'Lowest role wished for each action.')}>
+          <ApiForm action={`/api/staff/locations?card=${l.id}`} method="PUT" lang={lang} extra={{ id: l.id }}
+            fields={actions.filter((a) => a.key !== 'staff.locations').map((a) => ({ name: a.key, label: pick(lang, a.fr, a.en), type: 'select' as const, options, defaultValue: l.min[a.key] ?? 'general' }))}
+            submit={t('Enregistrer', 'Save')} done={t('Réglages enregistrés.', 'Settings saved.')} />
+        </Card>
+      ))}
+    </>
+  );
+}

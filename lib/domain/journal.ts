@@ -4,6 +4,7 @@
 import { getStore } from '../core/store';
 import { suiteConfig } from '../suite';
 import { getRules } from './rules';
+import { queue } from './outbox';
 import type { Alert } from './staff';
 
 export type Kind = Alert['kind'] | 'employee';
@@ -31,6 +32,7 @@ async function add(mid: string, id: string, e: Omit<Entry, 'id' | 'seenAt' | 'at
   if (await getStore().get(JOURNAL, full)) return false;
   const at = new Date().toISOString();
   await getStore().put<Entry>(JOURNAL, full, mid, { ...e, id: full, seenAt: null, at }, at);
+  await queue(mid, id, e);
   return true;
 }
 

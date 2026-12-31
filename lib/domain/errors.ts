@@ -18,6 +18,9 @@ const FR: Record<string, string> = {
   'JSON body required': 'Requête incomplète.',
   'Not found': 'Introuvable : rafraîchissez la page.',
   'Not saved': 'Non enregistré.',
+  'Name: 1 to 40 characters.': 'Nom : de 1 à 40 caractères.',
+  'Too many locations (20).': 'Trop d’emplacements (20).',
+  'This location already exists.': 'Cet emplacement existe déjà.',
 };
 
 const RULE: Record<string, string> = { weekHours: 'Semaine normale (h)', multiplier: 'Taux des heures sup.', breakAfterHours: 'Pause après (h)', lateGraceMinutes: 'Tolérance de retard (min)', notify: 'Signalement à la Suite' };

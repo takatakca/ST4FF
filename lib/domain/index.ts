@@ -4,13 +4,14 @@ import type { AppHooks } from '../hooks';
 import type { AppAction, AppSection, DeviceKind, TierFeatures } from '../nav';
 import { sweepMessages } from './messages';
 import { sweepLeave } from './leave';
+import { sweepOutbox } from './outbox';
 import { notifyAlerts, recordAll } from './notify';
 import { recordEmployeeChange, sweepJournal } from './journal';
 import { getMerchant, merchantTier } from '../clover/oauth';
 import { localDate } from '../core/time';
 
 export const hooks: AppHooks = {
-  async tick() { return { messagesRemoved: await sweepMessages(), alertsLogged: await recordAll(), alertsSent: await notifyAlerts(), logRemoved: await sweepJournal(), leaveRemoved: await sweepLeave() }; },
+  async tick() { return { messagesRemoved: await sweepMessages(), alertsLogged: await recordAll(), alertsSent: await notifyAlerts(), logRemoved: await sweepJournal(), leaveRemoved: await sweepLeave(), outboxRemoved: await sweepOutbox() }; },
   // Employee added, changed or removed in Clover → a line in the VIP alert log.
   async onCloverEvent(e) {
     if (e.prefix === 'E' && merchantTier(await getMerchant(e.merchantId)) === 'vip') await recordEmployeeChange(e.merchantId, e.objectId, e.type, localDate(), e.ts);
@@ -26,13 +27,16 @@ export const sections: AppSection[] = [
   { slug: 'leave', parent: 'team', fr: 'Congés', en: 'Time off', icon: 'calendar', tier: 'premium', view: 'staff.schedule', hintFr: 'Qui est absent et quand, sans motif. Les horaires le signalent.', hintEn: 'Who is away and when, with no reason. Schedules flag it.' },
   { slug: 'messages', parent: 'team', fr: 'Messages', en: 'Messages', icon: 'chat', tier: 'premium', view: 'staff.read_messages', hintFr: 'Des mots courts à l’équipe, lus ici et sur les appareils.', hintEn: 'Short notes to the team, read here and on devices.' },
   { slug: 'alerts', fr: 'Alertes', en: 'Alerts', icon: 'megaphone', tier: 'vip', view: 'staff.view', hintFr: 'Retards, quarts non fermés, pauses à vérifier.', hintEn: 'Late arrivals, shifts left open, breaks to check.' },
-  { slug: 'payroll', fr: 'Export de paie', en: 'Payroll export', icon: 'download', tier: 'vip', view: 'staff.wages', hintFr: 'Heures régulières et supplémentaires en fichier CSV.', hintEn: 'Regular and overtime hours as a CSV file.' },
+  { slug: 'outbox', fr: 'File d’envoi', en: 'Outbox', icon: 'out', tier: 'vip', view: 'staff.view', hintFr: 'Les alertes à envoyer. Aucune voie n’est branchée.', hintEn: 'Alerts waiting to be sent. No channel is connected.' },
+  { slug: 'locations', fr: 'Emplacements', en: 'Locations', icon: 'store', tier: 'vip', view: 'staff.locations', hintFr: 'Vos emplacements et les rôles souhaités pour chacun.', hintEn: 'Your locations and the roles wished for each.' },
+  { slug: 'payroll', fr: 'Export de paie', en: 'Payroll export', icon: 'download', tier: 'vip', view: 'staff.wages', hintFr: 'Heures régulières et supplémentaires en fichier CSV ou JSON.', hintEn: 'Regular and overtime hours as a CSV or JSON file.' },
 ];
 
 export const actions: AppAction[] = [
   { key: 'staff.view', fr: 'Voir les heures et le coût de main-d’œuvre', en: 'See hours and labour cost', min: 'manager' },
   { key: 'staff.wages', fr: 'Voir et changer les taux horaires', en: 'See and change hourly wages', min: 'admin' },
   { key: 'staff.schedule', fr: 'Planifier des quarts', en: 'Plan shifts', min: 'manager' },
+  { key: 'staff.locations', fr: 'Configurer les emplacements', en: 'Set up locations', min: 'owner' },
   { key: 'staff.team_week', fr: 'Voir l’horaire de l’équipe', en: 'See the team schedule', min: 'employee' },
   { key: 'staff.read_messages', fr: 'Lire les messages d’équipe', en: 'Read team messages', min: 'employee' },
   { key: 'staff.post_messages', fr: 'Écrire et retirer des messages d’équipe', en: 'Post and remove team messages', min: 'manager' },
