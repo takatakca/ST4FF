@@ -1,3 +1,4 @@
+import { Done, RemoveButton } from './RemoveButton';
 import { tierAtLeast } from '@/lib/app';
 import { money, pick } from '@/lib/core/i18n';
 import type { PageCtx } from '@/lib/core/page';
@@ -23,7 +24,6 @@ import { listLeave, onLeave } from '@/lib/domain/leave';
 import { employees, listPlanned, PLANNED, plannedLength, weekOf, weekReport } from '@/lib/domain/staff';
 import { AlertLog, AlertSettings } from './AlertCenter';
 import { ApiForm } from './ApiForm';
-import { RevokeButton } from './RevokeButton';
 import { Icon } from './icons';
 import { Badge, Banner, Bars, Card, Empty, Stat } from './ui';
 
@@ -33,9 +33,19 @@ import { Badge, Banner, Bars, Card, Empty, Stat } from './ui';
 const weekParam = (q?: Record<string, string>, ahead = 0) => Math.max(-52, Math.min(ahead, Math.trunc(Number(q?.week ?? 0)) || 0));
 const WEEKS_AHEAD = 8;
 
+/** What was just removed, said after the row is gone. */
+const REMOVED: Record<string, [string, string]> = {
+  quart: ['Quart retiré.', 'Shift removed.'],
+  conge: ['Congé retiré.', 'Time off removed.'],
+  message: ['Message retiré.', 'Message removed.'],
+  emplacement: ['Emplacement retiré.', 'Location removed.'],
+  envoi: ['Envoi annulé.', 'Send cancelled.'],
+};
+
 export async function Panel(props: { ctx: PageCtx; section: string; query?: Record<string, string> }) {
   const lines = (SCREEN_HELP[props.section] ?? []).map(([fr, en]) => pick(props.ctx.lang, fr, en));
-  return <>{screen(props)}<ScreenHelp lang={props.ctx.lang} lines={lines} /></>;
+  const done = REMOVED[props.query?.fait ?? ''];
+  return <>{done && <Done text={pick(props.ctx.lang, ...done)} stamp={props.query?.t ?? ''} />}{screen(props)}<ScreenHelp lang={props.ctx.lang} lines={lines} /></>;
 }
 
 function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?: Record<string, string> }) {
@@ -167,7 +177,7 @@ async function Messages({ ctx, query }: { ctx: PageCtx; query?: Query }) {
       {all.length > 0 && <ListTools lang={lang} path="/app/messages" q={q} placeholder={pick(lang, 'Mot ou auteur', 'Word or author')} found={found.length} total={all.length} />}
       <Card title={pick(lang, 'Messages', 'Messages')} icon="list" right={<Badge>{all.length}</Badge>}>
         {all.length === 0 ? <Empty icon="chat">{canPost ? pick(lang, 'Aucun message. Écrivez le premier ci-dessus.', 'No message. Write the first one above.') : pick(lang, 'Aucun message pour l’instant.', 'No message yet.')}</Empty> : found.length === 0 ? <Empty icon="chat">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : (
-          <><div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td style={{ overflowWrap: 'anywhere' }}>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: appTimeZone(), dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RevokeButton url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce message pour toute l’équipe ?', 'Remove this message for the whole team?')} /></td>}</tr>)}</tbody></table></div>{found.length > list.length && <p className="muted small">{pick(lang, `Les ${list.length} plus récents sur ${found.length} sont affichés.`, `Showing the ${list.length} most recent of ${found.length}.`)}</p>}</>
+          <><div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td style={{ overflowWrap: 'anywhere' }}>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: appTimeZone(), dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RemoveButton lang={lang} done="message" url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce message pour toute l’équipe ?', 'Remove this message for the whole team?')} /></td>}</tr>)}</tbody></table></div>{found.length > list.length && <p className="muted small">{pick(lang, `Les ${list.length} plus récents sur ${found.length} sont affichés.`, `Showing the ${list.length} most recent of ${found.length}.`)}</p>}</>
         )}
       </Card>
     </>
@@ -185,7 +195,7 @@ async function TimeOff({ ctx }: { ctx: PageCtx }) {
     <>
       <Card title={pick(lang, 'Congés à venir et en cours', 'Current and upcoming time off')} icon="calendar" right={<Badge>{list.length}</Badge>}>
         {list.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun congé à venir. Notez-en un ci-dessous.', 'No upcoming time off. Note one below.')}</Empty> : (
-          <div className="table-wrap"><table><tbody>{list.map((l) => <tr key={l.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(l.employeeId) ?? l.employeeId}{l.from <= today && <> <Badge tone="warn">{pick(lang, 'En cours', 'Now')}</Badge></>}<div className="muted small">{dayLabel(lang, l.from)}{l.to !== l.from && <> → {dayLabel(lang, l.to)}</>}</div></td><td className="right"><RevokeButton url={`/api/staff/leave?id=${l.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce congé ?', 'Remove this time off?')} /></td></tr>)}</tbody></table></div>
+          <div className="table-wrap"><table><tbody>{list.map((l) => <tr key={l.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(l.employeeId) ?? l.employeeId}{l.from <= today && <> <Badge tone="warn">{pick(lang, 'En cours', 'Now')}</Badge></>}<div className="muted small">{dayLabel(lang, l.from)}{l.to !== l.from && <> → {dayLabel(lang, l.to)}</>}</div></td><td className="right"><RemoveButton lang={lang} done="conge" url={`/api/staff/leave?id=${l.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce congé ?', 'Remove this time off?')} /></td></tr>)}</tbody></table></div>
         )}
       </Card>
       <Card title={pick(lang, 'Noter un congé', 'Note time off')} icon="plus" sub={pick(lang, 'Aucun motif à inscrire. Pour une seule journée, laissez la fin vide.', 'No reason to enter. For a single day, leave the end empty.')}>
@@ -343,7 +353,7 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       {week.length > 0 && <PrintButton label={pick(lang, 'Imprimer l’horaire', 'Print the schedule')} />}
       <Card title={pick(lang, 'Quarts prévus', 'Planned shifts')} icon="calendar" right={<Badge>{num(lang, found.reduce((s, p) => s + plannedLength(p), 0))} h</Badge>} sub={`${dayLabel(lang, w.from)} → ${dayLabel(lang, w.to)}`}>
         {week.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine. Ajoutez-en un ci-dessous, ou copiez la semaine précédente.', 'No shift planned this week. Add one below, or copy the previous week.')}</Empty> : found.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : (
-          <div className="table-wrap"><table><tbody>{found.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? p.employeeId}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RevokeButton url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le quart du ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove the ${dayLabel(lang, p.date)} shift, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
+          <div className="table-wrap"><table><tbody>{found.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? p.employeeId}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le quart du ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove the ${dayLabel(lang, p.date)} shift, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
         )}
       </Card>
       <div className="no-print">

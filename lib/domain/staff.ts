@@ -158,8 +158,10 @@ export async function planShift(mid: string, p: { employeeId?: unknown; date?: u
   if (!/^[A-Z0-9]{8,20}$/i.test(employeeId)) return { ok: false, error: 'Choose an employee.' };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: 'Date is not valid.' };
   const dateValue = new Date(`${date}T12:00:00Z`);
-  if (Number.isNaN(dateValue.getTime()) || dateValue.toISOString().slice(0, 10) !== date || date < localDate(Date.now() - 31 * 86400_000)) return { ok: false, error: 'Date is not valid.' };
+  if (Number.isNaN(dateValue.getTime()) || dateValue.toISOString().slice(0, 10) !== date) return { ok: false, error: 'Date is not valid.' };
+  if (date < localDate(Date.now() - 31 * 86400_000)) return { ok: false, error: 'The date cannot be more than 31 days in the past.' };
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) return { ok: false, error: 'Times must be HH:MM.' };
+  if (start === end) return { ok: false, error: 'The end time must differ from the start time.' };
   if (plannedLength({ start, end }) > 16) return { ok: false, error: 'A shift cannot be longer than 16 hours.' };
   const active = await requireActiveEmployee(mid, employeeId);
   if (!active.ok) return active;

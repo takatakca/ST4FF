@@ -1,0 +1,40 @@
+'use client';
+
+// The app's own remove / cancel button: asks first, then says what was done. The message lives in the address
+// (?fait=…) so it survives the row disappearing, and the keyboard lands on it.
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
+import type { Lang } from '@/lib/core/i18n';
+
+export function RemoveButton({ url, label, confirm, done, lang, method = 'DELETE' }: {
+  url: string; label: string; confirm: string; done: string; lang: Lang; method?: 'DELETE' | 'POST';
+}) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function go() {
+    if (!window.confirm(confirm)) return;
+    setBusy(true); setError('');
+    const res = await fetch(url, { method }).catch(() => null);
+    setBusy(false);
+    if (!res) return setError(lang === 'en' ? 'Network unavailable. Nothing was changed.' : 'Réseau indisponible. Rien n’a été changé.');
+    if (!res.ok) return setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+    const here = new URL(window.location.href);
+    here.searchParams.set('fait', done);
+    here.searchParams.set('t', String(Date.now()));
+    router.replace(here.pathname + here.search, { scroll: false });
+    router.refresh();
+  }
+  return (
+    <>
+      <button type="button" className="ghost" disabled={busy} onClick={go}>{busy ? '…' : label}</button>
+      {error && <span className="form-error" role="alert">{error}</span>}
+    </>
+  );
+}
+
+export function Done({ text, stamp }: { text: string; stamp: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { ref.current?.focus(); }, [stamp]);
+  return <p ref={ref} tabIndex={-1} className="banner banner-info no-print" role="status">{text}</p>;
+}

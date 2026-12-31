@@ -19,7 +19,8 @@ export async function saveRules(mid: string, input: Record<string, unknown>): Pr
   const next = await getRules(mid);
   for (const k of Object.keys(LIMITS) as Array<keyof Rules>) {
     if (input[k] === undefined || input[k] === '') continue;
-    const v = Number(input[k]); const [min, max] = LIMITS[k];
+    // null is what the form sends for a word: Number(null) would silently become 0.
+    const v = input[k] === null ? NaN : Number(input[k]); const [min, max] = LIMITS[k];
     if (!Number.isFinite(v) || v < min || v > max || (k === 'notify' && !Number.isInteger(v))) return { ok: false, error: `${k}: ${min} to ${max}.` };
     next[k] = v;
   }

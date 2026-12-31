@@ -1,3 +1,4 @@
+import { RemoveButton } from './RemoveButton';
 import { pick, type Lang } from '@/lib/core/i18n';
 import { matches, param, type Query } from '@/lib/domain/search';
 import { ListTools } from './ListTools';
@@ -24,7 +25,7 @@ export async function OutboxScreen({ merchantId, lang, names, query }: { merchan
           <><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{found.slice(0, SHOWN).map((i) => <li key={i.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid rgba(255,255,255,.08)' }}>
             <div style={{ flex: '1 1 160px', minWidth: 0 , overflowWrap: 'anywhere' }}>{kindLabel(lang, i.kind)}<div className="muted small">{dayLabel(lang, i.date)} · {names.get(i.employeeId) ?? i.employeeId}</div></div>
             <div style={{ flex: '0 1 auto' }}><Badge tone={label[i.state][1]}>{label[i.state][0]}</Badge>{i.reason === 'not_connected' && <div className="muted small">{pick(lang, 'Aucune voie branchée', 'No channel connected')}</div>}{i.attempts > 0 && <div className="muted small">{pick(lang, 'Essais : ', 'Tries: ')}{i.attempts}</div>}</div>
-            {(i.state === 'pending' || i.state === 'failed') && <div className="row" style={{ marginLeft: 'auto' }}><RevokeButton url={`/api/staff/outbox?do=retry&id=${encodeURIComponent(i.id)}`} method="POST" label={pick(lang, 'Réessayer', 'Retry')} /><RevokeButton url={`/api/staff/outbox?do=cancel&id=${encodeURIComponent(i.id)}`} method="POST" label={pick(lang, 'Annuler', 'Cancel')} /></div>}
+            {(i.state === 'pending' || i.state === 'failed') && <div className="row" style={{ marginLeft: 'auto' }}><RevokeButton url={`/api/staff/outbox?do=retry&id=${encodeURIComponent(i.id)}`} method="POST" label={pick(lang, 'Réessayer', 'Retry')} /><RemoveButton lang={lang} done="envoi" confirm={pick(lang, 'Annuler cet envoi ?', 'Cancel this send?')} url={`/api/staff/outbox?do=cancel&id=${encodeURIComponent(i.id)}`} method="POST" label={pick(lang, 'Annuler', 'Cancel')} /></div>}
           </li>)}</ul>{found.length > SHOWN && <p className="muted small">{pick(lang, `Les ${SHOWN} plus récentes sur ${found.length} sont affichées ; les totaux les comptent toutes.`, `Showing the ${SHOWN} most recent of ${found.length}; the totals count them all.`)}</p>}</>
         )}
       </Card>
