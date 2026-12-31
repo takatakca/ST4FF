@@ -33,6 +33,6 @@
     "APP_BASE_URL",
     "DATABASE_URL"
   ],
-  "summaryFr": "Horaires, pointeuse et coûts de main-d’œuvre, à partir des employés et des quarts Clover : le personnel au même endroit que les ventes.",
-  "summaryEn": "Schedules, time clock and labour cost from Clover employees and shifts: your team in the same place as your sales."
+  "summaryFr": "Horaires et coûts de main-d’œuvre, à partir des employés et des quarts Clover : le personnel au même endroit que les ventes.",
+  "summaryEn": "Schedules and labour cost from Clover employees and shifts: your team in the same place as your sales."
 }
