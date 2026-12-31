@@ -14,6 +14,9 @@ const FR: Record<string, string> = {
   'Choose an employee.': 'Choisissez un employé.',
   'Date is not valid.': 'Date non valide.',
   'Times must be HH:MM.': 'Les heures s’écrivent HH:MM.',
+  'Enter the wage as a number, for example 17.50.': 'Entrez le taux en chiffres, par exemple 17,50.',
+  'The date cannot be more than 31 days in the past.': 'La date ne peut pas remonter à plus de 31 jours.',
+  'The end time must differ from the start time.': 'L’heure de fin doit différer de l’heure de début.',
   'A shift cannot be longer than 16 hours.': 'Un quart ne peut pas dépasser 16 heures.',
   'JSON body required': 'Requête incomplète.',
   'Not found': 'Introuvable : rafraîchissez la page.',
@@ -25,6 +28,8 @@ const FR: Record<string, string> = {
 
 const RULE: Record<string, string> = { weekHours: 'Semaine normale (h)', multiplier: 'Taux des heures sup.', breakAfterHours: 'Pause après (h)', lateGraceMinutes: 'Tolérance de retard (min)', notify: 'Signalement à la Suite' };
 
+const RULE_EN: Record<string, string> = { weekHours: 'Normal week (h)', multiplier: 'Overtime rate', breakAfterHours: 'Break after (h)', lateGraceMinutes: 'Late grace (min)', notify: 'Suite notice' };
+
 const PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   [/^One entry covers at most (\d+) days\.$/, (m) => `Une entrée couvre au plus ${m[1]} jours.`],
   [/^Message: 1 to (\d+) characters\.$/, (m) => `Message : de 1 à ${m[1]} caractères.`],
@@ -33,7 +38,7 @@ const PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
 ];
 
 export function say(lang: Lang, message: string): string {
-  if (lang === 'en') return message;
+  if (lang === 'en') return message.replace(/^(weekHours|multiplier|breakAfterHours|lateGraceMinutes|notify): /, (_, k: string) => `${RULE_EN[k]}: `);
   if (FR[message]) return FR[message];
   for (const [pattern, text] of PATTERNS) { const m = message.match(pattern); if (m) return text(m); }
   return message;
