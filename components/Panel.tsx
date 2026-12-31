@@ -73,8 +73,8 @@ async function Start({ ctx }: { ctx: PageCtx }) {
   const [e, planned, devices] = await Promise.all([employees(merchantId!), getStore().list(PLANNED, { merchantId: merchantId!, limit: 1 }), listDeviceKeys(merchantId!, 'team')]);
   if (!e.ok) return null;
   const steps: Step[] = [{ done: e.list.length > 0, text: pick(lang, 'Ajoutez vos employés dans Clover (Clover → Employés)', 'Add your employees in Clover (Clover → Employees)') }];
-  if (ctx.can('staff.wages')) steps.push({ done: e.list.length > 0 && e.list.every((x) => x.wageCents !== null), text: pick(lang, 'Entrez les taux horaires', 'Enter the hourly wages'), href: '/app/wages', go: pick(lang, 'Entrer', 'Enter') });
-  if (premium && ctx.can('staff.schedule')) steps.push({ done: planned.length > 0, text: pick(lang, 'Planifiez un premier quart', 'Plan a first shift'), href: '/app/schedule', go: pick(lang, 'Planifier', 'Plan') });
+  if (ctx.can('staff.wages')) steps.push({ done: e.list.length > 0 && e.list.every((x) => x.wageCents !== null), text: pick(lang, 'Entrez les taux horaires', 'Enter the hourly wages'), href: e.list.length ? '/app/wages' : undefined, go: pick(lang, 'Entrer', 'Enter') });
+  if (premium && ctx.can('staff.schedule')) steps.push({ done: planned.length > 0, text: pick(lang, 'Planifiez un premier quart', 'Plan a first shift'), href: e.list.length ? '/app/schedule' : undefined, go: pick(lang, 'Planifier', 'Plan') });
   if (premium && ctx.can('account.devices')) steps.push({ done: devices.length > 0, optional: true, text: pick(lang, 'Branchez un appareil d’équipe pour les messages et l’horaire', 'Connect a team device for messages and schedule'), href: '/app/account/devices', go: pick(lang, 'Créer une clé', 'Create a key') });
   return <FirstSteps lang={lang} steps={steps} />;
 }
