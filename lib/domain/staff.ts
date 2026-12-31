@@ -10,6 +10,7 @@ import { localDate, localDayRange } from '../core/time';
 import { readOnlyMerchants } from '../app';
 import { getRules, splitWeek } from './rules';
 import { listLeave, onLeave } from './leave';
+import { shiftSales, type ShiftInput, type ShiftSales } from './shift-sales';
 
 export interface Employee { id: string; name: string; role: string | null; wageCents: number | null }
 export interface ShiftRow { employeeId: string; name: string; role: string | null; hours: number; shifts: number; open: boolean; longOpen: boolean; costCents: number | null; plannedHours: number; regularHours: number; overtimeHours: number; payCents: number | null }
@@ -74,7 +75,7 @@ async function shiftsOf(mid: string, employeeId: string, start: number): Promise
   return { ok: false, error: all.error ?? r.error ?? 'Could not read Clover shifts.' };
 }
 
-export async function weekReport(mid: string, from: string, to: string, now = Date.now()): Promise<{ ok: true; rows: ShiftRow[]; alerts: Alert[]; days: DayRow[]; totalHours: number; costCents: number; salesCents: number | null } | { ok: false; error: string }> {
+export async function weekReport(mid: string, from: string, to: string, now = Date.now()): Promise<{ ok: true; rows: ShiftRow[]; alerts: Alert[]; days: DayRow[]; shifts: ShiftSales[]; totalHours: number; costCents: number; salesCents: number | null } | { ok: false; error: string }> {
   const e = await employees(mid);
   if (!e.ok) return e;
   const start = localDayRange(from)[0]; const end = localDayRange(to)[1];
@@ -82,6 +83,7 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
   const rows: ShiftRow[] = [];
   const alerts: Alert[] = [];
   const rules = await getRules(mid);
+  const worked: ShiftInput[] = [];
   // Day by day (Montréal days): hours, cost at the base wage (overtime is a weekly total, not split by day), sales.
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(`${from}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i);
@@ -93,6 +95,8 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
     if (!shiftResult.ok) return { ok: false, error: `Could not read shifts for ${emp.name}: ${shiftResult.error}` };
     const shifts = shiftResult.items.filter((s) => shiftHours(s, start, end, now) > 0);
     const hours = shifts.reduce((t, s) => t + shiftHours(s, start, end, now), 0);
+    // Clipped to the week, so a shift crossing Sunday night is counted once in each week.
+    for (const s of shifts) worked.push({ employeeId: emp.id, name: emp.name, start: Math.max(shiftStart(s), start), end: Math.min(shiftEnd(s) || now, end), open: !shiftEnd(s), wageCents: emp.wageCents });
     for (const day of days) {
       const h = shifts.reduce((t, s) => t + shiftHours(s, day.range[0], day.range[1], now), 0);
       day.hours += h;
@@ -125,7 +129,8 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
     date: d.date, hours: Math.round(d.hours * 100) / 100, costCents: d.cost === null ? null : Math.round(d.cost),
     salesCents: pay.ok ? pay.items.filter((p) => (!p.result || p.result === 'SUCCESS') && Number(p.createdTime) >= d.range[0] && Number(p.createdTime) < d.range[1]).reduce((t, p) => t + net(p), 0) : null,
   }));
-  return { ok: true, days: byDay, rows: rows.sort((a, b) => b.hours - a.hours), alerts, totalHours: Math.round(rows.reduce((t, r) => t + r.hours, 0) * 100) / 100, costCents: rows.reduce((t, r) => t + (r.costCents ?? 0), 0), salesCents };
+  const paid = pay.ok ? pay.items.filter((p) => !p.result || p.result === 'SUCCESS').map((p) => ({ at: Number(p.createdTime), netCents: net(p) })) : null;
+  return { ok: true, shifts: shiftSales(worked, paid), days: byDay, rows: rows.sort((a, b) => b.hours - a.hours), alerts, totalHours: Math.round(rows.reduce((t, r) => t + r.hours, 0) * 100) / 100, costCents: rows.reduce((t, r) => t + (r.costCents ?? 0), 0), salesCents };
 }
 
 const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };

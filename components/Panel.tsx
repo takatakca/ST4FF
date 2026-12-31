@@ -5,6 +5,8 @@ import { getStore } from '@/lib/core/store';
 import { localDate } from '@/lib/core/time';
 import { getRules } from '@/lib/domain/rules';
 import { say } from '@/lib/domain/errors';
+import { appTimeZone } from '@/lib/core/time';
+import type { ShiftSales } from '@/lib/domain/shift-sales';
 import { payroll, period } from '@/lib/domain/payroll';
 import { LocationsScreen } from './LocationsScreen';
 import { OutboxScreen } from './OutboxScreen';
@@ -78,6 +80,7 @@ async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
             })}</tbody></table></div>
         </Card>
       )}
+      {premium && showCost && <ShiftTable lang={lang} shifts={r.shifts} />}
       {r.rows.length > 0 && (
         <Card title={pick(lang, 'Détail', 'Detail')} icon="list">
           <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Quarts', 'Shifts')}</th><th className="right">{pick(lang, 'Heures', 'Hours')}</th>{premium && <th className="right">{pick(lang, 'Prévues', 'Planned')}</th>}{showCost && <th className="right">{pick(lang, 'Coût', 'Cost')}</th>}<th /></tr></thead>
@@ -195,6 +198,22 @@ async function Payroll({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; w
         )}
       </Card>
     </>
+  );
+}
+
+function ShiftTable({ lang, shifts }: { lang: 'fr' | 'en'; shifts: ShiftSales[] }) {
+  const locale = lang === 'en' ? 'en-CA' : 'fr-CA';
+  const hour = (ms: number) => new Date(ms).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone: appTimeZone() });
+  return (
+    <Card title={pick(lang, 'Quart par quart', 'Shift by shift')} icon="clock" sub={pick(lang, 'Ventes de tout le commerce encaissées pendant le quart, avant taxes. Des quarts qui se chevauchent partagent les mêmes ventes : ne les additionnez pas. Coût au taux de base.', 'The whole store’s sales collected during the shift, before tax. Overlapping shifts share the same sales: do not add them up. Cost at the base wage.')}>
+      {shifts.length === 0 ? <Empty icon="clock">{pick(lang, 'Aucun quart cette semaine dans Clover.', 'No shift this week in Clover.')}</Empty> : (
+        <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Quart', 'Shift')}</th><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Heures', 'Hours')}</th><th className="right">{pick(lang, 'Coût', 'Cost')}</th><th className="right">{pick(lang, 'Ventes pendant', 'Sales during')}</th><th className="right">%</th><th className="right">{pick(lang, 'En même temps', 'Overlapping')}</th></tr></thead>
+          <tbody>{shifts.map((s) => {
+            const share = s.costCents !== null && s.salesCents ? Math.round((s.costCents / s.salesCents) * 1000) / 10 : null;
+            return <tr key={`${s.employeeId}-${s.start}`}><td className="nowrap">{s.date} · {hour(s.start)} → {s.open ? <Badge tone="ok">{pick(lang, 'En cours', 'Now')}</Badge> : hour(s.end)}</td><td>{s.name}</td><td className="right">{s.hours.toFixed(2)}</td><td className="right">{s.costCents === null ? '—' : money(s.costCents, lang)}</td><td className="right">{s.salesCents === null ? '—' : money(s.salesCents, lang)}</td><td className="right">{share === null ? '—' : `${share} %`}</td><td className="right">{s.together ? `+${s.together}` : '—'}</td></tr>;
+          })}</tbody></table></div>
+      )}
+    </Card>
   );
 }
 
