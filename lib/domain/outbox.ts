@@ -23,7 +23,7 @@ export async function queue(mid: string, id: string, e: { kind: Kind; employeeId
 
 export async function listOutbox(mid: string): Promise<Item[]> {
   const since = new Date(Date.now() - KEEP_DAYS * 86400_000).toISOString();
-  return (await getStore().list<Item>(OUTBOX, { merchantId: mid, since, limit: 500 })).map((d) => d.data);
+  return (await getStore().list<Item>(OUTBOX, { merchantId: mid, since, limit: 10_000 })).map((d) => d.data);
 }
 
 /** retry: try to send a waiting or failed item. cancel: drop it from the queue (kept as cancelled). */

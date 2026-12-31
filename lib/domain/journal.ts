@@ -53,7 +53,7 @@ export async function recordEmployeeChange(mid: string, employeeId: string, chan
   return add(mid, `employee:${employeeId}:${change}:${ts ?? date}`, { kind: 'employee', employeeId, date, minutes: null, change });
 }
 
-export async function listEntries(mid: string, limit = 100): Promise<Entry[]> {
+export async function listEntries(mid: string, limit = 10_000): Promise<Entry[]> {
   const since = new Date(Date.now() - KEEP_DAYS * 86400_000).toISOString();
   return (await getStore().list<Entry>(JOURNAL, { merchantId: mid, since, limit })).map((d) => d.data);
 }

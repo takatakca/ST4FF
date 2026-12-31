@@ -13,6 +13,8 @@ export const kindLabel = (lang: Lang, k: Kind) => ({
 
 const changeLabel = (lang: Lang, c: string | null) => (c === 'CREATE' ? pick(lang, 'ajouté', 'added') : c === 'DELETE' ? pick(lang, 'retiré', 'removed') : pick(lang, 'modifié', 'updated'));
 
+const SHOWN = 100;
+
 export async function AlertLog({ merchantId, lang, names }: { merchantId: string; lang: Lang; names: Map<string, string> }) {
   const list = await listEntries(merchantId);
   const unseen = list.filter((e) => !e.seenAt).length;
@@ -21,10 +23,10 @@ export async function AlertLog({ merchantId, lang, names }: { merchantId: string
       sub={pick(lang, 'Gardé 90 jours. Rempli par la vérification automatique, le bouton ci-dessous et les changements d’employés reçus de Clover.', 'Kept 90 days. Filled by the scheduled check, the button below and employee changes received from Clover.')}>
       <RevokeButton url="/api/staff/alerts" method="POST" label={pick(lang, 'Vérifier maintenant', 'Check now')} />
       {list.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune alerte enregistrée.', 'No alert recorded.')}</Empty> : (
-        <div className="table-wrap"><table><tbody>{list.map((e) => <tr key={e.id}>
+        <><div className="table-wrap"><table><tbody>{list.slice(0, SHOWN).map((e) => <tr key={e.id}>
             <td style={{ overflowWrap: 'anywhere' }}><Badge tone={e.kind === 'open' ? 'stop' : e.kind === 'employee' ? 'brand' : 'warn'}>{kindLabel(lang, e.kind)}</Badge><div className="muted small">{dayLabel(lang, e.date)} · {names.get(e.employeeId) ?? e.employeeId} · {e.kind === 'employee' ? changeLabel(lang, e.change) : e.minutes === null ? '—' : duration(lang, e.minutes)}</div></td>
             <td className="right">{e.seenAt ? <span className="muted small">{pick(lang, 'Vue', 'Seen')}</span> : <RevokeButton url={`/api/staff/alerts?seen=${encodeURIComponent(e.id)}`} method="POST" label={pick(lang, 'Marquer vue', 'Mark seen')} />}</td>
-          </tr>)}</tbody></table></div>
+          </tr>)}</tbody></table></div>{list.length > SHOWN && <p className="muted small">{pick(lang, `Les ${SHOWN} plus récentes sur ${list.length} sont affichées.`, `Showing the ${SHOWN} most recent of ${list.length}.`)}</p>}</>
       )}
     </Card>
   );
