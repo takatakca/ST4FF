@@ -1,3 +1,4 @@
+import { langOf, say } from '@/lib/domain/errors';
 import { tierAtLeast } from '@/lib/app';
 import { allowed, getPolicy, type AccessPolicy } from '@/lib/core/access';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
@@ -17,7 +18,7 @@ export async function GET(req: Request) {
   const offset = Math.max(-52, Math.min(0, Number(new URL(req.url).searchParams.get('week') ?? 0) || 0));
   const w = weekOf(localDate(), offset);
   const r = await weekReport(c.merchantId, w.from, w.to);
-  if (!r.ok) return fail(r.error, 502);
+  if (!r.ok) return fail(say(langOf(req), r.error), 502);
   // Cost and wages only for the roles allowed to see wages (staff.wages).
   const wages = allowedToSeeWages(c.role, await getPolicy(c.merchantId));
   const vip = tierAtLeast(c.tier, 'vip');

@@ -1,3 +1,4 @@
+import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail } from '@/lib/core/http';
 import { localDate } from '@/lib/core/time';
@@ -13,7 +14,7 @@ export async function GET(req: Request) {
   const offset = Math.max(-52, Math.min(0, Number(new URL(req.url).searchParams.get('week') ?? 0) || 0));
   const w = weekOf(localDate(), offset);
   const r = await weekReport(c.merchantId, w.from, w.to);
-  if (!r.ok) return fail(r.error, 502);
+  if (!r.ok) return fail(say(langOf(req), r.error), 502);
   const money = (cents: number | null) => (cents === null ? '' : (cents / 100).toFixed(2));
   const body = csv([
     ['week_from', 'week_to', 'employee_id', 'name', 'regular_hours', 'overtime_hours', 'gross_pay_cad'],
