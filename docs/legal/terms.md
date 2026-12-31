@@ -2,12 +2,13 @@
 
 > **DRAFT — to be approved by Matt before publication. This text is not legal advice.**
 
-**Draft last updated:** October 26, 2026
+**Proposed version:** December 31, 2026 (to be approved)
 **Publisher:** TAKATAK Marketing, Montreal, Quebec, Canada. *(Exact legal entity name: to be confirmed by Matt.)*
 
 ## 1. The service
 
-ST4FF by TAKATAK (the "Service") is an application for Clover merchants that brings together employee scheduling, a time clock, labour-cost reporting, team communication, and hiring and onboarding basics. These terms govern (a) use of the Service by the merchant who installs the App, and (b) use of the Service by the employees and applicants the merchant invites to it.
+ST4FF by TAKATAK (the “Service”) is an application for Clover merchants: hours per employee from Clover shifts, labour cost, planned schedules and, depending on the plan, team messages, overtime, on-screen alerts and payroll export. It does not clock employees in and is not a payroll service.
+
 
 ## 2. Merchant account and installation
 
@@ -16,19 +17,20 @@ Installing the App on a Clover account constitutes acceptance of these terms and
 ## 3. Employer responsibilities
 
 - The merchant remains **solely responsible** for meeting its obligations as an employer, including under the Act respecting labour standards and other applicable laws (overtime, breaks, statutory holidays, pay). ST4FF is a management aid: it is neither legal advice nor a payroll service, and it does not guarantee that the merchant's schedules or timesheets are compliant.
-- The merchant is responsible for the accuracy of the information it enters or syncs (hourly rates, roles, alert thresholds, break rules) and for reviewing timesheets before relying on them for pay.
+- The merchant is responsible for the accuracy of the information it enters or syncs (hourly rates, roles, alert thresholds, break rules) and for reviewing hours before relying on them for pay.
 - The merchant is responsible for informing its employees about the use of the Service and obtaining the required consents (see the privacy policy).
-- The Service's alerts (overtime, early clock-in, deadlines) are provided for guidance only; the absence of an alert does not relieve the merchant of its obligations.
+- The Service's alerts (late arrival, shift left open, break to check) are provided for guidance only; the absence of an alert does not relieve the merchant of its obligations.
 
-## 4. Employee use
+## 4. Messages and devices
 
-- Employees clock in only for themselves, with their own employee code. Clocking in for a co-worker ("buddy punching") is prohibited and may be reported to the merchant.
-- Employees are responsible for checking the accuracy of their punches and reporting any error to their manager.
-- Messages exchanged in the Service are the merchant's work communications; the merchant may access them in accordance with its internal policies and applicable law.
+- Team messages are the merchant’s work communications; no sensitive personal information goes in them.
+- Team devices read the messages; the merchant is responsible for the keys it gives and revokes them as needed.
+
 
 ## 5. Fees
 
-Merchant use of the Service is billed **CAD $50 per month**, under the plan selected in the Clover App Market. *(Price decided by Matt on October 26, 2026 — see PACKAGE.md. Exact plan structure at the portal: to be confirmed.)* Applicable taxes are extra. Unless otherwise stated, the subscription renews monthly and may be cancelled by uninstalling the App, with no retroactive effect on periods already billed. Cancellation does not erase data already processed, which is handled under Section 8.
+Monthly plans billed by the Clover App Market: Base $50, Premium $100, VIP $150 (CAD), plus taxes. *(Plans to be confirmed on the portal.)* Uninstalling ends the subscription going forward, under the Clover App Market rules.
+
 
 ## 6. Availability and liability
 
@@ -36,11 +38,12 @@ The Service is provided "as is", subject to the availability of Clover systems a
 
 ## 7. Intellectual property
 
-The App, its interfaces and its texts are the property of TAKATAK or its licensors. No rights are transferred to the merchant, its employees or applicants, other than the right to use the Service in accordance with these terms. The "ST4FF by TAKATAK" name and brand belong to TAKATAK.
+The App, its interfaces and its texts are the property of TAKATAK or its licensors. No rights are transferred to the merchant or its employees, other than the right to use the Service in accordance with these terms. The "ST4FF by TAKATAK" name and brand belong to TAKATAK.
 
 ## 8. Data and privacy
 
-The processing of personal information is described in the App's privacy policy. Employee information belongs to the relationship between the merchant and its employees: TAKATAK processes it on the merchant's behalf. Before uninstalling the App, the merchant may export its timesheets and schedules using the Service's export functions. After uninstallation, account data is kept for no more than 90 days to allow reactivation or a deferred export, then deleted or anonymized, unless a legal obligation requires otherwise.
+The privacy policy describes the processing of personal information. On uninstall, Clover access tokens are deleted; other data stays until the merchant asks for deletion or until the period stated in the policy. The merchant can export it from the app before uninstalling.
+
 
 ## 9. Termination
 
