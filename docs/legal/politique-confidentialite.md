@@ -31,6 +31,7 @@ Calculer les heures, les heures supplémentaires et le coût de main-d’œuvre 
 ## Conservation
 
 - Messages d’équipe : 90 jours.
+- Journal des alertes (identifiant Clover de l’employé, type, date) : 90 jours.
 - Journal d’activité : 180 jours.
 - Jetons Clover : supprimés à la désinstallation.
 - Taux horaires, quarts planifiés et règles : conservés jusqu’à la demande de suppression du commerçant.

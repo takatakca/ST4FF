@@ -1,6 +1,7 @@
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
-import { planShift } from '@/lib/domain/staff';
+import { localDate } from '@/lib/core/time';
+import { copyWeek, planShift, removeShift, weekOf } from '@/lib/domain/staff';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,6 +11,18 @@ export async function POST(req: Request) {
   if (!isCtx(c)) return c;
   const b = await readJson(req);
   if (!b) return fail('JSON body required');
+  // { copyWeek: 0 } copies the previous week into this one (1 = into next week).
+  if (b.copyWeek !== undefined) {
+    const offset = Math.max(-4, Math.min(4, Math.trunc(Number(b.copyWeek)) || 0));
+    const copied = await copyWeek(c.merchantId, weekOf(localDate(), offset).from);
+    return copied.ok ? ok({ added: copied.added, skipped: copied.skipped }) : fail(copied.error);
+  }
   const r = await planShift(c.merchantId, b);
   return r.ok ? ok({ planned: r.planned }) : fail(r.error);
+}
+
+export async function DELETE(req: Request) {
+  const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
+  if (!isCtx(c)) return c;
+  return (await removeShift(c.merchantId, new URL(req.url).searchParams.get('id') ?? '')) ? ok() : fail('Not found', 404);
 }

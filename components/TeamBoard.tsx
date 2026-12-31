@@ -1,0 +1,63 @@
+'use client';
+
+// The team device screen: paste the device key once, then the team's messages show and refresh every minute.
+// The key stays on this device only; revoking it in Account → Devices cuts the screen off.
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+
+interface Msg { id: string; text: string; author: string; at: string }
+const STORE = 'st4ff-device-key';
+const read = () => { try { return localStorage.getItem(STORE) ?? ''; } catch { return ''; } };
+const write = (v: string) => { try { if (v) localStorage.setItem(STORE, v); else localStorage.removeItem(STORE); } catch { /* kept for this visit only */ } };
+
+export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
+  const t = (fr: string, en: string) => (lang === 'en' ? en : fr);
+  const [key, setKey] = useState('');
+  const [list, setList] = useState<Msg[] | null>(null);
+  const [error, setError] = useState('');
+
+  const load = useCallback(async (k: string) => {
+    const res = await fetch('/api/staff/messages', { headers: { authorization: `Bearer ${k}` }, cache: 'no-store' }).catch(() => null);
+    if (!res) return setError(t('Réseau indisponible. Nouvel essai dans une minute.', 'Network unavailable. Trying again in a minute.'));
+    if (res.status === 401) { write(''); setKey(''); setList(null); return setError(t('Clé inconnue ou révoquée.', 'Unknown or revoked key.')); }
+    if (res.status === 402) return setError(t('Les messages d’équipe demandent le forfait Premium.', 'Team messages need the Premium plan.'));
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) return setError(j.error ?? `HTTP ${res.status}`);
+    setError(''); setList(j.messages ?? []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
+
+  useEffect(() => { setKey(read()); }, []);
+  useEffect(() => {
+    if (!key) return;
+    void load(key);
+    const id = setInterval(() => void load(key), 60_000);
+    return () => clearInterval(id);
+  }, [key, load]);
+
+  function connect(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const v = String(new FormData(e.currentTarget).get('key') ?? '').trim();
+    if (!v.startsWith('dk_')) return setError(t('La clé d’appareil commence par dk_.', 'The device key starts with dk_.'));
+    write(v); setError(''); setKey(v);
+  }
+
+  return (
+    <main style={{ maxWidth: 720, margin: '0 auto', padding: 20 }}>
+      <h1>{t('Messages d’équipe', 'Team messages')}</h1>
+      {error && <p className="banner banner-warn" role="alert">{error}</p>}
+      {!key ? (
+        <form onSubmit={connect} className="api-form">
+          <p className="muted">{t('Collez la clé créée dans Compte → Appareils (type « Appareil d’équipe »).', 'Paste the key made in Account → Devices (kind “Team device”).')}</p>
+          <div className="row"><div className="field"><label htmlFor="key">{t('Clé d’appareil', 'Device key')}</label><input id="key" name="key" type="password" autoComplete="off" required /></div><button type="submit">{t('Brancher', 'Connect')}</button></div>
+        </form>
+      ) : (
+        <>
+          {list === null ? <p className="muted">{t('Chargement…', 'Loading…')}</p>
+            : list.length === 0 ? <p className="muted">{t('Aucun message.', 'No message.')}</p>
+              : list.map((m) => <article key={m.id} className="card" style={{ marginBottom: 12, padding: 16 }}><p style={{ fontSize: 22, margin: 0 }}>{m.text}</p><p className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { dateStyle: 'medium', timeStyle: 'short' })}</p></article>)}
+          <button type="button" className="ghost" onClick={() => { write(''); setKey(''); setList(null); }}>{t('Débrancher cet appareil', 'Disconnect this device')}</button>
+        </>
+      )}
+    </main>
+  );
+}

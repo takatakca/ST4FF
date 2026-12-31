@@ -6,6 +6,7 @@ import { localDate } from '@/lib/core/time';
 import { getRules } from '@/lib/domain/rules';
 import { listMessages } from '@/lib/domain/messages';
 import { employees, PLANNED, plannedLength, weekOf, weekReport, type Planned } from '@/lib/domain/staff';
+import { AlertLog, AlertSettings } from './AlertCenter';
 import { ApiForm } from './ApiForm';
 import { RevokeButton } from './RevokeButton';
 import { Icon } from './icons';
@@ -60,6 +61,15 @@ async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
       <Card title={pick(lang, 'Heures par employé', 'Hours per employee')} icon="chart">
         <Bars rows={r.rows.map((x) => ({ label: x.name, value: x.hours, shown: `${x.hours.toFixed(1)} h`, note: premium && x.plannedHours ? `${pick(lang, 'prévu', 'planned')} ${x.plannedHours.toFixed(1)} h` : undefined }))} empty={pick(lang, 'Aucun quart cette semaine dans Clover.', 'No shift this week in Clover.')} />
       </Card>
+      {premium && showCost && r.rows.length > 0 && (
+        <Card title={pick(lang, 'Jour par jour', 'Day by day')} icon="calendar" sub={pick(lang, 'Coût au taux de base (les heures supplémentaires se comptent à la semaine). Ventes encaissées avant taxes.', 'Cost at the base wage (overtime is counted per week). Collected sales before tax.')}>
+          <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Jour', 'Day')}</th><th className="right">{pick(lang, 'Heures', 'Hours')}</th><th className="right">{pick(lang, 'Coût', 'Cost')}</th><th className="right">{pick(lang, 'Ventes', 'Sales')}</th><th className="right">%</th></tr></thead>
+            <tbody>{r.days.map((d) => {
+              const share = d.costCents !== null && d.salesCents ? Math.round((d.costCents / d.salesCents) * 1000) / 10 : null;
+              return <tr key={d.date}><td className="nowrap">{new Date(`${d.date}T12:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-CA' : 'fr-CA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}</td><td className="right">{d.hours ? d.hours.toFixed(2) : '—'}</td><td className="right">{d.costCents === null ? '—' : money(d.costCents, lang)}</td><td className="right">{d.salesCents === null ? '—' : money(d.salesCents, lang)}</td><td className="right">{share === null ? '—' : <Badge tone={share > 35 ? 'warn' : 'ok'}>{share} %</Badge>}</td></tr>;
+            })}</tbody></table></div>
+        </Card>
+      )}
       {r.rows.length > 0 && (
         <Card title={pick(lang, 'Détail', 'Detail')} icon="list">
           <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Quarts', 'Shifts')}</th><th className="right">{pick(lang, 'Heures', 'Hours')}</th>{premium && <th className="right">{pick(lang, 'Prévues', 'Planned')}</th>}{showCost && <th className="right">{pick(lang, 'Coût', 'Cost')}</th>}<th /></tr></thead>
@@ -82,6 +92,7 @@ async function Messages({ ctx }: { ctx: PageCtx }) {
           <ApiForm action="/api/staff/messages" fields={[{ name: 'text', label: pick(lang, 'Message', 'Message'), type: 'textarea', required: true }]} submit={pick(lang, 'Envoyer', 'Send')} done={pick(lang, 'Message publié.', 'Message posted.')} />
         </Card>
       )}
+      <p className="muted small">{pick(lang, 'Sur un appareil du commerce : ouvrez ', 'On a store device: open ')}<a href="/team">/team</a>{pick(lang, ' et collez une clé créée dans ', ' and paste a key made in ')}<a href="/app/account/devices">{pick(lang, 'Compte → Appareils', 'Account → Devices')}</a>.</p>
       <Card title={pick(lang, 'Messages', 'Messages')} icon="list" right={<Badge>{list.length}</Badge>}>
         {list.length === 0 ? <Empty icon="chat">{pick(lang, 'Aucun message.', 'No message.')}</Empty> : (
           <div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RevokeButton url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce message pour toute l’équipe ?', 'Remove this message for the whole team?')} /></td>}</tr>)}</tbody></table></div>
@@ -94,7 +105,8 @@ async function Messages({ ctx }: { ctx: PageCtx }) {
 async function Alerts({ ctx }: { ctx: PageCtx }) {
   const { lang, merchantId } = ctx;
   const w = weekOf(localDate(), 0);
-  const [r, rules] = await Promise.all([weekReport(merchantId!, w.from, w.to), getRules(merchantId!)]);
+  const [r, rules, roster] = await Promise.all([weekReport(merchantId!, w.from, w.to), getRules(merchantId!), employees(merchantId!)]);
+  const names = new Map((roster.ok ? roster.list : []).map((x) => [x.id, x.name]));
   if (!r.ok) return <Banner tone="warn">{r.error}</Banner>;
   const label = { open: pick(lang, 'Quart non fermé', 'Shift left open'), late: pick(lang, 'Retard', 'Late'), break: pick(lang, 'Pause à vérifier', 'Break to check') };
   return (
@@ -105,6 +117,8 @@ async function Alerts({ ctx }: { ctx: PageCtx }) {
             <tbody>{r.alerts.map((a, i) => <tr key={i}><td className="nowrap">{a.date}</td><td>{a.name}</td><td><Badge tone={a.kind === 'open' ? 'stop' : 'warn'}>{label[a.kind]}</Badge></td><td className="right">{a.minutes} min</td></tr>)}</tbody></table></div>
         )}
       </Card>
+      <AlertLog merchantId={merchantId!} lang={lang} names={names} />
+      {ctx.can('staff.wages') && <AlertSettings merchantId={merchantId!} lang={lang} />}
       {ctx.can('staff.wages') && (
         <Card title={pick(lang, 'Règles', 'Rules')} icon="shield" sub={pick(lang, 'Valeurs de départ tirées des normes générales du Québec ; des exceptions existent. À vérifier pour votre commerce.', 'Starting values from Québec general standards; exceptions exist. Check them for your business.')}>
           <ApiForm action="/api/staff/rules" method="PUT" fields={[
@@ -181,9 +195,12 @@ async function Schedule({ ctx, offset }: { ctx: PageCtx; offset: number }) {
       <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app/schedule" />
       <Card title={pick(lang, 'Quarts prévus', 'Planned shifts')} icon="calendar" right={<Badge>{week.reduce((s, p) => s + plannedLength(p), 0).toFixed(1)} h</Badge>}>
         {week.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine.', 'No shift planned this week.')}</Empty> : (
-          <div className="table-wrap"><table><thead><tr><th>Date</th><th>{pick(lang, 'Employé', 'Employee')}</th><th>{pick(lang, 'Heures', 'Hours')}</th><th className="right">{pick(lang, 'Durée', 'Length')}</th></tr></thead>
-            <tbody>{week.map((p) => <tr key={p.id}><td className="nowrap">{p.date}</td><td>{names.get(p.employeeId) ?? p.employeeId}</td><td>{p.start} → {p.end}</td><td className="right">{plannedLength(p).toFixed(1)} h</td></tr>)}</tbody></table></div>
+          <div className="table-wrap"><table><thead><tr><th>Date</th><th>{pick(lang, 'Employé', 'Employee')}</th><th>{pick(lang, 'Heures', 'Hours')}</th><th className="right">{pick(lang, 'Durée', 'Length')}</th><th /></tr></thead>
+            <tbody>{week.map((p) => <tr key={p.id}><td className="nowrap">{p.date}</td><td>{names.get(p.employeeId) ?? p.employeeId}</td><td>{p.start} → {p.end}</td><td className="right">{plannedLength(p).toFixed(1)} h</td><td className="right"><RevokeButton url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le quart du ${p.date}, ${p.start} à ${p.end} ?`, `Remove the ${p.date} shift, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
         )}
+      </Card>
+      <Card title={pick(lang, 'Copier la semaine précédente', 'Copy the previous week')} icon="repeat" sub={pick(lang, `Vers la semaine du ${w.from}. Les quarts identiques ne sont pas doublés.`, `Into the week of ${w.from}. Identical shifts are not doubled.`)}>
+        <ApiForm action="/api/staff/schedule" fields={[]} extra={{ copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s).', '{added} shift(s) copied, {skipped} skipped.')} lang={lang} />
       </Card>
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
         <ApiForm action="/api/staff/schedule" fields={[

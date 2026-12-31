@@ -31,6 +31,7 @@ Compute hours, overtime and labour cost; compare with the plan; flag late arriva
 ## Retention
 
 - Team messages: 90 days.
+- Alert log (employee’s Clover ID, type, date): 90 days.
 - Activity log: 180 days.
 - Clover tokens: deleted on uninstall.
 - Wages, planned shifts and rules: kept until the merchant asks for deletion.
