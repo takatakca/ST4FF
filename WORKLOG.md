@@ -1,3 +1,4 @@
+- 2026-12-31 | PERSO (Claude cloud) | claude/detail-durees-20261231 → PR brouillon | code écrit ; tests à Taktak | tableau Détail sur téléphone, « 1er », durées lisibles | Taktak : tests
 - 2026-12-31 | PERSO (Claude cloud) | claude/defauts-visibles-20261231 → PR brouillon | code écrit ; tests à Taktak | boutons visibles sur téléphone, dates et décimales en français, « pointeuse » retirée de la page publique | Taktak : tests ; « Vos données » (kit partagé) affiche des noms bruts
 - 2026-12-31 | PERSO (Claude cloud) | claude/cout-partiel-20261231 → PR brouillon | code écrit ; tests à Taktak | coût et % marqués partiels quand un employé n’a pas de taux | Taktak : tests et essai
 - 2026-12-31 | PERSO (Claude cloud) | claude/ventes-par-quart-20261231 → PR brouillon | code écrit ; tests à Taktak | main-d’œuvre et ventes par quart (Premium) ; code propre ST4FF, rien sur le kit partagé | Taktak : tests et essai
