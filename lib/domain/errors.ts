@@ -38,7 +38,21 @@ const PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
   [/^Could not read shifts for (.+?): /, (m) => `Impossible de lire les quarts de ${m[1]} dans Clover.`],
 ];
 
+// What Clover or the network answered is for the logs: a person gets what happened and what to do.
+const CLOVER: Array<[RegExp, string, string]> = [
+  [/Clover HTTP 401|Clover refused the token|merchant is not connected/, 'Clover refuse l’accès. Rouvrez l’application depuis votre tableau de bord Clover.', 'Clover refused access. Open the app again from your Clover dashboard.'],
+  [/Clover HTTP 403/, 'Clover refuse cette lecture. Vérifiez les permissions de l’application dans Clover.', 'Clover refused this read. Check the app’s permissions in Clover.'],
+  [/Clover HTTP 429/, 'Clover reçoit trop de demandes. Réessayez dans une minute.', 'Clover is getting too many requests. Try again in a minute.'],
+  [/Clover HTTP \d+|Clover network error/, 'Clover ne répond pas pour le moment. Réessayez dans un instant.', 'Clover is not answering right now. Try again in a moment.'],
+];
+
 export function say(lang: Lang, message: string): string {
+  const clover = CLOVER.find(([pattern]) => pattern.test(message));
+  if (clover) {
+    const who = message.match(/^Could not read shifts for (.+?): /)?.[1];
+    const text = clover[lang === 'en' ? 2 : 1];
+    return who ? (lang === 'en' ? `Shifts of ${who}: ${text}` : `Quarts de ${who} : ${text}`) : text;
+  }
   if (lang === 'en') return message.replace(/^(weekHours|multiplier|breakAfterHours|lateGraceMinutes|notify): /, (_, k: string) => `${RULE_EN[k]}: `);
   if (FR[message]) return FR[message];
   for (const [pattern, text] of PATTERNS) { const m = message.match(pattern); if (m) return text(m); }

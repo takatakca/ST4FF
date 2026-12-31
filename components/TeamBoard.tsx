@@ -25,7 +25,7 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
     if (res.status === 401) { write(''); setKey(''); setList(null); setDays(null); return setError(t('Clé inconnue ou révoquée.', 'Unknown or revoked key.')); }
     if (res.status === 402) return setError(t('Les messages d’équipe demandent le forfait Premium.', 'Team messages need the Premium plan.'));
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) return setError(j.error ?? `HTTP ${res.status}`);
+    if (!res.ok) return setError(j.error ?? t('Messages indisponibles pour le moment. Nouvel essai dans une minute.', 'Messages are unavailable right now. Trying again in a minute.'));
     setError(''); setList(j.messages ?? []);
     const week = await fetch('/api/staff/team-week', { headers: { authorization: `Bearer ${k}` }, cache: 'no-store' }).catch(() => null);
     const w = week ? await week.json().catch(() => ({})) : {};
