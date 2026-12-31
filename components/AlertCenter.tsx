@@ -1,7 +1,7 @@
 import { pick, type Lang } from '@/lib/core/i18n';
 import { matches, param, type Query } from '@/lib/domain/search';
 import { ListTools } from './ListTools';
-import { dayLabel, duration } from '@/lib/domain/format';
+import { dayLabel, duration, goneName } from '@/lib/domain/format';
 import { channels, getWatch, listEntries, type ChannelState, type Kind } from '@/lib/domain/journal';
 import { ApiForm } from './ApiForm';
 import { RevokeButton } from './RevokeButton';
@@ -21,7 +21,7 @@ export async function AlertLog({ merchantId, lang, names, query }: { merchantId:
   const list = await listEntries(merchantId);
   const unseen = list.filter((e) => !e.seenAt).length;
   const q = param(query, 'q'); const kind = param(query, 'kind'); const state = param(query, 'state');
-  const found = list.filter((e) => (!kind || e.kind === kind) && (state !== 'new' || !e.seenAt) && matches(q, names.get(e.employeeId) ?? e.employeeId));
+  const found = list.filter((e) => (!kind || e.kind === kind) && (state !== 'new' || !e.seenAt) && matches(q, names.get(e.employeeId) ?? goneName(lang, e.employeeId)));
   return (
     <>
     {list.length > 0 && <ListTools lang={lang} path="/app/alerts" q={q} placeholder={pick(lang, 'Nom de l’employé', 'Employee name')} found={found.length} total={list.length} choices={[
@@ -33,7 +33,7 @@ export async function AlertLog({ merchantId, lang, names, query }: { merchantId:
       <RevokeButton url="/api/staff/alerts" method="POST" label={pick(lang, 'Vérifier maintenant', 'Check now')} />
       {list.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune alerte enregistrée. « Vérifier maintenant » en cherche.', 'No alert recorded. “Check now” looks for some.')}</Empty> : found.length === 0 ? <Empty icon="check">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : (
         <><div className="table-wrap"><table><tbody>{found.slice(0, SHOWN).map((e) => <tr key={e.id}>
-            <td style={{ overflowWrap: 'anywhere' }}><Badge tone={e.kind === 'open' ? 'stop' : e.kind === 'employee' ? 'brand' : 'warn'}>{kindLabel(lang, e.kind)}</Badge><div className="muted small">{dayLabel(lang, e.date)} · {names.get(e.employeeId) ?? e.employeeId} · {e.kind === 'employee' ? changeLabel(lang, e.change) : e.minutes === null ? '—' : duration(lang, e.minutes)}</div></td>
+            <td style={{ overflowWrap: 'anywhere' }}><Badge tone={e.kind === 'open' ? 'stop' : e.kind === 'employee' ? 'brand' : 'warn'}>{kindLabel(lang, e.kind)}</Badge><div className="muted small">{dayLabel(lang, e.date)} · {names.get(e.employeeId) ?? goneName(lang, e.employeeId)} · {e.kind === 'employee' ? changeLabel(lang, e.change) : e.minutes === null ? '—' : duration(lang, e.minutes)}</div></td>
             <td className="right">{e.seenAt ? <span className="muted small">{pick(lang, 'Vue', 'Seen')}</span> : <RevokeButton url={`/api/staff/alerts?seen=${encodeURIComponent(e.id)}`} method="POST" label={pick(lang, 'Marquer vue', 'Mark seen')} />}</td>
           </tr>)}</tbody></table></div>{found.length > SHOWN && <p className="muted small">{pick(lang, `Les ${SHOWN} plus récentes sur ${found.length} sont affichées.`, `Showing the ${SHOWN} most recent of ${found.length}.`)}</p>}</>
       )}

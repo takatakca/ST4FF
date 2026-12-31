@@ -1,3 +1,4 @@
+- 2026-12-31 | PERSO (Claude cloud) | claude/apres-la-fin-20261231 → PR brouillon | code écrit ; tests à Taktak | employé retiré : libellé au lieu de l’identifiant ; avertissement que ses heures ne sont pas comptées | DÉCISION : faut-il compter les heures des employés retirés (paie)
 - 2026-12-31 | PERSO (Claude cloud) | claude/liens-et-codes-20261231 → PR brouillon | code écrit ; tests à Taktak | adresse trafiquée ne fait plus planter le tableau de bord ; clé d’appareil collée nettoyée | Taktak : tests
 - 2026-12-31 | PERSO (Claude cloud) | claude/homonymes-20261231 → PR brouillon | code écrit ; tests à Taktak | homonymes distingués dans les barres, confirmations, messages de retrait et auteur des messages | Taktak : tests
 - 2026-12-31 | PERSO (Claude cloud) | claude/listes-et-collages-20261231 → PR brouillon | code écrit ; tests à Taktak | aucun employé choisi d’office, homonymes distingués, nom dans le message, quart identique refusé | Taktak : tests
