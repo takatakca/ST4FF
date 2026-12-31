@@ -47,7 +47,8 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
   useEffect(() => { const on = !!key; if (was.current !== null && was.current !== on) title.current?.focus(); was.current = on; }, [key]);
   function connect(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const v = String(new FormData(e.currentTarget).get('key') ?? '').trim();
+    // A pasted key often brings quotes, spaces or a line break: a key has none.
+    const v = String(new FormData(e.currentTarget).get('key') ?? '').replace(/[\s"'«»“”]/g, '');
     if (!v.startsWith('dk_')) return setError(t('La clé d’appareil commence par dk_.', 'The device key starts with dk_.'));
     write(v); setError(''); setKey(v);
   }
