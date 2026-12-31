@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Lang } from '@/lib/core/i18n';
 
 export function RemoveButton({ url, label, confirm, done, who, lang, method = 'DELETE' }: {
-  url: string; label: string; confirm: string; done: string; lang: Lang; method?: 'DELETE' | 'POST';
+  url: string; label: string; confirm?: string; done: string; lang: Lang; method?: 'DELETE' | 'POST';
   /** An id (never a name) the page uses to say whom it was about. */
   who?: string;
 }) {
@@ -15,7 +15,7 @@ export function RemoveButton({ url, label, confirm, done, who, lang, method = 'D
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function go() {
-    if (!window.confirm(confirm)) return;
+    if (confirm && !window.confirm(confirm)) return;
     setBusy(true); setError('');
     const res = await fetch(url, { method }).catch(() => null);
     setBusy(false);
