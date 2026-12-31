@@ -1,3 +1,4 @@
+import { employees } from '@/lib/domain/staff';
 import { oddDate } from '@/lib/domain/date-check';
 import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
@@ -13,7 +14,7 @@ export async function POST(req: Request) {
   const b = await readJson(req);
   if (!b) return fail(say(langOf(req), 'JSON body required'));
   const r = await addLeave(c.merchantId, b);
-  return r.ok ? ok({ leave: r.leave, past: oddDate(r.leave.to) === 'past', far: oddDate(r.leave.from) === 'far' }) : fail(say(langOf(req), r.error));
+  return r.ok ? ok({ name: (await employees(c.merchantId).then((e) => (e.ok ? e.list : []))).find((x) => x.id === r.leave.employeeId)?.name ?? '', leave: r.leave, past: oddDate(r.leave.to) === 'past', far: oddDate(r.leave.from) === 'far' }) : fail(say(langOf(req), r.error));
 }
 
 export async function DELETE(req: Request) {

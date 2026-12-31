@@ -36,26 +36,32 @@ export async function employees(mid: string): Promise<{ ok: true; list: Employee
   const r = await cloverGetAll<any>(mid, mpath(mid, '/employees'), { expand: 'roles' });
   if (!r.ok) return { ok: false, error: r.error ?? 'Could not read Clover employees.' };
   const wages = Object.fromEntries((await listAll<{ employeeId: string; wageCents: number }>(WAGES, { merchantId: mid })).map((d) => [d.data.employeeId, d.data.wageCents]));
-  return { ok: true, list: r.items.filter((e) => !e.deletedTime).map((e) => ({ id: String(e.id), name: String(e.name ?? e.nickname ?? e.id), role: e.roles?.elements?.[0]?.name ?? e.role ?? null, wageCents: wages[String(e.id)] ?? null })) };
+  const list = r.items.filter((e) => !e.deletedTime).map((e) => ({ id: String(e.id), name: String(e.name ?? e.nickname ?? e.id), role: e.roles?.elements?.[0]?.name ?? e.role ?? null, wageCents: wages[String(e.id)] ?? null }));
+  // Two people with the same name must never look alike in a list: the end of their Clover id is added.
+  const count = new Map<string, number>();
+  for (const e of list) count.set(e.name.trim().toLowerCase(), (count.get(e.name.trim().toLowerCase()) ?? 0) + 1);
+  return { ok: true, list: list.map((e) => ((count.get(e.name.trim().toLowerCase()) ?? 0) > 1 ? { ...e, name: `${e.name.trim()} (#${e.id.slice(-4)})` } : e)) };
 }
 
-async function requireActiveEmployee(mid: string, employeeId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+async function requireActiveEmployee(mid: string, employeeId: string): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
   const roster = await employees(mid);
   if (!roster.ok) return { ok: false, error: roster.error };
-  return roster.list.some((employee) => employee.id === employeeId)
-    ? { ok: true }
+  const found = roster.list.find((employee) => employee.id === employeeId);
+  return found
+    ? { ok: true, name: found.name }
     : { ok: false, error: 'Employee is not active in Clover.' };
 }
 
-export async function setWage(mid: string, employeeId: string, wageCents: number): Promise<{ ok: boolean; error?: string }> {
+export async function setWage(mid: string, employeeId: string, wageCents: number): Promise<{ ok: boolean; error?: string; name?: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const id = employeeId.trim().toUpperCase();
+  if (!id) return { ok: false, error: 'Choose an employee.' };
   if (!/^[A-Z0-9]{8,20}$/.test(id)) return { ok: false, error: 'Unknown employee.' };
   if (!Number.isInteger(wageCents) || wageCents < 0 || wageCents > 50_000) return { ok: false, error: 'Wage: 0 to 500 $ / hour.' };
   const active = await requireActiveEmployee(mid, id);
   if (!active.ok) return active;
   await getStore().put(WAGES, `${mid}:${id}`, mid, { employeeId: id, wageCents });
-  return { ok: true };
+  return { ok: true, name: active.name };
 }
 
 const shiftStart = (s: any) => Number(s.overrideInTime ?? s.inTime) || 0;
@@ -152,7 +158,7 @@ export const plannedLength = (p: Pick<Planned, 'start' | 'end'> & { date?: strin
   return (wallTime(over ? nextDay(p.date) : p.date, b) - wallTime(p.date, a)) / 3_600_000;
 };
 
-export async function planShift(mid: string, p: { employeeId?: unknown; date?: unknown; start?: unknown; end?: unknown }): Promise<{ ok: true; planned: Planned } | { ok: false; error: string }> {
+export async function planShift(mid: string, p: { employeeId?: unknown; date?: unknown; start?: unknown; end?: unknown }): Promise<{ ok: true; planned: Planned; name: string } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const employeeId = String(p.employeeId ?? '').trim().toUpperCase(); const date = String(p.date ?? ''); const start = String(p.start ?? ''); const end = String(p.end ?? '');
   if (!/^[A-Z0-9]{8,20}$/i.test(employeeId)) return { ok: false, error: 'Choose an employee.' };
@@ -165,9 +171,11 @@ export async function planShift(mid: string, p: { employeeId?: unknown; date?: u
   if (plannedLength({ start, end }) > 16) return { ok: false, error: 'A shift cannot be longer than 16 hours.' };
   const active = await requireActiveEmployee(mid, employeeId);
   if (!active.ok) return active;
+  // Entered twice, the same shift would count its hours twice (week copy already skips identical ones).
+  if ((await listPlanned(mid, date, date)).some((x) => x.employeeId === employeeId.toUpperCase() && x.date === date && x.start === start && x.end === end)) return { ok: false, error: 'This shift is already planned.' };
   const planned: Planned = { id: crypto.randomUUID(), employeeId, date, start, end };
   await getStore().put(PLANNED, planned.id, mid, planned, new Date(`${date}T12:00:00Z`).toISOString());
-  return { ok: true, planned };
+  return { ok: true, planned, name: active.name };
 }
 
 export async function removeShift(mid: string, id: string): Promise<boolean> {

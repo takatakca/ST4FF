@@ -13,6 +13,7 @@ const FR: Record<string, string> = {
   'Wage: 0 to 500 $ / hour.': 'Taux : de 0 à 500 $ l’heure.',
   'Choose an employee.': 'Choisissez un employé.',
   'Date is not valid.': 'Date non valide.',
+  'This shift is already planned.': 'Ce quart est déjà prévu.',
   'Times must be HH:MM.': 'Les heures s’écrivent HH:MM, par exemple 09:00.',
   'Enter the wage as a number, for example 17.50.': 'Entrez le taux en chiffres, par exemple 17,50.',
   'The date cannot be more than 31 days in the past.': 'La date ne peut pas remonter à plus de 31 jours.',

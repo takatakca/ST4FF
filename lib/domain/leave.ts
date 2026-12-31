@@ -30,6 +30,7 @@ export async function addLeave(mid: string, input: { employeeId?: unknown; from?
   const a = day(from); const b = day(to);
   if (a === null || b === null || b < a) return { ok: false, error: 'Dates are not valid (the end cannot be before the start).' };
   if ((b - a) / 86400_000 >= MAX_DAYS) return { ok: false, error: `One entry covers at most ${MAX_DAYS} days.` };
+  if (!employeeId) return { ok: false, error: 'Choose an employee.' };
   const roster = await employees(mid);
   if (!roster.ok) return { ok: false, error: roster.error };
   if (!roster.list.some((e) => e.id === employeeId)) return { ok: false, error: 'Employee is not active in Clover.' };
