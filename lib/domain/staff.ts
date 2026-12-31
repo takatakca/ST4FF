@@ -10,6 +10,7 @@ import { localDate, localDayRange } from '../core/time';
 import { readOnlyMerchants } from '../app';
 import { getRules, splitWeek } from './rules';
 import { listLeave, onLeave } from './leave';
+import { nextDay, wallTime } from './wall';
 import { shiftSales, type ShiftInput, type ShiftSales } from './shift-sales';
 
 export interface Employee { id: string; name: string; role: string | null; wageCents: number | null }
@@ -114,7 +115,7 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
       else if (length > rules.breakAfterHours * 60) alerts.push({ kind: 'break', employeeId: emp.id, name: emp.name, date, minutes: Math.round(length) });
     }
     for (const p of planned.filter((x) => x.employeeId === emp.id)) {
-      const due = localDayRange(p.date)[0] + toMin(p.start) * 60_000;
+      const due = wallTime(p.date, toMin(p.start));
       const first = shifts.map(shiftStart).filter((t) => localDate(t) === p.date).sort((a, b) => a - b)[0];
       const late = ((first ?? now) - due) / 60_000;
       // No clock-in at all counts as late only while the planned day is still running.
@@ -135,7 +136,12 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
 }
 
 const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
-export const plannedLength = (p: Pick<Planned, 'start' | 'end'>) => { const a = toMin(p.start); let b = toMin(p.end); if (b <= a) b += 24 * 60; return (b - a) / 60; };
+/** Hours really elapsed: a night shift is 7 or 9 h when the clocks change (without a date, the wall-clock length). */
+export const plannedLength = (p: Pick<Planned, 'start' | 'end'> & { date?: string }) => {
+  const a = toMin(p.start); const b = toMin(p.end); const over = b <= a;
+  if (!p.date) return (b - a + (over ? 24 * 60 : 0)) / 60;
+  return (wallTime(over ? nextDay(p.date) : p.date, b) - wallTime(p.date, a)) / 3_600_000;
+};
 
 export async function planShift(mid: string, p: { employeeId?: unknown; date?: unknown; start?: unknown; end?: unknown }): Promise<{ ok: true; planned: Planned } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };

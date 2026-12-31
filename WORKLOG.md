@@ -1,3 +1,5 @@
+- 2026-12-31 | PERSO (Claude cloud) | claude/heures-limites-20261231 → PR brouillon | code écrit ; tests à Taktak | page Semaine : longues sections repliées au-delà de 20 lignes | Taktak : tests avec un vrai Clover (temps de chargement non prouvé)
+- 2026-12-31 | PERSO (Claude cloud) | claude/heures-limites-20261231 → PR brouillon | code écrit ; tests à Taktak | retards et heures prévues justes aux changements d’heure ; anciennes semaines au-delà de 2000 quarts | Taktak : tests
 - 2026-12-31 | PERSO (Claude cloud) | claude/textes-longs-20261231 → PR brouillon | code écrit ; tests à Taktak | textes longs sans débordement ; horaires des semaines à venir visibles (8) ; noms uniques sur /team | Taktak : tests
 - 2026-12-31 | PERSO (Claude cloud) | claude/clavier-equipe-20261231 → PR brouillon | code écrit ; tests à Taktak | /team : le clavier reste sur la page après branchement | Taktak : tests ; RevokeButton (kit) perd le focus
 - 2026-12-31 | PERSO (Claude cloud) | claude/ecran-etroit-20261231 → PR brouillon | code écrit ; tests à Taktak | écran étroit et zoom 200 % : file d’envoi et employés qui se replient | Taktak : tests

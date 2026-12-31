@@ -5,6 +5,7 @@ import { getStore } from '@/lib/core/store';
 import { localDate } from '@/lib/core/time';
 import { getRules } from '@/lib/domain/rules';
 import { say } from '@/lib/domain/errors';
+import { nextDay } from '@/lib/domain/wall';
 import { teamWeek } from '@/lib/domain/team-week';
 import { dayLabel, duration, num, roleName } from '@/lib/domain/format';
 import { appTimeZone } from '@/lib/core/time';
@@ -100,7 +101,8 @@ async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
         <Stat label={pick(lang, 'Quarts ouverts', 'Open shifts')} value={r.rows.filter((x) => x.open).length} tone={r.rows.some((x) => x.longOpen) ? 'stop' : undefined} />
       </div>
       <Card title={pick(lang, 'Heures par employé', 'Hours per employee')} icon="chart">
-        <Bars rows={r.rows.map((x) => ({ label: x.name, value: x.hours, shown: `${num(lang, x.hours)} h`, note: premium && x.plannedHours ? `${pick(lang, 'prévu', 'planned')} ${num(lang, x.plannedHours)} h` : undefined }))} empty={pick(lang, 'Aucun quart cette semaine dans Clover.', 'No shift this week in Clover.')} />
+        <Bars rows={r.rows.map((x) => ({ label: x.name, value: x.hours, shown: `${num(lang, x.hours)} h`, note: premium && x.plannedHours ? `${pick(lang, 'prévu', 'planned')} ${num(lang, x.plannedHours)} h` : undefined })).slice(0, FOLD)} empty={pick(lang, 'Aucun quart cette semaine dans Clover.', 'No shift this week in Clover.')} />
+        {r.rows.length > FOLD && <details><summary>{pick(lang, `Voir les ${r.rows.length - FOLD} autres employés`, `Show the other ${r.rows.length - FOLD} employees`)}</summary><Bars rows={r.rows.map((x) => ({ label: x.name, value: x.hours, shown: `${num(lang, x.hours)} h`, note: premium && x.plannedHours ? `${pick(lang, 'prévu', 'planned')} ${num(lang, x.plannedHours)} h` : undefined })).slice(FOLD)} empty="" /></details>}
       </Card>
       {premium && showCost && r.rows.length > 0 && (
         <Card title={pick(lang, 'Jour par jour', 'Day by day')} icon="calendar" sub={pick(lang, 'Coût au taux de base (les heures supplémentaires se comptent à la semaine). Ventes encaissées avant taxes.', 'Cost at the base wage (overtime is counted per week). Collected sales before tax.')}>
@@ -229,17 +231,25 @@ async function Payroll({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; w
   );
 }
 
+/** Long sections start closed (no script needed); short ones are shown as they are. */
+const FOLD = 20;
+function Fold({ when, label, children }: { when: boolean; label: string; children: React.ReactNode }) {
+  return when ? <details><summary>{label}</summary>{children}</details> : <>{children}</>;
+}
+
 function ShiftTable({ lang, shifts }: { lang: 'fr' | 'en'; shifts: ShiftSales[] }) {
   const locale = lang === 'en' ? 'en-CA' : 'fr-CA';
   const hour = (ms: number) => new Date(ms).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone: appTimeZone() });
   return (
     <Card title={pick(lang, 'Quart par quart', 'Shift by shift')} icon="clock" sub={pick(lang, 'Ventes de tout le commerce encaissées pendant le quart, avant taxes. Des quarts qui se chevauchent partagent les mêmes ventes : ne les additionnez pas. Coût au taux de base.', 'The whole store’s sales collected during the shift, before tax. Overlapping shifts share the same sales: do not add them up. Cost at the base wage.')}>
       {shifts.length === 0 ? <Empty icon="clock">{pick(lang, 'Aucun quart cette semaine dans Clover.', 'No shift this week in Clover.')}</Empty> : (
+        <Fold when={shifts.length > FOLD} label={pick(lang, `Afficher les ${shifts.length} quarts`, `Show all ${shifts.length} shifts`)}>
         <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Quart', 'Shift')}</th><th className="right">{pick(lang, 'Heures', 'Hours')}</th><th className="right">{pick(lang, 'Coût', 'Cost')}</th><th className="right">{pick(lang, 'Ventes · %', 'Sales · %')}</th></tr></thead>
           <tbody>{shifts.map((s) => {
             const share = s.costCents !== null && s.salesCents ? Math.round((s.costCents / s.salesCents) * 1000) / 10 : null;
             return <tr key={`${s.employeeId}-${s.start}`}><td style={{ overflowWrap: 'anywhere' }}>{s.name}<div className="muted small">{dayLabel(lang, s.date)} · {hour(s.start)} → {s.open ? <Badge tone="ok">{pick(lang, 'En cours', 'Now')}</Badge> : hour(s.end)}</div>{s.together > 0 && <div className="muted small">{pick(lang, `+${s.together} en même temps`, `+${s.together} overlapping`)}</div>}</td><td className="right">{num(lang, s.hours, 2)}</td><td className="right">{s.costCents === null ? '—' : money(s.costCents, lang)}</td><td className="right">{s.salesCents === null ? '—' : money(s.salesCents, lang)}{share !== null && <div className="muted small">{num(lang, share)} %</div>}</td></tr>;
           })}</tbody></table></div>
+        </Fold>
       )}
     </Card>
   );
@@ -287,7 +297,7 @@ async function Wages({ ctx }: { ctx: PageCtx }) {
 async function Schedule({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   const { lang, merchantId } = ctx;
   const w = weekOf(localDate(), offset);
-  const [e, docs, leave] = await Promise.all([employees(merchantId!), getStore().list<Planned>(PLANNED, { merchantId: merchantId!, limit: 2000 }), listLeave(merchantId!)]);
+  const [e, docs, leave] = await Promise.all([employees(merchantId!), getStore().list<Planned>(PLANNED, { merchantId: merchantId!, since: `${w.from}T00:00:00.000Z`, until: `${nextDay(w.to)}T23:59:59.999Z`, limit: 5000 }), listLeave(merchantId!)]);
   const names = new Map((e.ok ? e.list : []).map((x) => [x.id, x.name]));
   const week = docs.map((d) => d.data).filter((p) => p.date >= w.from && p.date <= w.to).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
   return (
