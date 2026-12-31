@@ -1,3 +1,4 @@
+import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
 import { localDate } from '@/lib/core/time';
@@ -12,7 +13,7 @@ export async function GET(req: Request) {
   if (!isCtx(c)) return c;
   const w = weekOf(localDate());
   const r = await weekReport(c.merchantId, w.from, w.to);
-  return r.ok ? ok({ ...w, alerts: r.alerts }) : fail(r.error, 502);
+  return r.ok ? ok({ ...w, alerts: r.alerts }) : fail(say(langOf(req), r.error), 502);
 }
 
 // POST → check now and write to the alert log; POST ?seen=<id> → mark one line as seen.
@@ -20,10 +21,10 @@ export async function POST(req: Request) {
   const c = await requireMerchant(req, 'vip', { action: 'staff.view' });
   if (!isCtx(c)) return c;
   const seen = new URL(req.url).searchParams.get('seen');
-  if (seen) return (await markSeen(c.merchantId, seen)) ? ok() : fail('Not found', 404);
+  if (seen) return (await markSeen(c.merchantId, seen)) ? ok() : fail(say(langOf(req), 'Not found'), 404);
   const w = weekOf(localDate());
   const r = await weekReport(c.merchantId, w.from, w.to);
-  return r.ok ? ok({ added: await recordAlerts(c.merchantId, r.alerts) }) : fail(r.error, 502);
+  return r.ok ? ok({ added: await recordAlerts(c.merchantId, r.alerts) }) : fail(say(langOf(req), r.error), 502);
 }
 
 // PUT { open?, late?, break?, employee? } ('1' or '0') → which alerts are logged.
@@ -31,5 +32,5 @@ export async function PUT(req: Request) {
   const c = await requireMerchant(req, 'vip', { action: 'staff.wages' });
   if (!isCtx(c)) return c;
   const b = await readJson(req);
-  return b ? ok({ watch: await saveWatch(c.merchantId, b) }) : fail('JSON body required');
+  return b ? ok({ watch: await saveWatch(c.merchantId, b) }) : fail(say(langOf(req), 'JSON body required'));
 }

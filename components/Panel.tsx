@@ -4,6 +4,7 @@ import type { PageCtx } from '@/lib/core/page';
 import { getStore } from '@/lib/core/store';
 import { localDate } from '@/lib/core/time';
 import { getRules } from '@/lib/domain/rules';
+import { say } from '@/lib/domain/errors';
 import { listMessages } from '@/lib/domain/messages';
 import { listLeave, onLeave } from '@/lib/domain/leave';
 import { employees, PLANNED, plannedLength, weekOf, weekReport, type Planned } from '@/lib/domain/staff';
@@ -45,7 +46,7 @@ async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   const { lang, merchantId, tier } = ctx;
   const w = weekOf(localDate(), offset);
   const r = await weekReport(merchantId!, w.from, w.to);
-  if (!r.ok) return <Banner tone="warn">{r.error}</Banner>;
+  if (!r.ok) return <Banner tone="warn">{say(ctx.lang, r.error)}</Banner>;
   const premium = tierAtLeast(tier, 'premium');
   // No wage entered for anyone yet: the cost is unknown, not zero.
   const costKnown = r.rows.some((x) => x.costCents !== null);
@@ -107,7 +108,7 @@ async function Messages({ ctx }: { ctx: PageCtx }) {
 async function TimeOff({ ctx }: { ctx: PageCtx }) {
   const { lang, merchantId } = ctx;
   const [e, all] = await Promise.all([employees(merchantId!), listLeave(merchantId!)]);
-  if (!e.ok) return <Banner tone="warn">{e.error}</Banner>;
+  if (!e.ok) return <Banner tone="warn">{say(ctx.lang, e.error)}</Banner>;
   const names = new Map(e.list.map((x) => [x.id, x.name]));
   const today = localDate();
   const list = all.filter((l) => l.to >= today);
@@ -135,7 +136,7 @@ async function Alerts({ ctx }: { ctx: PageCtx }) {
   const w = weekOf(localDate(), 0);
   const [r, rules, roster] = await Promise.all([weekReport(merchantId!, w.from, w.to), getRules(merchantId!), employees(merchantId!)]);
   const names = new Map((roster.ok ? roster.list : []).map((x) => [x.id, x.name]));
-  if (!r.ok) return <Banner tone="warn">{r.error}</Banner>;
+  if (!r.ok) return <Banner tone="warn">{say(ctx.lang, r.error)}</Banner>;
   const label = { open: pick(lang, 'Quart non fermé', 'Shift left open'), late: pick(lang, 'Retard', 'Late'), break: pick(lang, 'Pause à vérifier', 'Break to check') };
   return (
     <>
@@ -166,7 +167,7 @@ async function Payroll({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   const { lang, merchantId } = ctx;
   const w = weekOf(localDate(), offset);
   const r = await weekReport(merchantId!, w.from, w.to);
-  if (!r.ok) return <Banner tone="warn">{r.error}</Banner>;
+  if (!r.ok) return <Banner tone="warn">{say(ctx.lang, r.error)}</Banner>;
   return (
     <>
       <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app/payroll" />
@@ -183,7 +184,7 @@ async function Payroll({ ctx, offset }: { ctx: PageCtx; offset: number }) {
 async function Employees({ ctx }: { ctx: PageCtx }) {
   const { lang, merchantId } = ctx;
   const e = await employees(merchantId!);
-  if (!e.ok) return <Banner tone="warn">{e.error}</Banner>;
+  if (!e.ok) return <Banner tone="warn">{say(ctx.lang, e.error)}</Banner>;
   return (
     <Card title={pick(lang, 'Employés dans Clover', 'Employees in Clover')} icon="users" right={<Badge>{e.list.length}</Badge>} sub={pick(lang, 'Pour ajouter ou retirer un employé : Clover → Employés.', 'To add or remove an employee: Clover → Employees.')}>
       {e.list.length === 0 ? <Empty icon="users">{pick(lang, 'Aucun employé dans Clover.', 'No employee in Clover.')}</Empty> : (
@@ -197,7 +198,7 @@ async function Employees({ ctx }: { ctx: PageCtx }) {
 async function Wages({ ctx }: { ctx: PageCtx }) {
   const { lang, merchantId } = ctx;
   const e = await employees(merchantId!);
-  if (!e.ok) return <Banner tone="warn">{e.error}</Banner>;
+  if (!e.ok) return <Banner tone="warn">{say(ctx.lang, e.error)}</Banner>;
   const missing = e.list.filter((x) => x.wageCents === null).length;
   return (
     <>

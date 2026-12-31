@@ -1,0 +1,42 @@
+// ST4FF error messages in the person's language. The domain functions keep answering in English (tests and logs);
+// the API routes and screens translate what a person reads. An unknown message is shown as it is.
+import { langFrom, type Lang } from '../core/i18n';
+
+const FR: Record<string, string> = {
+  'This merchant is read-only.': 'Ce commerce est en lecture seule.',
+  'Dates are not valid (the end cannot be before the start).': 'Dates non valides (la fin ne peut pas précéder le début).',
+  'Employee is not active in Clover.': 'Cet employé n’est pas actif dans Clover.',
+  'This employee already has time off on some of these days.': 'Cet employé a déjà un congé sur une partie de ces jours.',
+  'Could not read Clover employees.': 'Impossible de lire les employés dans Clover.',
+  'Could not read Clover shifts.': 'Impossible de lire les quarts dans Clover.',
+  'Unknown employee.': 'Employé inconnu.',
+  'Wage: 0 to 500 $ / hour.': 'Taux : de 0 à 500 $ l’heure.',
+  'Choose an employee.': 'Choisissez un employé.',
+  'Date is not valid.': 'Date non valide.',
+  'Times must be HH:MM.': 'Les heures s’écrivent HH:MM.',
+  'A shift cannot be longer than 16 hours.': 'Un quart ne peut pas dépasser 16 heures.',
+  'JSON body required': 'Requête incomplète.',
+  'Not found': 'Introuvable : rafraîchissez la page.',
+  'Not saved': 'Non enregistré.',
+};
+
+const RULE: Record<string, string> = { weekHours: 'Semaine normale (h)', multiplier: 'Taux des heures sup.', breakAfterHours: 'Pause après (h)', lateGraceMinutes: 'Tolérance de retard (min)', notify: 'Signalement à la Suite' };
+
+const PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
+  [/^One entry covers at most (\d+) days\.$/, (m) => `Une entrée couvre au plus ${m[1]} jours.`],
+  [/^Message: 1 to (\d+) characters\.$/, (m) => `Message : de 1 à ${m[1]} caractères.`],
+  [/^(\w+): ([\d.]+) to ([\d.]+)\.$/, (m) => `${RULE[m[1]] ?? m[1]} : de ${m[2]} à ${m[3]}.`],
+  [/^Could not read shifts for (.+?): /, (m) => `Impossible de lire les quarts de ${m[1]} dans Clover.`],
+];
+
+export function say(lang: Lang, message: string): string {
+  if (lang === 'en') return message;
+  if (FR[message]) return FR[message];
+  for (const [pattern, text] of PATTERNS) { const m = message.match(pattern); if (m) return text(m); }
+  return message;
+}
+
+export function langOf(req: Request): Lang {
+  const cookie = /(?:^|;\s*)lang=(fr|en)\b/.exec(req.headers.get('cookie') ?? '')?.[1];
+  return langFrom(cookie, req.headers.get('accept-language'));
+}
