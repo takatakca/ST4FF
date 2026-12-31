@@ -1,6 +1,7 @@
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
 import { localDate } from '@/lib/core/time';
+import { listLeave, onLeave } from '@/lib/domain/leave';
 import { copyWeek, planShift, removeShift, weekOf } from '@/lib/domain/staff';
 
 export const dynamic = 'force-dynamic';
@@ -15,10 +16,10 @@ export async function POST(req: Request) {
   if (b.copyWeek !== undefined) {
     const offset = Math.max(-4, Math.min(4, Math.trunc(Number(b.copyWeek)) || 0));
     const copied = await copyWeek(c.merchantId, weekOf(localDate(), offset).from);
-    return copied.ok ? ok({ added: copied.added, skipped: copied.skipped }) : fail(copied.error);
+    return copied.ok ? ok({ added: copied.added, skipped: copied.skipped, onLeave: copied.onLeave }) : fail(copied.error);
   }
   const r = await planShift(c.merchantId, b);
-  return r.ok ? ok({ planned: r.planned }) : fail(r.error);
+  return r.ok ? ok({ planned: r.planned, onLeave: onLeave(await listLeave(c.merchantId), r.planned.employeeId, r.planned.date) }) : fail(r.error);
 }
 
 export async function DELETE(req: Request) {

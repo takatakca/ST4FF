@@ -5,6 +5,7 @@ import { getStore } from '@/lib/core/store';
 import { localDate } from '@/lib/core/time';
 import { getRules } from '@/lib/domain/rules';
 import { listMessages } from '@/lib/domain/messages';
+import { listLeave, onLeave } from '@/lib/domain/leave';
 import { employees, PLANNED, plannedLength, weekOf, weekReport, type Planned } from '@/lib/domain/staff';
 import { AlertLog, AlertSettings } from './AlertCenter';
 import { ApiForm } from './ApiForm';
@@ -23,6 +24,7 @@ export async function Panel({ ctx, section, query }: { ctx: PageCtx; section: st
     case 'wages': return <Wages ctx={ctx} />;
     case 'schedule': return <Schedule ctx={ctx} offset={weekParam(query)} />;
     case 'messages': return <Messages ctx={ctx} />;
+    case 'leave': return <TimeOff ctx={ctx} />;
     case 'alerts': return <Alerts ctx={ctx} />;
     case 'payroll': return <Payroll ctx={ctx} offset={weekParam(query)} />;
     default: return null;
@@ -97,6 +99,32 @@ async function Messages({ ctx }: { ctx: PageCtx }) {
         {list.length === 0 ? <Empty icon="chat">{pick(lang, 'Aucun message.', 'No message.')}</Empty> : (
           <div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RevokeButton url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce message pour toute l’équipe ?', 'Remove this message for the whole team?')} /></td>}</tr>)}</tbody></table></div>
         )}
+      </Card>
+    </>
+  );
+}
+
+async function TimeOff({ ctx }: { ctx: PageCtx }) {
+  const { lang, merchantId } = ctx;
+  const [e, all] = await Promise.all([employees(merchantId!), listLeave(merchantId!)]);
+  if (!e.ok) return <Banner tone="warn">{e.error}</Banner>;
+  const names = new Map(e.list.map((x) => [x.id, x.name]));
+  const today = localDate();
+  const list = all.filter((l) => l.to >= today);
+  return (
+    <>
+      <Card title={pick(lang, 'Congés à venir et en cours', 'Current and upcoming time off')} icon="calendar" right={<Badge>{list.length}</Badge>}>
+        {list.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun congé noté.', 'No time off noted.')}</Empty> : (
+          <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Employé', 'Employee')}</th><th>{pick(lang, 'Du', 'From')}</th><th>{pick(lang, 'Au', 'To')}</th><th /></tr></thead>
+            <tbody>{list.map((l) => <tr key={l.id}><td>{names.get(l.employeeId) ?? l.employeeId}{l.from <= today && <> <Badge tone="warn">{pick(lang, 'En cours', 'Now')}</Badge></>}</td><td className="nowrap">{l.from}</td><td className="nowrap">{l.to}</td><td className="right"><RevokeButton url={`/api/staff/leave?id=${l.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce congé ?', 'Remove this time off?')} /></td></tr>)}</tbody></table></div>
+        )}
+      </Card>
+      <Card title={pick(lang, 'Noter un congé', 'Note time off')} icon="plus" sub={pick(lang, 'Aucun motif à inscrire. Pour une seule journée, laissez la fin vide.', 'No reason to enter. For a single day, leave the end empty.')}>
+        <ApiForm action="/api/staff/leave" lang={lang} fields={[
+          { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: e.list.map((s) => ({ value: s.id, label: s.name })) },
+          { name: 'from', label: pick(lang, 'Début', 'Start'), type: 'date', required: true },
+          { name: 'to', label: pick(lang, 'Fin', 'End'), type: 'date' },
+        ]} submit={pick(lang, 'Enregistrer', 'Save')} done={pick(lang, 'Congé noté.', 'Time off noted.')} />
       </Card>
     </>
   );
@@ -187,7 +215,7 @@ async function Wages({ ctx }: { ctx: PageCtx }) {
 async function Schedule({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   const { lang, merchantId } = ctx;
   const w = weekOf(localDate(), offset);
-  const [e, docs] = await Promise.all([employees(merchantId!), getStore().list<Planned>(PLANNED, { merchantId: merchantId!, limit: 2000 })]);
+  const [e, docs, leave] = await Promise.all([employees(merchantId!), getStore().list<Planned>(PLANNED, { merchantId: merchantId!, limit: 2000 }), listLeave(merchantId!)]);
   const names = new Map((e.ok ? e.list : []).map((x) => [x.id, x.name]));
   const week = docs.map((d) => d.data).filter((p) => p.date >= w.from && p.date <= w.to).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
   return (
@@ -196,11 +224,11 @@ async function Schedule({ ctx, offset }: { ctx: PageCtx; offset: number }) {
       <Card title={pick(lang, 'Quarts prévus', 'Planned shifts')} icon="calendar" right={<Badge>{week.reduce((s, p) => s + plannedLength(p), 0).toFixed(1)} h</Badge>}>
         {week.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine.', 'No shift planned this week.')}</Empty> : (
           <div className="table-wrap"><table><thead><tr><th>Date</th><th>{pick(lang, 'Employé', 'Employee')}</th><th>{pick(lang, 'Heures', 'Hours')}</th><th className="right">{pick(lang, 'Durée', 'Length')}</th><th /></tr></thead>
-            <tbody>{week.map((p) => <tr key={p.id}><td className="nowrap">{p.date}</td><td>{names.get(p.employeeId) ?? p.employeeId}</td><td>{p.start} → {p.end}</td><td className="right">{plannedLength(p).toFixed(1)} h</td><td className="right"><RevokeButton url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le quart du ${p.date}, ${p.start} à ${p.end} ?`, `Remove the ${p.date} shift, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
+            <tbody>{week.map((p) => <tr key={p.id}><td className="nowrap">{p.date}</td><td>{names.get(p.employeeId) ?? p.employeeId}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}</td><td>{p.start} → {p.end}</td><td className="right">{plannedLength(p).toFixed(1)} h</td><td className="right"><RevokeButton url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le quart du ${p.date}, ${p.start} à ${p.end} ?`, `Remove the ${p.date} shift, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
         )}
       </Card>
       <Card title={pick(lang, 'Copier la semaine précédente', 'Copy the previous week')} icon="repeat" sub={pick(lang, `Vers la semaine du ${w.from}. Les quarts identiques ne sont pas doublés.`, `Into the week of ${w.from}. Identical shifts are not doubled.`)}>
-        <ApiForm action="/api/staff/schedule" fields={[]} extra={{ copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s).', '{added} shift(s) copied, {skipped} skipped.')} lang={lang} />
+        <ApiForm action="/api/staff/schedule" fields={[]} extra={{ copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s), {onLeave} pendant un congé.', '{added} shift(s) copied, {skipped} skipped, {onLeave} during time off.')} lang={lang} />
       </Card>
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
         <ApiForm action="/api/staff/schedule" fields={[
@@ -208,7 +236,7 @@ async function Schedule({ ctx, offset }: { ctx: PageCtx; offset: number }) {
           { name: 'date', label: 'Date', type: 'date', required: true },
           { name: 'start', label: pick(lang, 'Début (HH:MM)', 'Start (HH:MM)'), required: true, placeholder: '11:00' },
           { name: 'end', label: pick(lang, 'Fin (HH:MM)', 'End (HH:MM)'), required: true, placeholder: '19:00' },
-        ]} submit={pick(lang, 'Ajouter', 'Add')} done={pick(lang, 'Quart ajouté.', 'Shift added.')} />
+        ]} submit={pick(lang, 'Ajouter', 'Add')} lang={lang} result={pick(lang, '{onLeave?Quart ajouté. Attention : cet employé est en congé ce jour-là.|Quart ajouté.}', '{onLeave?Shift added. Warning: this employee is off that day.|Shift added.}')} />
       </Card>
     </>
   );

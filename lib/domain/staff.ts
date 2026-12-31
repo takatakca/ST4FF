@@ -9,6 +9,7 @@ import { getStore } from '../core/store';
 import { localDate, localDayRange } from '../core/time';
 import { readOnlyMerchants } from '../app';
 import { getRules, splitWeek } from './rules';
+import { listLeave, onLeave } from './leave';
 
 export interface Employee { id: string; name: string; role: string | null; wageCents: number | null }
 export interface ShiftRow { employeeId: string; name: string; role: string | null; hours: number; shifts: number; open: boolean; longOpen: boolean; costCents: number | null; plannedHours: number; regularHours: number; overtimeHours: number; payCents: number | null }
@@ -155,19 +156,20 @@ export async function removeShift(mid: string, id: string): Promise<boolean> {
 }
 
 /** Copy the planned shifts of the week before \`from\` into the week starting \`from\`; identical shifts are not doubled. */
-export async function copyWeek(mid: string, from: string): Promise<{ ok: true; added: number; skipped: number } | { ok: false; error: string }> {
+export async function copyWeek(mid: string, from: string): Promise<{ ok: true; added: number; skipped: number; onLeave: number } | { ok: false; error: string }> {
   const prev = weekOf(from, -1);
   const all = (await getStore().list<Planned>(PLANNED, { merchantId: mid, limit: 5000 })).map((d) => d.data);
   const target = weekOf(from);
   const same = (p: Planned) => `${p.employeeId}|${p.date}|${p.start}|${p.end}`;
   const existing = new Set(all.filter((p) => p.date >= target.from && p.date <= target.to).map(same));
-  let added = 0; let skipped = 0;
+  let added = 0; let skipped = 0; let warned = 0;
+  const leave = await listLeave(mid);
   for (const p of all.filter((x) => x.date >= prev.from && x.date <= prev.to)) {
     const d = new Date(`${p.date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 7);
     const next = { ...p, date: d.toISOString().slice(0, 10) };
     if (existing.has(same(next))) { skipped++; continue; }
     const r = await planShift(mid, next); // same checks as a shift typed by hand (active employee, length)
-    if (r.ok) added++; else skipped++;
+    if (r.ok) { added++; if (onLeave(leave, r.planned.employeeId, r.planned.date)) warned++; } else skipped++;
   }
-  return { ok: true, added, skipped };
+  return { ok: true, added, skipped, onLeave: warned };
 }

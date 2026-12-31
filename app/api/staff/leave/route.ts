@@ -1,0 +1,21 @@
+import { isCtx, requireMerchant } from '@/lib/core/guard';
+import { fail, ok, readJson } from '@/lib/core/http';
+import { addLeave, removeLeave } from '@/lib/domain/leave';
+
+export const dynamic = 'force-dynamic';
+
+// Premium: POST { employeeId, from, to? } and DELETE ?id= — time off entered by a manager (no reason).
+export async function POST(req: Request) {
+  const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
+  if (!isCtx(c)) return c;
+  const b = await readJson(req);
+  if (!b) return fail('JSON body required');
+  const r = await addLeave(c.merchantId, b);
+  return r.ok ? ok({ leave: r.leave }) : fail(r.error);
+}
+
+export async function DELETE(req: Request) {
+  const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
+  if (!isCtx(c)) return c;
+  return (await removeLeave(c.merchantId, new URL(req.url).searchParams.get('id') ?? '')) ? ok() : fail('Not found', 404);
+}

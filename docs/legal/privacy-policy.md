@@ -31,6 +31,7 @@ Compute hours, overtime and labour cost; compare with the plan; flag late arriva
 ## Retention
 
 - Team messages: 90 days.
+- Time off noted by the manager (employee and dates, no reason): one year after it ends.
 - Alert log (employee’s Clover ID, type, date): 90 days.
 - Activity log: 180 days.
 - Clover tokens: deleted on uninstall.
