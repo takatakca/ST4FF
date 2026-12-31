@@ -13,7 +13,10 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const p = period(q.get('week'), q.get('weeks'));
   const r = await payroll(c.merchantId, p.offset, p.weeks);
-  if (!r.ok) return fail(say(langOf(req), r.error), 502);
+  // The download is a plain link: on failure the browser shows the answer, so it gets a sentence, not JSON.
+  if (!r.ok) return req.headers.get('accept')?.includes('text/html')
+    ? new Response(say(langOf(req), r.error), { status: 502, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } })
+    : fail(say(langOf(req), r.error), 502);
   const json = q.get('format') === 'json';
   return new Response(json ? JSON.stringify(r.data, null, 2) : payrollCsv(r.data), {
     headers: { 'content-type': `${json ? 'application/json' : 'text/csv'}; charset=utf-8`, 'content-disposition': `attachment; filename="paie-${r.data.from}_${r.data.to}.${json ? 'json' : 'csv'}"`, 'cache-control': 'no-store' },

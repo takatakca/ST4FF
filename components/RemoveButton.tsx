@@ -20,7 +20,7 @@ export function RemoveButton({ url, label, confirm, done, who, lang, method = 'D
     const res = await fetch(url, { method }).catch(() => null);
     setBusy(false);
     if (!res) return setError(lang === 'en' ? 'Network unavailable. Nothing was changed.' : 'Réseau indisponible. Rien n’a été changé.');
-    if (!res.ok) return setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `HTTP ${res.status}`);
+    if (!res.ok) return setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? (lang === 'en' ? 'This could not be done. Try again.' : 'L’action n’a pas pu être faite. Réessayez.'));
     const here = new URL(window.location.href);
     here.searchParams.set('fait', done);
     if (who) here.searchParams.set('qui', who); else here.searchParams.delete('qui');
