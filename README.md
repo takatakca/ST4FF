@@ -21,7 +21,7 @@ Prix facturés via les plans d'abonnement du Clover App Market (à créer au por
 
 ## Permissions Clover visées
 
-Employees R/W · Merchant R · Orders R · Payments R
+Employees R · Merchant R · Orders R · Payments R
 
 ## Structure
 
