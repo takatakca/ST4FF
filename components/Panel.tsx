@@ -3,8 +3,11 @@ import { money, pick } from '@/lib/core/i18n';
 import type { PageCtx } from '@/lib/core/page';
 import { getStore } from '@/lib/core/store';
 import { localDate } from '@/lib/core/time';
+import { getRules } from '@/lib/domain/rules';
+import { listMessages } from '@/lib/domain/messages';
 import { employees, PLANNED, plannedLength, weekOf, weekReport, type Planned } from '@/lib/domain/staff';
 import { ApiForm } from './ApiForm';
+import { RevokeButton } from './RevokeButton';
 import { Icon } from './icons';
 import { Badge, Banner, Bars, Card, Empty, Stat } from './ui';
 
@@ -18,6 +21,9 @@ export async function Panel({ ctx, section, query }: { ctx: PageCtx; section: st
     case 'employees': return <Employees ctx={ctx} />;
     case 'wages': return <Wages ctx={ctx} />;
     case 'schedule': return <Schedule ctx={ctx} offset={weekParam(query)} />;
+    case 'messages': return <Messages ctx={ctx} />;
+    case 'alerts': return <Alerts ctx={ctx} />;
+    case 'payroll': return <Payroll ctx={ctx} offset={weekParam(query)} />;
     default: return null;
   }
 }
@@ -61,6 +67,72 @@ async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
               <td>{x.longOpen ? <Badge tone="stop">{pick(lang, 'Quart ouvert > 12 h', 'Shift open > 12 h')}</Badge> : x.open ? <Badge tone="ok">{pick(lang, 'En poste', 'On shift')}</Badge> : null}</td></tr>)}</tbody></table></div>
         </Card>
       )}
+    </>
+  );
+}
+
+async function Messages({ ctx }: { ctx: PageCtx }) {
+  const { lang, merchantId } = ctx;
+  const list = await listMessages(merchantId!);
+  const canPost = ctx.can('staff.post_messages');
+  return (
+    <>
+      {canPost && (
+        <Card title={pick(lang, 'Écrire à l’équipe', 'Write to the team')} icon="chat" sub={pick(lang, 'Gardé 90 jours. N’y mettez aucun renseignement personnel sensible.', 'Kept 90 days. Do not put sensitive personal information here.')}>
+          <ApiForm action="/api/staff/messages" fields={[{ name: 'text', label: pick(lang, 'Message', 'Message'), type: 'textarea', required: true }]} submit={pick(lang, 'Envoyer', 'Send')} done={pick(lang, 'Message publié.', 'Message posted.')} />
+        </Card>
+      )}
+      <Card title={pick(lang, 'Messages', 'Messages')} icon="list" right={<Badge>{list.length}</Badge>}>
+        {list.length === 0 ? <Empty icon="chat">{pick(lang, 'Aucun message.', 'No message.')}</Empty> : (
+          <div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RevokeButton url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce message pour toute l’équipe ?', 'Remove this message for the whole team?')} /></td>}</tr>)}</tbody></table></div>
+        )}
+      </Card>
+    </>
+  );
+}
+
+async function Alerts({ ctx }: { ctx: PageCtx }) {
+  const { lang, merchantId } = ctx;
+  const w = weekOf(localDate(), 0);
+  const [r, rules] = await Promise.all([weekReport(merchantId!, w.from, w.to), getRules(merchantId!)]);
+  if (!r.ok) return <Banner tone="warn">{r.error}</Banner>;
+  const label = { open: pick(lang, 'Quart non fermé', 'Shift left open'), late: pick(lang, 'Retard', 'Late'), break: pick(lang, 'Pause à vérifier', 'Break to check') };
+  return (
+    <>
+      <Card title={pick(lang, 'Cette semaine', 'This week')} icon="megaphone" right={<Badge>{r.alerts.length}</Badge>} sub={pick(lang, `Retard : plus de ${rules.lateGraceMinutes} min. Pause : bloc de plus de ${rules.breakAfterHours} h sans coupure dans Clover.`, `Late: more than ${rules.lateGraceMinutes} min. Break: a block longer than ${rules.breakAfterHours} h with no split in Clover.`)}>
+        {r.alerts.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune alerte.', 'No alert.')}</Empty> : (
+          <div className="table-wrap"><table><thead><tr><th>Date</th><th>{pick(lang, 'Employé', 'Employee')}</th><th>{pick(lang, 'Alerte', 'Alert')}</th><th className="right">{pick(lang, 'Durée', 'Length')}</th></tr></thead>
+            <tbody>{r.alerts.map((a, i) => <tr key={i}><td className="nowrap">{a.date}</td><td>{a.name}</td><td><Badge tone={a.kind === 'open' ? 'stop' : 'warn'}>{label[a.kind]}</Badge></td><td className="right">{a.minutes} min</td></tr>)}</tbody></table></div>
+        )}
+      </Card>
+      {ctx.can('staff.wages') && (
+        <Card title={pick(lang, 'Règles', 'Rules')} icon="shield" sub={pick(lang, 'Valeurs de départ tirées des normes générales du Québec ; des exceptions existent. À vérifier pour votre commerce.', 'Starting values from Québec general standards; exceptions exist. Check them for your business.')}>
+          <ApiForm action="/api/staff/rules" method="PUT" fields={[
+            { name: 'weekHours', label: pick(lang, 'Semaine normale (h)', 'Normal week (h)'), type: 'number', defaultValue: String(rules.weekHours) },
+            { name: 'multiplier', label: pick(lang, 'Taux des heures sup.', 'Overtime rate'), type: 'number', defaultValue: String(rules.multiplier) },
+            { name: 'breakAfterHours', label: pick(lang, 'Pause après (h)', 'Break after (h)'), type: 'number', defaultValue: String(rules.breakAfterHours) },
+            { name: 'lateGraceMinutes', label: pick(lang, 'Tolérance de retard (min)', 'Late grace (min)'), type: 'number', defaultValue: String(rules.lateGraceMinutes) },
+          ]} submit={pick(lang, 'Enregistrer', 'Save')} done={pick(lang, 'Règles enregistrées.', 'Rules saved.')} />
+        </Card>
+      )}
+    </>
+  );
+}
+
+async function Payroll({ ctx, offset }: { ctx: PageCtx; offset: number }) {
+  const { lang, merchantId } = ctx;
+  const w = weekOf(localDate(), offset);
+  const r = await weekReport(merchantId!, w.from, w.to);
+  if (!r.ok) return <Banner tone="warn">{r.error}</Banner>;
+  return (
+    <>
+      <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app/payroll" />
+      <Card title={pick(lang, 'Aperçu', 'Preview')} icon="money" right={<a className="btn" href={`/api/staff/export?week=${offset}`}>{pick(lang, 'Télécharger CSV', 'Download CSV')}</a>} sub={pick(lang, 'Montants avant déductions, à vérifier avant de payer.', 'Gross amounts before deductions, to check before paying.')}>
+        {r.rows.length === 0 ? <Empty icon="money">{pick(lang, 'Aucune heure cette semaine.', 'No hours this week.')}</Empty> : (
+          <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Régulières', 'Regular')}</th><th className="right">{pick(lang, 'Supplémentaires', 'Overtime')}</th><th className="right">{pick(lang, 'Brut', 'Gross')}</th></tr></thead>
+            <tbody>{r.rows.map((x) => <tr key={x.employeeId}><td>{x.name}</td><td className="right">{x.regularHours.toFixed(2)}</td><td className="right">{x.overtimeHours.toFixed(2)}</td><td className="right">{x.payCents === null ? '—' : money(x.payCents, lang)}</td></tr>)}</tbody></table></div>
+        )}
+      </Card>
     </>
   );
 }

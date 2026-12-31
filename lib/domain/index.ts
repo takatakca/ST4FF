@@ -1,9 +1,12 @@
 // ST4FF's side of the shared shell: hooks, menu sections, authorized actions, device kinds, what each plan adds.
-// No hooks needed yet — employees and shifts are read live from Clover (webhook E kept for VIP alerts later).
+// Employees and shifts are read live from Clover; the scheduled task only drops team messages older than 90 days.
 import type { AppHooks } from '../hooks';
 import type { AppAction, AppSection, DeviceKind, TierFeatures } from '../nav';
+import { sweepMessages } from './messages';
 
-export const hooks: AppHooks = {};
+export const hooks: AppHooks = {
+  async tick() { return { messagesRemoved: await sweepMessages() }; },
+};
 
 export const sections: AppSection[] = [
   { slug: '', fr: 'Semaine', en: 'Week', icon: 'clock', view: 'staff.view', hintFr: 'Heures par employé selon les quarts Clover, et ce qu’elles coûtent.', hintEn: 'Hours per employee from Clover shifts, and what they cost.' },
@@ -11,15 +14,20 @@ export const sections: AppSection[] = [
   { slug: 'employees', parent: 'team', fr: 'Employés', en: 'Employees', icon: 'user', view: 'staff.view', hintFr: 'Lus dans Clover : nom et rôle.', hintEn: 'Read from Clover: name and role.' },
   { slug: 'wages', parent: 'team', fr: 'Taux horaires', en: 'Hourly wages', icon: 'money', view: 'staff.wages', hintFr: 'Clover ne garde pas les salaires : entrez-les ici.', hintEn: 'Clover does not keep wages: enter them here.' },
   { slug: 'schedule', parent: 'team', fr: 'Horaires planifiés', en: 'Planned schedule', icon: 'calendar', tier: 'premium', view: 'staff.schedule', hintFr: 'Les quarts prévus, comparés aux quarts réels.', hintEn: 'Planned shifts, compared with the real ones.' },
+  { slug: 'messages', parent: 'team', fr: 'Messages', en: 'Messages', icon: 'chat', tier: 'premium', view: 'staff.read_messages', hintFr: 'Des mots courts à l’équipe, lus ici et sur les appareils.', hintEn: 'Short notes to the team, read here and on devices.' },
+  { slug: 'alerts', fr: 'Alertes', en: 'Alerts', icon: 'megaphone', tier: 'vip', view: 'staff.view', hintFr: 'Retards, quarts non fermés, pauses à vérifier.', hintEn: 'Late arrivals, shifts left open, breaks to check.' },
+  { slug: 'payroll', fr: 'Export de paie', en: 'Payroll export', icon: 'download', tier: 'vip', view: 'staff.wages', hintFr: 'Heures régulières et supplémentaires en fichier CSV.', hintEn: 'Regular and overtime hours as a CSV file.' },
 ];
 
 export const actions: AppAction[] = [
   { key: 'staff.view', fr: 'Voir les heures et le coût de main-d’œuvre', en: 'See hours and labour cost', min: 'manager' },
   { key: 'staff.wages', fr: 'Voir et changer les taux horaires', en: 'See and change hourly wages', min: 'admin' },
   { key: 'staff.schedule', fr: 'Planifier des quarts', en: 'Plan shifts', min: 'manager' },
+  { key: 'staff.read_messages', fr: 'Lire les messages d’équipe', en: 'Read team messages', min: 'employee' },
+  { key: 'staff.post_messages', fr: 'Écrire et retirer des messages d’équipe', en: 'Post and remove team messages', min: 'manager' },
 ];
 
-export const deviceKinds: DeviceKind[] = [];
+export const deviceKinds: DeviceKind[] = [{ kind: 'team', fr: 'Appareil d’équipe', en: 'Team device' }];
 
 export const tierFeatures: TierFeatures = {
   base: [
@@ -31,8 +39,11 @@ export const tierFeatures: TierFeatures = {
   premium: [
     ['Main-d’œuvre en % des ventes Clover', 'Labour as a % of Clover sales'],
     ['Horaires planifiés comparés au réel', 'Planned schedules compared with the real ones'],
+    ['Messages à l’équipe, lus au tableau de bord et sur les appareils', 'Team messages, read on the dashboard and on devices'],
   ],
   vip: [
-    ['Bientôt : heures supplémentaires et pauses, export paie, alertes (retard, quart non fermé)', 'Coming: overtime and breaks, payroll export, alerts (late, shift left open)'],
+    ['Heures supplémentaires calculées selon vos règles', 'Overtime computed from your rules'],
+    ['Alertes à l’écran : retard, quart non fermé, pause à vérifier', 'On-screen alerts: late, shift left open, break to check'],
+    ['Export de paie en CSV', 'Payroll export as CSV'],
   ],
 };

@@ -20,6 +20,7 @@ export async function GET(req: Request) {
   if (!r.ok) return fail(r.error, 502);
   // Cost and wages only for the roles allowed to see wages (staff.wages).
   const wages = allowedToSeeWages(c.role, await getPolicy(c.merchantId));
-  const rows = wages ? r.rows : r.rows.map((x) => ({ ...x, costCents: null }));
-  return ok({ ...w, ...r, rows, costCents: wages ? r.costCents : null, salesCents: tierAtLeast(c.tier, 'premium') && wages ? r.salesCents : null });
+  const vip = tierAtLeast(c.tier, 'vip');
+  const rows = wages ? r.rows : r.rows.map((x) => ({ ...x, costCents: null, payCents: null }));
+  return ok({ ...w, ...r, rows, alerts: vip ? r.alerts : [], costCents: wages ? r.costCents : null, salesCents: tierAtLeast(c.tier, 'premium') && wages ? r.salesCents : null });
 }
