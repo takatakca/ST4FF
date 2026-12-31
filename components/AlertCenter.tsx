@@ -1,5 +1,5 @@
 import { pick, type Lang } from '@/lib/core/i18n';
-import { dayLabel } from '@/lib/domain/format';
+import { dayLabel, duration } from '@/lib/domain/format';
 import { channels, getWatch, listEntries, type ChannelState, type Kind } from '@/lib/domain/journal';
 import { ApiForm } from './ApiForm';
 import { RevokeButton } from './RevokeButton';
@@ -22,7 +22,7 @@ export async function AlertLog({ merchantId, lang, names }: { merchantId: string
       <RevokeButton url="/api/staff/alerts" method="POST" label={pick(lang, 'Vérifier maintenant', 'Check now')} />
       {list.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune alerte enregistrée.', 'No alert recorded.')}</Empty> : (
         <div className="table-wrap"><table><tbody>{list.map((e) => <tr key={e.id}>
-            <td><Badge tone={e.kind === 'open' ? 'stop' : e.kind === 'employee' ? 'brand' : 'warn'}>{kindLabel(lang, e.kind)}</Badge><div className="muted small">{dayLabel(lang, e.date)} · {names.get(e.employeeId) ?? e.employeeId} · {e.kind === 'employee' ? changeLabel(lang, e.change) : e.minutes === null ? '—' : `${e.minutes} min`}</div></td>
+            <td><Badge tone={e.kind === 'open' ? 'stop' : e.kind === 'employee' ? 'brand' : 'warn'}>{kindLabel(lang, e.kind)}</Badge><div className="muted small">{dayLabel(lang, e.date)} · {names.get(e.employeeId) ?? e.employeeId} · {e.kind === 'employee' ? changeLabel(lang, e.change) : e.minutes === null ? '—' : duration(e.minutes)}</div></td>
             <td className="right">{e.seenAt ? <span className="muted small">{pick(lang, 'Vue', 'Seen')}</span> : <RevokeButton url={`/api/staff/alerts?seen=${encodeURIComponent(e.id)}`} method="POST" label={pick(lang, 'Marquer vue', 'Mark seen')} />}</td>
           </tr>)}</tbody></table></div>
       )}

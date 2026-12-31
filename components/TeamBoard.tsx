@@ -2,6 +2,7 @@
 
 // The team device screen: paste the device key once, then the team's messages show and refresh every minute.
 // The key stays on this device only; revoking it in Account → Devices cuts the screen off.
+import { dayLabel } from '@/lib/domain/format';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 
 interface Msg { id: string; text: string; author: string; at: string }
@@ -68,7 +69,7 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
             : days.every((d) => !d.shifts.length && !d.off.length) ? <p className="muted">{t('Aucun quart prévu cette semaine.', 'No shift planned this week.')}</p>
               : days.filter((d) => d.shifts.length || d.off.length).map((d) => (
                 <article key={d.date} className="card" style={{ marginBottom: 12, padding: 16 }}>
-                  <h3 style={{ margin: '0 0 8px' }}>{new Date(`${d.date}T12:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-CA' : 'fr-CA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })}</h3>
+                  <h3 style={{ margin: '0 0 8px' }}>{dayLabel(lang, d.date, true)}</h3>
                   {d.shifts.map((s, i) => <p key={i} style={{ fontSize: 20, margin: '4px 0' }}>{s.name} : {s.start} → {s.end}{s.off && <strong> · {t('En congé', 'Time off')}</strong>}</p>)}
                   {d.off.length > 0 && <p className="muted" style={{ margin: '4px 0' }}>{t('En congé', 'Time off')} : {d.off.join(', ')}</p>}
                 </article>
