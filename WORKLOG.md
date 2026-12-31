@@ -1,3 +1,4 @@
+- 2026-12-31 | PERSO (Claude cloud) | claude/textes-longs-20261231 → PR brouillon | code écrit ; tests à Taktak | textes longs sans débordement ; horaires des semaines à venir visibles (8) ; noms uniques sur /team | Taktak : tests
 - 2026-12-31 | PERSO (Claude cloud) | claude/clavier-equipe-20261231 → PR brouillon | code écrit ; tests à Taktak | /team : le clavier reste sur la page après branchement | Taktak : tests ; RevokeButton (kit) perd le focus
 - 2026-12-31 | PERSO (Claude cloud) | claude/ecran-etroit-20261231 → PR brouillon | code écrit ; tests à Taktak | écran étroit et zoom 200 % : file d’envoi et employés qui se replient | Taktak : tests
 - 2026-12-31 | PERSO (Claude cloud) | claude/anglais-20261231 → PR brouillon | code écrit ; tests à Taktak | « \u00a0 » affiché dans les horaires (défaut introduit par #24) ; durées et ponctuation en anglais | Taktak : tests

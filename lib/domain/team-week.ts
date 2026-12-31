@@ -7,12 +7,15 @@ import { employees, PLANNED, weekOf, type Planned } from './staff';
 
 export interface TeamDay { date: string; shifts: Array<{ name: string; start: string; end: string; off: boolean }>; off: string[] }
 
-/** First name, with the initial of the last name when two people share the first one. */
+/** First name; with the initial of the last name when two people share it; the full name when that still collides. */
 export function shortNames(list: Array<{ id: string; name: string }>): Map<string, string> {
   const parts = list.map((e) => ({ id: e.id, words: e.name.trim().split(/\s+/) }));
   const count = new Map<string, number>();
   for (const p of parts) count.set(p.words[0].toLowerCase(), (count.get(p.words[0].toLowerCase()) ?? 0) + 1);
-  return new Map(parts.map((p) => [p.id, (count.get(p.words[0].toLowerCase()) ?? 0) > 1 && p.words.length > 1 ? `${p.words[0]} ${p.words[p.words.length - 1][0]}.` : p.words[0]]));
+  const short = parts.map((p) => ({ ...p, name: (count.get(p.words[0].toLowerCase()) ?? 0) > 1 && p.words.length > 1 ? `${p.words[0]} ${p.words[p.words.length - 1][0]}.` : p.words[0] }));
+  const again = new Map<string, number>();
+  for (const p of short) again.set(p.name.toLowerCase(), (again.get(p.name.toLowerCase()) ?? 0) + 1);
+  return new Map(short.map((p) => [p.id, (again.get(p.name.toLowerCase()) ?? 0) > 1 ? p.words.join(' ') : p.name]));
 }
 
 export async function teamWeek(mid: string): Promise<{ ok: true; from: string; to: string; days: TeamDay[] } | { ok: false; error: string }> {

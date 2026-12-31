@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   if (!b) return fail(say(langOf(req), 'JSON body required'));
   // { copyWeek: 0 } copies the previous week into this one (1 = into next week).
   if (b.copyWeek !== undefined) {
-    const offset = Math.max(-4, Math.min(4, Math.trunc(Number(b.copyWeek)) || 0));
+    const offset = Math.max(-52, Math.min(8, Math.trunc(Number(b.copyWeek)) || 0));
     const copied = await copyWeek(c.merchantId, weekOf(localDate(), offset).from);
     return copied.ok ? ok({ added: copied.added, skipped: copied.skipped, onLeave: copied.onLeave }) : fail(say(langOf(req), copied.error));
   }

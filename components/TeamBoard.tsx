@@ -53,7 +53,7 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
   }
 
   return (
-    <main style={{ maxWidth: 720, margin: '0 auto', padding: 20 }}>
+    <main style={{ maxWidth: 720, margin: '0 auto', padding: 20 , overflowWrap: 'anywhere' }}>
       <h1 ref={title} tabIndex={-1}>{t('Équipe', 'Team')}</h1>
       {error && <p className="banner banner-warn" role="alert">{error}</p>}
       {!key ? (
@@ -66,13 +66,13 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
           <h2>{t('Messages', 'Messages')}</h2>
           {list === null ? <p className="muted">{t('Chargement…', 'Loading…')}</p>
             : list.length === 0 ? <p className="muted">{t('Aucun message.', 'No message.')}</p>
-              : list.map((m) => <article key={m.id} className="card" style={{ marginBottom: 12, padding: 16 }}><p style={{ fontSize: 22, margin: 0 }}>{m.text}</p><p className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { dateStyle: 'medium', timeStyle: 'short' })}</p></article>)}
+              : list.map((m) => <article key={m.id} className="card" style={{ marginBottom: 12, padding: 16 , overflowWrap: 'anywhere' }}><p style={{ fontSize: 22, margin: 0 }}>{m.text}</p><p className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { dateStyle: 'medium', timeStyle: 'short' })}</p></article>)}
           <h2>{t('Horaire de la semaine', 'This week’s schedule')}</h2>
           {weekError && <p className="banner banner-warn" role="alert">{weekError}</p>}
           {days === null ? (!weekError && <p className="muted">{t('Chargement…', 'Loading…')}</p>)
             : days.every((d) => !d.shifts.length && !d.off.length) ? <p className="muted">{t('Aucun quart prévu cette semaine.', 'No shift planned this week.')}</p>
               : days.filter((d) => d.shifts.length || d.off.length).map((d) => (
-                <article key={d.date} className="card" style={{ marginBottom: 12, padding: 16 }}>
+                <article key={d.date} className="card" style={{ marginBottom: 12, padding: 16 , overflowWrap: 'anywhere' }}>
                   <h3 style={{ margin: '0 0 8px' }}>{dayLabel(lang, d.date, true)}</h3>
                   {d.shifts.map((s, i) => <p key={i} style={{ fontSize: 20, margin: '4px 0' }}>{s.name}{t(' : ', ': ')}{s.start} → {s.end}{s.off && <strong> · {t('En congé', 'Time off')}</strong>}</p>)}
                   {d.off.length > 0 && <p className="muted" style={{ margin: '4px 0' }}>{t('En congé : ', 'Time off: ')}{d.off.join(', ')}</p>}

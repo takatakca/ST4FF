@@ -23,7 +23,9 @@ import { Badge, Banner, Bars, Card, Empty, Stat } from './ui';
 
 // ST4FF screens (lib/domain `sections`): the week (hours, cost, labour %), employees, wages, planned schedule.
 // The week comes from the address (?week=0 this week, -1 last week…).
-const weekParam = (q?: Record<string, string>) => Math.max(-52, Math.min(0, Number(q?.week ?? 0) || 0));
+// Worked hours only exist for past weeks; planned schedules also go forward (`ahead`).
+const weekParam = (q?: Record<string, string>, ahead = 0) => Math.max(-52, Math.min(ahead, Math.trunc(Number(q?.week ?? 0)) || 0));
+const WEEKS_AHEAD = 8;
 
 export async function Panel({ ctx, section, query }: { ctx: PageCtx; section: string; query?: Record<string, string> }) {
   switch (section) {
@@ -31,7 +33,7 @@ export async function Panel({ ctx, section, query }: { ctx: PageCtx; section: st
     case '': return ctx.can('staff.view') ? <Week ctx={ctx} offset={weekParam(query)} /> : <MyWeek ctx={ctx} />;
     case 'employees': return <Employees ctx={ctx} />;
     case 'wages': return <Wages ctx={ctx} />;
-    case 'schedule': return <Schedule ctx={ctx} offset={weekParam(query)} />;
+    case 'schedule': return <Schedule ctx={ctx} offset={weekParam(query, WEEKS_AHEAD)} />;
     case 'messages': return <Messages ctx={ctx} />;
     case 'leave': return <TimeOff ctx={ctx} />;
     case 'alerts': return <Alerts ctx={ctx} />;
@@ -42,12 +44,13 @@ export async function Panel({ ctx, section, query }: { ctx: PageCtx; section: st
   }
 }
 
-function WeekNav({ lang, offset, from, to, path }: { lang: 'fr' | 'en'; offset: number; from: string; to: string; path: string }) {
+function WeekNav({ lang, offset, from, to, path, ahead = 0 }: { lang: 'fr' | 'en'; offset: number; from: string; to: string; path: string; ahead?: number }) {
   return (
     <div className="row week-nav">
       <a className="btn ghost" href={`${path}?week=${offset - 1}`} aria-label={pick(lang, 'Semaine précédente', 'Previous week')}><Icon name="chevron" size={16} className="flip" /></a>
       <strong>{dayLabel(lang, from)} → {dayLabel(lang, to)}</strong>
-      {offset < 0 ? <a className="btn ghost" href={`${path}?week=${offset + 1}`} aria-label={pick(lang, 'Semaine suivante', 'Next week')}><Icon name="chevron" size={16} /></a> : <span className="muted small">{pick(lang, 'cette semaine', 'this week')}</span>}
+      {offset < ahead && <a className="btn ghost" href={`${path}?week=${offset + 1}`} aria-label={pick(lang, 'Semaine suivante', 'Next week')}><Icon name="chevron" size={16} /></a>}
+      {offset === 0 && <span className="muted small">{pick(lang, 'cette semaine', 'this week')}</span>}
     </div>
   );
 }
@@ -112,7 +115,7 @@ async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
       {r.rows.length > 0 && (
         <Card title={pick(lang, 'Détail', 'Detail')} icon="list">
           <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Heures', 'Hours')}</th>{showCost && <th className="right">{pick(lang, 'Coût', 'Cost')}</th>}</tr></thead>
-            <tbody>{r.rows.map((x) => <tr key={x.employeeId}><td>{x.name}<div className="muted small">{x.role ? `${roleName(lang, x.role)} · ` : ''}{x.shifts} {pick(lang, x.shifts > 1 ? 'quarts' : 'quart', x.shifts === 1 ? 'shift' : 'shifts')}</div>{x.longOpen ? <Badge tone="stop">{pick(lang, 'Quart ouvert > 12 h', 'Shift open > 12 h')}</Badge> : x.open ? <Badge tone="ok">{pick(lang, 'En poste', 'On shift')}</Badge> : null}</td><td className="right">{num(lang, x.hours, 2)}{premium && x.plannedHours > 0 && <div className="muted small">{pick(lang, 'prévu', 'planned')} {num(lang, x.plannedHours, 2)}</div>}</td>{showCost && <td className="right nowrap">{x.costCents === null ? <a href="/app/wages">{pick(lang, 'taux ?', 'wage?')}</a> : money(x.costCents, lang)}</td>}</tr>)}</tbody></table></div>
+            <tbody>{r.rows.map((x) => <tr key={x.employeeId}><td style={{ overflowWrap: 'anywhere' }}>{x.name}<div className="muted small">{x.role ? `${roleName(lang, x.role)} · ` : ''}{x.shifts} {pick(lang, x.shifts > 1 ? 'quarts' : 'quart', x.shifts === 1 ? 'shift' : 'shifts')}</div>{x.longOpen ? <Badge tone="stop">{pick(lang, 'Quart ouvert > 12 h', 'Shift open > 12 h')}</Badge> : x.open ? <Badge tone="ok">{pick(lang, 'En poste', 'On shift')}</Badge> : null}</td><td className="right">{num(lang, x.hours, 2)}{premium && x.plannedHours > 0 && <div className="muted small">{pick(lang, 'prévu', 'planned')} {num(lang, x.plannedHours, 2)}</div>}</td>{showCost && <td className="right nowrap">{x.costCents === null ? <a href="/app/wages">{pick(lang, 'taux ?', 'wage?')}</a> : money(x.costCents, lang)}</td>}</tr>)}</tbody></table></div>
         </Card>
       )}
     </>
@@ -133,7 +136,7 @@ async function Messages({ ctx }: { ctx: PageCtx }) {
       {ctx.can('account.devices') && <p className="muted small">{pick(lang, 'Sur un appareil du commerce : ouvrez ', 'On a store device: open ')}<a href="/team">/team</a>{pick(lang, ' et collez une clé créée dans ', ' and paste a key made in ')}<a href="/app/account/devices">{pick(lang, 'Compte → Appareils', 'Account → Devices')}</a>.</p>}
       <Card title={pick(lang, 'Messages', 'Messages')} icon="list" right={<Badge>{list.length}</Badge>}>
         {list.length === 0 ? <Empty icon="chat">{pick(lang, 'Aucun message.', 'No message.')}</Empty> : (
-          <div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RevokeButton url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce message pour toute l’équipe ?', 'Remove this message for the whole team?')} /></td>}</tr>)}</tbody></table></div>
+          <div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td style={{ overflowWrap: 'anywhere' }}>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RevokeButton url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce message pour toute l’équipe ?', 'Remove this message for the whole team?')} /></td>}</tr>)}</tbody></table></div>
         )}
       </Card>
     </>
@@ -151,7 +154,7 @@ async function TimeOff({ ctx }: { ctx: PageCtx }) {
     <>
       <Card title={pick(lang, 'Congés à venir et en cours', 'Current and upcoming time off')} icon="calendar" right={<Badge>{list.length}</Badge>}>
         {list.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun congé noté.', 'No time off noted.')}</Empty> : (
-          <div className="table-wrap"><table><tbody>{list.map((l) => <tr key={l.id}><td>{names.get(l.employeeId) ?? l.employeeId}{l.from <= today && <> <Badge tone="warn">{pick(lang, 'En cours', 'Now')}</Badge></>}<div className="muted small">{dayLabel(lang, l.from)}{l.to !== l.from && <> → {dayLabel(lang, l.to)}</>}</div></td><td className="right"><RevokeButton url={`/api/staff/leave?id=${l.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce congé ?', 'Remove this time off?')} /></td></tr>)}</tbody></table></div>
+          <div className="table-wrap"><table><tbody>{list.map((l) => <tr key={l.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(l.employeeId) ?? l.employeeId}{l.from <= today && <> <Badge tone="warn">{pick(lang, 'En cours', 'Now')}</Badge></>}<div className="muted small">{dayLabel(lang, l.from)}{l.to !== l.from && <> → {dayLabel(lang, l.to)}</>}</div></td><td className="right"><RevokeButton url={`/api/staff/leave?id=${l.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, 'Retirer ce congé ?', 'Remove this time off?')} /></td></tr>)}</tbody></table></div>
         )}
       </Card>
       <Card title={pick(lang, 'Noter un congé', 'Note time off')} icon="plus" sub={pick(lang, 'Aucun motif à inscrire. Pour une seule journée, laissez la fin vide.', 'No reason to enter. For a single day, leave the end empty.')}>
@@ -176,7 +179,7 @@ async function Alerts({ ctx }: { ctx: PageCtx }) {
     <>
       <Card title={pick(lang, 'Cette semaine', 'This week')} icon="megaphone" right={<Badge>{r.alerts.length}</Badge>} sub={pick(lang, `Retard : plus de ${rules.lateGraceMinutes} min. Pause : bloc de plus de ${rules.breakAfterHours} h sans coupure dans Clover.`, `Late: more than ${rules.lateGraceMinutes} min. Break: a block longer than ${rules.breakAfterHours} h with no split in Clover.`)}>
         {r.alerts.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune alerte.', 'No alert.')}</Empty> : (
-          <div className="table-wrap"><table><tbody>{r.alerts.map((a, i) => <tr key={i}><td><Badge tone={a.kind === 'open' ? 'stop' : 'warn'}>{label[a.kind]}</Badge><div className="muted small">{dayLabel(lang, a.date)} · {a.name}</div></td><td className="right nowrap">{duration(lang, a.minutes)}</td></tr>)}</tbody></table></div>
+          <div className="table-wrap"><table><tbody>{r.alerts.map((a, i) => <tr key={i}><td style={{ overflowWrap: 'anywhere' }}><Badge tone={a.kind === 'open' ? 'stop' : 'warn'}>{label[a.kind]}</Badge><div className="muted small">{dayLabel(lang, a.date)} · {a.name}</div></td><td className="right nowrap">{duration(lang, a.minutes)}</td></tr>)}</tbody></table></div>
         )}
       </Card>
       <AlertLog merchantId={merchantId!} lang={lang} names={names} />
@@ -219,7 +222,7 @@ async function Payroll({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; w
       <Card title={pick(lang, 'Aperçu', 'Preview')} icon="money" right={<div className="row"><a className="btn" href={file('csv')}>CSV</a><a className="btn ghost" href={file('json')}>JSON</a></div>} sub={pick(lang, 'Une ligne par employé et par semaine. Montants avant déductions, à vérifier. Rien n’est envoyé automatiquement.', 'One line per employee per week. Gross amounts, to check. Nothing is sent automatically.')}>
         {lines.length === 0 ? <Empty icon="money">{pick(lang, 'Aucune heure sur la période.', 'No hours in the period.')}</Empty> : (
           <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Rég.', 'Reg.')}</th><th className="right">{pick(lang, 'Sup.', 'OT')}</th><th className="right">{pick(lang, 'Brut', 'Gross')}</th></tr></thead>
-            <tbody>{lines.map((l) => <tr key={`${l.weekFrom}-${l.employeeId}`}><td>{l.name}<div className="muted small">{pick(lang, 'Semaine du', 'Week of')} {dayLabel(lang, l.weekFrom)}</div></td><td className="right">{num(lang, l.regularHours, 2)}</td><td className="right">{num(lang, l.overtimeHours, 2)}</td><td className="right">{l.grossPayCad === null ? '—' : money(Math.round(l.grossPayCad * 100), lang)}</td></tr>)}</tbody></table></div>
+            <tbody>{lines.map((l) => <tr key={`${l.weekFrom}-${l.employeeId}`}><td style={{ overflowWrap: 'anywhere' }}>{l.name}<div className="muted small">{pick(lang, 'Semaine du', 'Week of')} {dayLabel(lang, l.weekFrom)}</div></td><td className="right">{num(lang, l.regularHours, 2)}</td><td className="right">{num(lang, l.overtimeHours, 2)}</td><td className="right">{l.grossPayCad === null ? '—' : money(Math.round(l.grossPayCad * 100), lang)}</td></tr>)}</tbody></table></div>
         )}
       </Card>
     </>
@@ -235,7 +238,7 @@ function ShiftTable({ lang, shifts }: { lang: 'fr' | 'en'; shifts: ShiftSales[] 
         <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Quart', 'Shift')}</th><th className="right">{pick(lang, 'Heures', 'Hours')}</th><th className="right">{pick(lang, 'Coût', 'Cost')}</th><th className="right">{pick(lang, 'Ventes · %', 'Sales · %')}</th></tr></thead>
           <tbody>{shifts.map((s) => {
             const share = s.costCents !== null && s.salesCents ? Math.round((s.costCents / s.salesCents) * 1000) / 10 : null;
-            return <tr key={`${s.employeeId}-${s.start}`}><td>{s.name}<div className="muted small">{dayLabel(lang, s.date)} · {hour(s.start)} → {s.open ? <Badge tone="ok">{pick(lang, 'En cours', 'Now')}</Badge> : hour(s.end)}</div>{s.together > 0 && <div className="muted small">{pick(lang, `+${s.together} en même temps`, `+${s.together} overlapping`)}</div>}</td><td className="right">{num(lang, s.hours, 2)}</td><td className="right">{s.costCents === null ? '—' : money(s.costCents, lang)}</td><td className="right">{s.salesCents === null ? '—' : money(s.salesCents, lang)}{share !== null && <div className="muted small">{num(lang, share)} %</div>}</td></tr>;
+            return <tr key={`${s.employeeId}-${s.start}`}><td style={{ overflowWrap: 'anywhere' }}>{s.name}<div className="muted small">{dayLabel(lang, s.date)} · {hour(s.start)} → {s.open ? <Badge tone="ok">{pick(lang, 'En cours', 'Now')}</Badge> : hour(s.end)}</div>{s.together > 0 && <div className="muted small">{pick(lang, `+${s.together} en même temps`, `+${s.together} overlapping`)}</div>}</td><td className="right">{num(lang, s.hours, 2)}</td><td className="right">{s.costCents === null ? '—' : money(s.costCents, lang)}</td><td className="right">{s.salesCents === null ? '—' : money(s.salesCents, lang)}{share !== null && <div className="muted small">{num(lang, share)} %</div>}</td></tr>;
           })}</tbody></table></div>
       )}
     </Card>
@@ -255,7 +258,7 @@ async function Employees({ ctx }: { ctx: PageCtx }) {
     <Card title={pick(lang, 'Employés dans Clover', 'Employees in Clover')} icon="users" right={<Badge>{e.list.length}</Badge>} sub={pick(lang, 'Pour ajouter ou retirer un employé : Clover → Employés.', 'To add or remove an employee: Clover → Employees.')}>
       {e.list.length === 0 ? <Empty icon="users">{pick(lang, 'Aucun employé dans Clover.', 'No employee in Clover.')}</Empty> : (
         <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{e.list.map((x) => <li key={x.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid rgba(255,255,255,.08)' }}>
-          <div style={{ flex: '1 1 150px', minWidth: 0 }}>{x.name}<div className="muted small">{roleName(lang, x.role)}</div></div>
+          <div style={{ flex: '1 1 150px', minWidth: 0 , overflowWrap: 'anywhere' }}>{x.name}<div className="muted small">{roleName(lang, x.role)}</div></div>
           {ctx.can('staff.wages') && <div style={{ marginLeft: 'auto' }}>{x.wageCents === null ? <span className="muted">{pick(lang, 'Taux non entré', 'No wage entered')}</span> : `${money(x.wageCents, lang)}/h`}</div>}
         </li>)}</ul>
       )}
@@ -289,10 +292,10 @@ async function Schedule({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   const week = docs.map((d) => d.data).filter((p) => p.date >= w.from && p.date <= w.to).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
   return (
     <>
-      <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app/schedule" />
+      <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app/schedule" ahead={WEEKS_AHEAD} />
       <Card title={pick(lang, 'Quarts prévus', 'Planned shifts')} icon="calendar" right={<Badge>{num(lang, week.reduce((s, p) => s + plannedLength(p), 0))} h</Badge>}>
         {week.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine.', 'No shift planned this week.')}</Empty> : (
-          <div className="table-wrap"><table><tbody>{week.map((p) => <tr key={p.id}><td>{names.get(p.employeeId) ?? p.employeeId}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RevokeButton url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le quart du ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove the ${dayLabel(lang, p.date)} shift, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
+          <div className="table-wrap"><table><tbody>{week.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? p.employeeId}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RevokeButton url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le quart du ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove the ${dayLabel(lang, p.date)} shift, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
         )}
       </Card>
       <Card title={pick(lang, 'Copier la semaine précédente', 'Copy the previous week')} icon="repeat" sub={pick(lang, `Semaine visée : ${dayLabel(lang, w.from)} · les quarts identiques ne sont pas doublés.`, `Target week: ${dayLabel(lang, w.from)} · identical shifts are not doubled.`)}>
