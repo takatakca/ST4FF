@@ -22,5 +22,5 @@ export async function GET(req: Request) {
   const wages = allowedToSeeWages(c.role, await getPolicy(c.merchantId));
   const vip = tierAtLeast(c.tier, 'vip');
   const rows = wages ? r.rows : r.rows.map((x) => ({ ...x, costCents: null, payCents: null }));
-  return ok({ ...w, ...r, rows, alerts: vip ? r.alerts : [], costCents: wages ? r.costCents : null, salesCents: tierAtLeast(c.tier, 'premium') && wages ? r.salesCents : null });
+  return ok({ ...w, ...r, rows, alerts: vip ? r.alerts : [], days: r.days.map((d) => ({ ...d, costCents: wages ? d.costCents : null, salesCents: tierAtLeast(c.tier, 'premium') && wages ? d.salesCents : null })), costCents: wages ? r.costCents : null, salesCents: tierAtLeast(c.tier, 'premium') && wages ? r.salesCents : null });
 }

@@ -1,3 +1,4 @@
+- 2026-12-31 | PERSO (Claude cloud) | claude/journal-alertes-20261231 → PR #16 | code écrit ; tests à Taktak | main-d’œuvre et ventes jour par jour (Premium) | Taktak : tests et essai
 - 2026-12-31 | PERSO (Claude cloud) | claude/journal-alertes-20261231 | code écrit ; tests à Taktak | écran d’appareil /team ; retirer un quart prévu et copier la semaine précédente | Taktak : tests et essai
 - 2026-12-31 | PERSO (Claude cloud) | claude/journal-alertes-20261231 → PR brouillon | code écrit ; tests de finition à Taktak | journal des alertes à l’écran, réglage d’envoi, alerte « employé modifié » (webhook E) | Taktak : tests et essai ; oui du propriétaire avant fusion
 - 2026-12-31 | PERSO (Claude cloud) | claude/alertes-envoi-20261231 → PR brouillon | à relire | alertes signalées à la Suite (VIP, désactivé par défaut, nombres seulement) | réception côté Food Hub non prouvée ; textes à valider ; oui du propriétaire

@@ -61,6 +61,15 @@ async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
       <Card title={pick(lang, 'Heures par employé', 'Hours per employee')} icon="chart">
         <Bars rows={r.rows.map((x) => ({ label: x.name, value: x.hours, shown: `${x.hours.toFixed(1)} h`, note: premium && x.plannedHours ? `${pick(lang, 'prévu', 'planned')} ${x.plannedHours.toFixed(1)} h` : undefined }))} empty={pick(lang, 'Aucun quart cette semaine dans Clover.', 'No shift this week in Clover.')} />
       </Card>
+      {premium && showCost && r.rows.length > 0 && (
+        <Card title={pick(lang, 'Jour par jour', 'Day by day')} icon="calendar" sub={pick(lang, 'Coût au taux de base (les heures supplémentaires se comptent à la semaine). Ventes encaissées avant taxes.', 'Cost at the base wage (overtime is counted per week). Collected sales before tax.')}>
+          <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Jour', 'Day')}</th><th className="right">{pick(lang, 'Heures', 'Hours')}</th><th className="right">{pick(lang, 'Coût', 'Cost')}</th><th className="right">{pick(lang, 'Ventes', 'Sales')}</th><th className="right">%</th></tr></thead>
+            <tbody>{r.days.map((d) => {
+              const share = d.costCents !== null && d.salesCents ? Math.round((d.costCents / d.salesCents) * 1000) / 10 : null;
+              return <tr key={d.date}><td className="nowrap">{new Date(`${d.date}T12:00:00Z`).toLocaleDateString(lang === 'en' ? 'en-CA' : 'fr-CA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}</td><td className="right">{d.hours ? d.hours.toFixed(2) : '—'}</td><td className="right">{d.costCents === null ? '—' : money(d.costCents, lang)}</td><td className="right">{d.salesCents === null ? '—' : money(d.salesCents, lang)}</td><td className="right">{share === null ? '—' : <Badge tone={share > 35 ? 'warn' : 'ok'}>{share} %</Badge>}</td></tr>;
+            })}</tbody></table></div>
+        </Card>
+      )}
       {r.rows.length > 0 && (
         <Card title={pick(lang, 'Détail', 'Detail')} icon="list">
           <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Quarts', 'Shifts')}</th><th className="right">{pick(lang, 'Heures', 'Hours')}</th>{premium && <th className="right">{pick(lang, 'Prévues', 'Planned')}</th>}{showCost && <th className="right">{pick(lang, 'Coût', 'Cost')}</th>}<th /></tr></thead>
