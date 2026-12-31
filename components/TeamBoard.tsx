@@ -70,8 +70,8 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
               : days.filter((d) => d.shifts.length || d.off.length).map((d) => (
                 <article key={d.date} className="card" style={{ marginBottom: 12, padding: 16 }}>
                   <h3 style={{ margin: '0 0 8px' }}>{dayLabel(lang, d.date, true)}</h3>
-                  {d.shifts.map((s, i) => <p key={i} style={{ fontSize: 20, margin: '4px 0' }}>{s.name} : {s.start} → {s.end}{s.off && <strong> · {t('En congé', 'Time off')}</strong>}</p>)}
-                  {d.off.length > 0 && <p className="muted" style={{ margin: '4px 0' }}>{t('En congé', 'Time off')} : {d.off.join(', ')}</p>}
+                  {d.shifts.map((s, i) => <p key={i} style={{ fontSize: 20, margin: '4px 0' }}>{s.name}{t(' : ', ': ')}{s.start} → {s.end}{s.off && <strong> · {t('En congé', 'Time off')}</strong>}</p>)}
+                  {d.off.length > 0 && <p className="muted" style={{ margin: '4px 0' }}>{t('En congé : ', 'Time off: ')}{d.off.join(', ')}</p>}
                 </article>
               ))}
           <button type="button" className="ghost" onClick={() => { write(''); setKey(''); setList(null); setDays(null); }}>{t('Débrancher cet appareil', 'Disconnect this device')}</button>
