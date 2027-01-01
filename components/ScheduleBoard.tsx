@@ -2,7 +2,7 @@
 
 // The week as a grid: drag a shift to another day or person. « Move » does the same with two lists, for touch screens
 // and keyboards.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Lang } from '@/lib/core/i18n';
 
@@ -13,10 +13,18 @@ export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { l
   const [moving, setMoving] = useState<Chip | null>(null);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // The two lists open above the table: go to them (which also scrolls them into view), and come back afterwards to
+  // the button that was used, or to the answer once the shift has moved.
+  const list = useRef<HTMLSelectElement>(null);
+  const answer = useRef<HTMLParagraphElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => { if (moving) list.current?.focus(); }, [moving]);
+  useEffect(() => { if (said) answer.current?.focus(); }, [said]);
+  const close = () => { setMoving(null); requestAnimationFrame(() => opener.current?.focus()); };
   async function move(shiftId: string, date: string, employeeId: string) {
     if (busy) return;
     const s = shifts.find((x) => x.id === shiftId);
-    if (!s || (s.date === date && s.employeeId === employeeId)) return setMoving(null);
+    if (!s || (s.date === date && s.employeeId === employeeId)) return close();
     setBusy(true); setSaid(null);
     const res = await fetch('/api/staff/schedule/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ shiftId, date, employeeId, forMerchant: screen }) }).catch(() => null);
     const j = res ? ((await res.json().catch(() => ({}))) as { error?: string; name?: string }) : {};
@@ -30,13 +38,13 @@ export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { l
   const cell = { border: '1px solid rgba(255,255,255,.12)', verticalAlign: 'top', padding: 6, minWidth: 96 } as const;
   return (
     <div>
-      {said && <p className={said.ok ? 'form-ok' : 'form-error'} role={said.ok ? 'status' : 'alert'}>{said.text}</p>}
+      {said && <p ref={answer} tabIndex={-1} className={said.ok ? 'form-ok' : 'form-error'} role={said.ok ? 'status' : 'alert'}>{said.text}</p>}
       {moving && (
         <form className="row" style={{ alignItems: 'end', marginBottom: 10 }} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void move(moving.id, String(f.get('date')), String(f.get('employeeId'))); }}>
-          <div className="field"><label htmlFor="mv-date">{t(`Déplacer ${moving.start} → ${moving.end} au`, `Move ${moving.start} → ${moving.end} to`)}</label><select id="mv-date" name="date" defaultValue={moving.date}>{days.map((d) => <option key={d.date} value={d.date}>{d.label}</option>)}</select></div>
+          <div className="field"><label htmlFor="mv-date">{t(`Déplacer ${moving.start} → ${moving.end} au`, `Move ${moving.start} → ${moving.end} to`)}</label><select ref={list} id="mv-date" name="date" defaultValue={moving.date}>{days.map((d) => <option key={d.date} value={d.date}>{d.label}</option>)}</select></div>
           <div className="field"><label htmlFor="mv-who">{t('Pour', 'For')}</label><select id="mv-who" name="employeeId" defaultValue={moving.employeeId}>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
           <button type="submit" disabled={busy}>{t('Confirmer', 'Confirm')}</button>
-          <button type="button" className="ghost" onClick={() => setMoving(null)}>{t('Laisser là', 'Leave it')}</button>
+          <button type="button" className="ghost" onClick={close}>{t('Laisser là', 'Leave it')}</button>
         </form>
       )}
       <div style={{ overflowX: 'auto' }}>
@@ -52,7 +60,7 @@ export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { l
                     {shifts.filter((s) => s.employeeId === p.id && s.date === d.date).map((s) => (
                       <div key={s.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', s.id)} className="card" style={{ padding: 6, marginBottom: 4, cursor: 'grab' }}>
                         <div className="small">{s.start} → {s.end}</div>
-                        <button type="button" className="ghost small" onClick={() => { setSaid(null); setMoving(s); }}>{t('Déplacer', 'Move')}</button>
+                        <button type="button" className="ghost small" aria-label={t(`Déplacer le quart de ${p.name}, ${d.label}, ${s.start} → ${s.end}`, `Move ${p.name}’s shift, ${d.label}, ${s.start} → ${s.end}`)} onClick={(e) => { opener.current = e.currentTarget; setSaid(null); setMoving({ ...s }); }}>{t('Déplacer', 'Move')}</button>
                       </div>
                     ))}
                     {marks[`${p.id}|${d.date}`] && <div className="muted small">{marks[`${p.id}|${d.date}`]}</div>}
