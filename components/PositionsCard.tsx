@@ -19,7 +19,7 @@ export async function PositionsCard({ merchantId, lang, stamp, people }: { merch
       {p.list.map((x) => { const who = Object.keys(p.of).filter((id) => p.of[id] === x.id); return (
         <div key={x.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', overflowWrap: 'anywhere' }}>
           <div style={{ flex: '1 1 180px' }}><strong>{x.name}</strong> <span className="muted small">({who.length})</span><div className="muted small">{who.map(name).join(', ') || pick(lang, 'Personne pour l’instant.', 'Nobody yet.')}</div></div>
-          <RemoveButton screen={stamp} lang={lang} done="poste" url={`/api/staff/positions?id=${x.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le poste « ${x.name} » ?`, `Remove the “${x.name}” position?`)} />
+          <RemoveButton screen={stamp} lang={lang} done="poste" url={`/api/staff/positions?id=${x.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={`${pick(lang, `Retirer le poste « ${x.name} » ?`, `Remove the “${x.name}” position?`)}${who.length ? pick(lang, ` ${who.length} personne(s) n’auront plus de poste.`, ` ${who.length} person(s) will no longer have a position.`) : ''}`} />
         </div>
       ); })}
     </Card>

@@ -3,12 +3,23 @@ import { pick, type Lang } from '@/lib/core/i18n';
 import { ROLE_LABEL, ROLES } from '@/lib/core/roles';
 import { actions } from '@/lib/domain';
 import { listLocations } from '@/lib/domain/locations';
+import { places } from '@/lib/domain/places';
+import { listPlanned } from '@/lib/domain/staff';
+import { localDate } from '@/lib/core/time';
 import { ApiForm } from './ApiForm';
 import { PeopleByPlace } from './PlaceForms';
 import { Banner, Card, Empty } from './ui';
 
 export async function LocationsScreen({ merchantId, lang, stamp }: { merchantId: string; lang: Lang; stamp: string }) {
   const list = await listLocations(merchantId);
+  // What a removal would take with it, said before it happens.
+  const { home } = await places(merchantId);
+  const coming = await listPlanned(merchantId, localDate(), localDate(Date.now() + 372 * 86400_000));
+  const removal = (id: string, name: string) => {
+    const people = Object.values(home).filter((l) => l === id).length;
+    const shifts = coming.filter((p) => p.locationId === id).length;
+    return `${pick(lang, `Retirer « ${name} » ?`, `Remove “${name}”?`)}${people || shifts ? pick(lang, ` ${people} personne(s) et ${shifts} quart(s) à venir n’auront plus cet emplacement.`, ` ${people} person(s) and ${shifts} coming shift(s) will no longer have this location.`) : ''}`;
+  };
   const t = (fr: string, en: string) => pick(lang, fr, en);
   const options = [{ value: 'general', label: t('Règle générale', 'General rule') }, ...ROLES.map((r) => ({ value: r, label: pick(lang, ROLE_LABEL[r][0], ROLE_LABEL[r][1]) }))];
   return (
@@ -19,7 +30,7 @@ export async function LocationsScreen({ merchantId, lang, stamp }: { merchantId:
       </Card>
       <PeopleByPlace merchantId={merchantId} lang={lang} stamp={stamp} />
       {list.length === 0 ? <Card title={t('Emplacements', 'Locations')} icon="store"><Empty icon="store">{t('Aucun emplacement saisi. Ajoutez le premier ci-dessus.', 'No location entered. Add the first one above.')}</Empty></Card> : list.map((l) => (
-        <div key={l.id} style={{ overflowWrap: 'anywhere' }}><Card title={l.name} icon="store" right={<span style={{ whiteSpace: 'nowrap' }}><RemoveButton screen={stamp} lang={lang} done="emplacement" url={`/api/staff/locations?id=${l.id}`} label={t('Retirer', 'Remove')} confirm={t(`Retirer « ${l.name} » ?`, `Remove “${l.name}”?`)} /></span>} sub={t('Rôle minimal souhaité pour chaque action.', 'Lowest role wished for each action.')}>
+        <div key={l.id} style={{ overflowWrap: 'anywhere' }}><Card title={l.name} icon="store" right={<span style={{ whiteSpace: 'nowrap' }}><RemoveButton screen={stamp} lang={lang} done="emplacement" url={`/api/staff/locations?id=${l.id}`} label={t('Retirer', 'Remove')} confirm={removal(l.id, l.name)} /></span>} sub={t('Rôle minimal souhaité pour chaque action.', 'Lowest role wished for each action.')}>
           <ApiForm action={`/api/staff/locations?card=${l.id}`} method="PUT" lang={lang} extra={{ id: l.id }}
             fields={actions.filter((a) => a.key !== 'staff.locations').map((a) => ({ name: a.key, label: pick(lang, a.fr, a.en), type: 'select' as const, options, defaultValue: l.min[a.key] ?? 'general' }))}
             submit={t('Enregistrer', 'Save')} done={t('Réglages enregistrés.', 'Settings saved.')} />
