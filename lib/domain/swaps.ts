@@ -1,5 +1,6 @@
 // Premium — shift swaps: a person offers one of their planned shifts to a colleague, the colleague accepts, a manager
 // approves, and only then the schedule changes. Identifiers, date and times only: no reason is asked or kept.
+import { places } from './places';
 import { queued } from './queued';
 import crypto from 'node:crypto';
 import { readOnlyMerchants } from '../app';
@@ -82,7 +83,9 @@ async function decideSwap_(mid: string, id: string, approve: boolean): Promise<R
   if (!roster.list.some((e) => e.id === s.to)) return no('Employee is not active in Clover.');
   const day = Date.parse(`${s.date}T12:00:00Z`); const near = (k: number) => new Date(day + k * 86400_000).toISOString().slice(0, 10);
   if ((await listPlanned(mid, near(-1), near(1))).some((p) => p.employeeId === s.to && p.id !== shift.id && overlaps(p, shift))) return no('The colleague already has a shift at that time.');
-  await getStore().put(PLANNED, shift.id, mid, { ...shift, employeeId: s.to }, new Date(day).toISOString());
+  // The shift stays where it was offered: one with no location of its own must not move to the colleague's usual one.
+  const usual = shift.locationId || (await places(mid)).home[shift.employeeId];
+  await getStore().put(PLANNED, shift.id, mid, { ...shift, employeeId: s.to, ...(usual ? { locationId: usual } : {}) }, new Date(day).toISOString());
   return { ok: true, swap: await put(mid, { ...s, state: 'approved' }), onLeave: onLeave(await listLeave(mid), s.to, s.date) };
 }
 

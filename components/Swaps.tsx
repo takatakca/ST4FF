@@ -1,4 +1,6 @@
 // Shift swaps (own shifts, requests received, manager decisions) and week templates.
+import { tierAtLeast } from '@/lib/app';
+import { NO_PLACES, placeName, places } from '@/lib/domain/places';
 import { ApiForm } from './ApiForm';
 import { RemoveButton } from './RemoveButton';
 import { Retry } from './Retry';
@@ -33,7 +35,13 @@ export async function Swaps({ ctx }: { ctx: PageCtx }) {
   if (!roster.ok) return <Retry lang={lang} at={new Date().toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA')} text={say(lang, roster.error)} />;
   const names = new Map(roster.list.map((e) => [e.id, e.name]));
   const name = (id: string) => names.get(id) ?? goneName(lang, id);
-  const when = (s: { date: string; start: string; end: string }) => `${dayLabel(lang, s.date)}, ${s.start} → ${s.end}`;
+  // Where the shift is (VIP, like the locations themselves): said in the lists and in the confirmations.
+  const where = tierAtLeast(ctx.tier, 'vip') ? await places(mid) : NO_PLACES;
+  const at = new Map(planned.map((p) => [p.id, placeName(where, p)]));
+  const when = (s: { date: string; start: string; end: string; id?: string; shiftId?: string }) => {
+    const place = at.get(s.shiftId ?? s.id ?? '');
+    return `${dayLabel(lang, s.date)}, ${s.start} → ${s.end}${place ? ` · ${place}` : ''}`;
+  };
   const open = new Set(swaps.filter((s) => OPEN.includes(s.state)).map((s) => s.shiftId));
   const mine = planned.filter((p) => p.employeeId === me && p.date >= today && !open.has(p.id)).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
   const forMe = swaps.filter((s) => s.to === me && s.state === 'asked' && s.date >= today);
