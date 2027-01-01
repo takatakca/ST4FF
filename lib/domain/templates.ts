@@ -1,4 +1,5 @@
 // Premium — week templates: the shifts of a planned week kept under a name, applied to another week in one step.
+import { queued } from './queued';
 import { positions } from './positions';
 import { manualPublish } from './publish';
 import { placeOf, places } from './places';
@@ -20,7 +21,7 @@ export async function listTemplates(mid: string): Promise<Template[]> {
 }
 
 /** `from` is the Monday of the week being kept. */
-export async function saveTemplate(mid: string, name: unknown, from: string): Promise<{ ok: true; template: Template } | { ok: false; error: string }> {
+async function saveTemplate_(mid: string, name: unknown, from: string): Promise<{ ok: true; template: Template } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const label = String(name ?? '').trim().replace(/\s+/g, ' ');
   if (!label || label.length > 40) return { ok: false, error: 'Name: 1 to 40 characters.' };
@@ -35,7 +36,7 @@ export async function saveTemplate(mid: string, name: unknown, from: string): Pr
 }
 
 /** Identical shifts are not doubled; days older than 31 days and people no longer in Clover are left out and counted. */
-export async function applyTemplate(mid: string, id: string, from: string, role = '', location = '', position = ''): Promise<{ ok: true; added: number; skipped: number; gone: number; onLeave: number } | { ok: false; error: string }> {
+async function applyTemplate_(mid: string, id: string, from: string, role = '', location = '', position = ''): Promise<{ ok: true; added: number; skipped: number; gone: number; onLeave: number } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const d = await getStore().get<Template>(TEMPLATES, id);
   if (!d || d.merchantId !== mid) return { ok: false, error: 'Choose a template.' };
@@ -67,10 +68,14 @@ export async function applyTemplate(mid: string, id: string, from: string, role 
   return { ok: true, added, skipped, gone, onLeave: warned };
 }
 
-export async function removeTemplate(mid: string, id: string): Promise<boolean> {
+async function removeTemplate_(mid: string, id: string): Promise<boolean> {
   if (readOnlyMerchants().has(mid)) return false;
   const d = await getStore().get<Template>(TEMPLATES, id);
   if (!d || d.merchantId !== mid) return false;
   await getStore().remove(TEMPLATES, id);
   return true;
 }
+
+export const saveTemplate = queued('templates', saveTemplate_);
+export const applyTemplate = queued('templates', applyTemplate_);
+export const removeTemplate = queued('templates', removeTemplate_);

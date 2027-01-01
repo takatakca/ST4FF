@@ -1,5 +1,6 @@
 // Premium — time off asked by the person themself: dates only. A manager approves (it becomes an ordinary time off
 // entry) or refuses.
+import { queued } from './queued';
 import crypto from 'node:crypto';
 import { readOnlyMerchants } from '../app';
 import { getStore } from '../core/store';
@@ -22,7 +23,7 @@ export async function listRequests(mid: string): Promise<LeaveRequest[]> {
 }
 const put = async (mid: string, r: LeaveRequest) => { await getStore().put(REQUESTS, r.id, mid, r, r.at); return r; };
 
-export async function askLeave(mid: string, me: string, input: { from?: unknown; to?: unknown }): Promise<Result> {
+async function askLeave_(mid: string, me: string, input: { from?: unknown; to?: unknown }): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const from = String(input.from ?? ''); const to = String(input.to || input.from || '');
   const a = day(from); const b = day(to);
@@ -39,14 +40,14 @@ async function find(mid: string, id: string) {
   return d && d.merchantId === mid ? d.data : null;
 }
 
-export async function cancelLeaveRequest(mid: string, me: string, id: string): Promise<Result> {
+async function cancelLeaveRequest_(mid: string, me: string, id: string): Promise<Result> {
   const r = await find(mid, id);
   if (!r || r.employeeId !== me) return no('Not found');
   if (r.state !== 'asked') return no('This request has already been answered.');
   return { ok: true, request: await put(mid, { ...r, state: 'cancelled' }) };
 }
 
-export async function decideLeave(mid: string, id: string, approve: boolean): Promise<Result> {
+async function decideLeave_(mid: string, id: string, approve: boolean): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const r = await find(mid, id);
   if (!r) return no('Not found');
@@ -63,3 +64,7 @@ export async function sweepRequests(now = Date.now()): Promise<number> {
   }
   return removed;
 }
+
+export const askLeave = queued('leave', askLeave_);
+export const cancelLeaveRequest = queued('leave', cancelLeaveRequest_);
+export const decideLeave = queued('leave', decideLeave_);

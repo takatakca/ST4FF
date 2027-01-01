@@ -3,6 +3,7 @@
 //  - Hours per employee for a week (Monday → Sunday, Montréal time), from Clover shifts; a manager's override of the
 //    in/out time wins; an open shift counts until now and is flagged (VIP: alert when open > 12 h).
 //  - Premium: labour cost vs sales (Clover payments, pre-tax) and planned shifts compared with the real ones.
+import { queued } from './queued';
 import { listAll } from './all';
 import { mapLimit } from './pool';
 import { pace } from './pace';
@@ -181,7 +182,7 @@ export const plannedLength = (p: Pick<Planned, 'start' | 'end'> & { date?: strin
   return (wallTime(over ? nextDay(p.date) : p.date, b) - wallTime(p.date, a)) / 3_600_000;
 };
 
-export async function planShift(mid: string, p: { employeeId?: unknown; date?: unknown; start?: unknown; end?: unknown }): Promise<{ ok: true; planned: Planned; name: string } | { ok: false; error: string }> {
+async function planShift_(mid: string, p: { employeeId?: unknown; date?: unknown; start?: unknown; end?: unknown }): Promise<{ ok: true; planned: Planned; name: string } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const employeeId = String(p.employeeId ?? '').trim().toUpperCase(); const date = String(p.date ?? ''); const start = String(p.start ?? ''); const end = String(p.end ?? '');
   if (!/^[A-Z0-9]{8,20}$/i.test(employeeId)) return { ok: false, error: 'Choose an employee.' };
@@ -212,7 +213,7 @@ export async function removeShift(mid: string, id: string): Promise<boolean> {
 }
 
 /** Copy the planned shifts of the week before \`from\` into the week starting \`from\`; identical shifts are not doubled. */
-export async function copyWeek(mid: string, from: string): Promise<{ ok: true; added: number; skipped: number; onLeave: number } | { ok: false; error: string }> {
+async function copyWeek_(mid: string, from: string): Promise<{ ok: true; added: number; skipped: number; onLeave: number } | { ok: false; error: string }> {
   const prev = weekOf(from, -1);
   const target = weekOf(from);
   const all = await listPlanned(mid, prev.from, target.to);
@@ -231,3 +232,6 @@ export async function copyWeek(mid: string, from: string): Promise<{ ok: true; a
   }
   return { ok: true, added, skipped, onLeave: warned };
 }
+
+export const planShift = queued('plan', planShift_);
+export const copyWeek = queued('copy', copyWeek_);

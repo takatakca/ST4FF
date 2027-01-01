@@ -1,5 +1,6 @@
 // Premium — shift swaps: a person offers one of their planned shifts to a colleague, the colleague accepts, a manager
 // approves, and only then the schedule changes. Identifiers, date and times only: no reason is asked or kept.
+import { queued } from './queued';
 import crypto from 'node:crypto';
 import { readOnlyMerchants } from '../app';
 import { getStore } from '../core/store';
@@ -34,7 +35,7 @@ async function stillPlanned(mid: string, s: Pick<Swap, 'shiftId' | 'from' | 'dat
   return p && p.employeeId === s.from && p.date === s.date && p.start === s.start && p.end === s.end ? p : null;
 }
 
-export async function askSwap(mid: string, me: string, input: { shiftId?: unknown; to?: unknown }): Promise<Result> {
+async function askSwap_(mid: string, me: string, input: { shiftId?: unknown; to?: unknown }): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const shiftId = String(input.shiftId ?? ''); const to = String(input.to ?? '');
   if (!shiftId) return no('Choose a shift.');
@@ -52,7 +53,7 @@ export async function askSwap(mid: string, me: string, input: { shiftId?: unknow
 }
 
 /** The colleague answers, or the person who asked takes it back. */
-export async function answerSwap(mid: string, me: string, id: string, answer: 'accept' | 'decline' | 'cancel'): Promise<Result> {
+async function answerSwap_(mid: string, me: string, id: string, answer: 'accept' | 'decline' | 'cancel'): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const s = await find(mid, id);
   if (!s || (answer === 'cancel' ? s.from !== me : s.to !== me)) return no('Not found');
@@ -68,7 +69,7 @@ const overlaps = (a: Pick<Planned, 'date' | 'start' | 'end'>, b: Pick<Planned, '
 };
 
 /** The manager decides: approving moves the planned shift to the colleague. */
-export async function decideSwap(mid: string, id: string, approve: boolean): Promise<Result> {
+async function decideSwap_(mid: string, id: string, approve: boolean): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const s = await find(mid, id);
   if (!s) return no('Not found');
@@ -93,3 +94,7 @@ export async function sweepSwaps(now = Date.now()): Promise<number> {
   }
   return removed;
 }
+
+export const askSwap = queued('swaps', askSwap_);
+export const answerSwap = queued('swaps', answerSwap_);
+export const decideSwap = queued('swaps', decideSwap_);
