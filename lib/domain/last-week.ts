@@ -21,3 +21,16 @@ export function lastWeek(merchantId: string, from: string, now = Date.now()): Kn
 /** The same for a payroll period (hours per person), kept apart from the weeks. */
 export const rememberPay = (merchantId: string, period: string, rows: Known['rows'], totalHours: number) => rememberWeek(merchantId, `pay:${period}`, rows, totalHours);
 export const lastPay = (merchantId: string, period: string) => lastWeek(merchantId, `pay:${period}`);
+
+/** The last alerts read for a week, kept the same way (memory only, a quarter of an hour). */
+export interface KnownAlert { label: string; name: string; date: string; minutes: number }
+const alerts = new Map<string, { at: number; list: KnownAlert[] }>();
+export function rememberAlerts(merchantId: string, from: string, list: KnownAlert[], now = Date.now()): void {
+  alerts.delete(`${merchantId}:${from}`);
+  alerts.set(`${merchantId}:${from}`, { at: now, list });
+  if (alerts.size > MAX) alerts.delete(alerts.keys().next().value!);
+}
+export function lastAlerts(merchantId: string, from: string, now = Date.now()) {
+  const k = alerts.get(`${merchantId}:${from}`);
+  return k && now - k.at <= KEEP_MS ? k : null;
+}

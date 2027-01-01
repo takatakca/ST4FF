@@ -43,7 +43,7 @@ const CLOVER: Array<[RegExp, string, string]> = [
   [/Clover HTTP 401|Clover refused the token|merchant is not connected/, 'Clover refuse l’accès. Rouvrez l’application depuis votre tableau de bord Clover.', 'Clover refused access. Open the app again from your Clover dashboard.'],
   [/Clover HTTP 403/, 'Clover refuse cette lecture. Vérifiez les permissions de l’application dans Clover.', 'Clover refused this read. Check the app’s permissions in Clover.'],
   [/Clover network error: .*(timeout|aborted)/i, 'Clover met trop de temps à répondre. Réessayez dans un instant.', 'Clover is taking too long to answer. Try again in a moment.'],
-  [/Clover HTTP 429/, 'Clover reçoit trop de demandes. Réessayez dans une minute.', 'Clover is getting too many requests. Try again in a minute.'],
+  [/Clover HTTP 429/, 'Clover reçoit trop de demandes. Réessayez dans un instant.', 'Clover is getting too many requests. Try again in a moment.'],
   [/Clover HTTP \d+|Clover network error/, 'Clover ne répond pas pour le moment. Réessayez dans un instant.', 'Clover is not answering right now. Try again in a moment.'],
 ];
 

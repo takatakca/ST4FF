@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { Loading } from './Loading';
-import { lastPay, lastWeek, rememberPay, rememberWeek, type Known } from '@/lib/domain/last-week';
+import { lastAlerts, lastPay, lastWeek, rememberAlerts, rememberPay, rememberWeek, type Known } from '@/lib/domain/last-week';
 import { ExportButtons } from './ExportButtons';
 import { Retry } from './Retry';
 import { Done, RemoveButton } from './RemoveButton';
@@ -104,7 +104,7 @@ async function MyWeek({ ctx }: { ctx: PageCtx }) {
     return <Card title={pick(lang, 'Votre semaine', 'Your week')} icon="calendar"><Empty icon="calendar">{pick(lang, 'Les heures et les coûts de l’équipe sont réservés à votre gérant.', 'The team’s hours and costs are for your manager.')}</Empty></Card>;
   }
   const r = await teamWeek(merchantId!);
-  if (!r.ok) return <Retry lang={lang} at={nowAt(lang)} text={say(lang, r.error)} />;
+  if (!r.ok) return <Retry lang={lang} at={nowAt(lang)} text={say(lang, r.error)} wait={pause(r.error)} />;
   const busy = r.days.filter((d) => d.shifts.length || d.off.length);
   return (
     <>
@@ -147,7 +147,7 @@ async function WeekRead({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   const r = await weekReport(merchantId!, w.from, w.to);
   if (!r.ok) {
     const known = lastWeek(merchantId!, w.from);
-    return <><Retry lang={ctx.lang} at={nowAt(ctx.lang)} text={say(ctx.lang, r.error)} />{known && <KnownHours lang={lang} known={known} />}</>;
+    return <><Retry lang={ctx.lang} at={nowAt(ctx.lang)} text={say(ctx.lang, r.error)} wait={pause(r.error)} />{known && <KnownHours lang={lang} known={known} />}</>;
   }
   rememberWeek(merchantId!, w.from, r.rows, r.totalHours);
   const premium = tierAtLeast(tier, 'premium');
@@ -163,7 +163,7 @@ async function WeekRead({ ctx, offset }: { ctx: PageCtx; offset: number }) {
       {offset === 0 && <Start ctx={ctx} roster={r.roster} />}
       {r.rows.length > 0 && <PrintButton label={pick(lang, 'Imprimer le résumé', 'Print the summary')} />}
       <p className="muted small">{LEFT_OUT(lang)}</p>
-      {premium && r.salesCents === null && <Retry lang={lang} at={nowAt(lang)} text={pick(lang, 'Ventes non lues dans Clover : le % des ventes et les ventes par jour manquent. Les heures sont complètes.', 'Sales could not be read from Clover: the % of sales and daily sales are missing. Hours are complete.')} />}
+      {premium && r.salesCents === null && <Retry lang={lang} at={nowAt(lang)} text={pick(lang, 'Ventes non lues dans Clover : le % des ventes et les ventes par jour manquent. Les heures sont complètes.', 'Sales could not be read from Clover: the % of sales and daily sales are missing. Hours are complete.')} wait={30} />}
       {showCost && costKnown && missing > 0 && <Banner tone="warn">{pick(lang, `Coût partiel : ${missing} employé(s) sans taux horaire. Le coût et le % sont plus bas que la réalité.`, `Partial cost: ${missing} employee(s) without a wage. Cost and % are lower than reality.`)} <a href="/app/wages">{pick(lang, 'Entrer les taux', 'Enter the wages')}</a></Banner>}
       <div className="grid">
         <Stat label={pick(lang, 'Heures', 'Hours')} value={num(lang, r.totalHours)} note={`${r.rows.length} ${pick(lang, r.rows.length > 1 ? 'employés' : 'employé', r.rows.length === 1 ? 'employee' : 'employees')}`} />
@@ -224,7 +224,7 @@ async function Messages({ ctx, query }: { ctx: PageCtx; query?: Query }) {
 async function TimeOff({ ctx }: { ctx: PageCtx }) {
   const { lang, merchantId } = ctx;
   const [e, all] = await Promise.all([employees(merchantId!), listLeave(merchantId!)]);
-  if (!e.ok) return <Retry lang={ctx.lang} at={nowAt(ctx.lang)} text={say(ctx.lang, e.error)} />;
+  if (!e.ok) return <Retry lang={ctx.lang} at={nowAt(ctx.lang)} text={say(ctx.lang, e.error)} wait={pause(e.error)} />;
   const names = new Map(e.list.map((x) => [x.id, x.name]));
   const today = localDate();
   const list = all.filter((l) => l.to >= today);
@@ -279,12 +279,26 @@ async function AlertNamedLog({ ctx, query, roster }: { ctx: PageCtx; query?: Que
   return <AlertLog query={query} merchantId={ctx.merchantId!} lang={ctx.lang} names={new Map((e.ok ? e.list : []).map((x) => [x.id, x.name]))} />;
 }
 
+/** The alerts of the earlier reading, dated: never presented as this week's complete list. */
+function KnownAlerts({ lang, known }: { lang: 'fr' | 'en'; known: NonNullable<ReturnType<typeof lastAlerts>> }) {
+  const at = new Date(known.at).toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA', { hour: '2-digit', minute: '2-digit', timeZone: appTimeZone() });
+  return (
+    <Card title={pick(lang, 'Alertes à la dernière lecture', 'Alerts at the last reading')} icon="clock" sub={pick(lang, `Dernière lecture à ${at} : ${known.list.length} alerte(s). Il peut en manquer depuis.`, `Last read at ${at}: ${known.list.length} alert(s). Some may be missing since.`)}>
+      <ul style={{ margin: 0, paddingLeft: 18 }}>{known.list.slice(0, 10).map((a, i) => <li key={i}>{a.label} · {a.name} · {dayLabel(lang, a.date)} · {duration(lang, a.minutes)}</li>)}</ul>
+    </Card>
+  );
+}
+
 async function AlertWeek({ ctx, rules }: { ctx: PageCtx; rules: Awaited<ReturnType<typeof getRules>> }) {
   const { lang, merchantId } = ctx;
   const w = weekOf(localDate(), 0);
-  const r = await weekReport(merchantId!, w.from, w.to);
-  if (!r.ok) return <Retry lang={lang} at={nowAt(lang)} text={say(lang, r.error)} />;
   const label = { open: pick(lang, 'Quart non fermé', 'Shift left open'), late: pick(lang, 'Retard', 'Late'), break: pick(lang, 'Pause à vérifier', 'Break to check') };
+  const r = await weekReport(merchantId!, w.from, w.to);
+  if (!r.ok) {
+    const known = lastAlerts(merchantId!, w.from);
+    return <><Retry lang={lang} at={nowAt(lang)} text={say(lang, r.error)} wait={pause(r.error)} />{known && <KnownAlerts lang={lang} known={known} />}</>;
+  }
+  rememberAlerts(merchantId!, w.from, r.alerts.map((a) => ({ label: label[a.kind], name: a.name, date: a.date, minutes: a.minutes })));
   return (
       <Card title={pick(lang, 'Cette semaine', 'This week')} icon="megaphone" right={<Badge>{r.alerts.length}</Badge>} sub={pick(lang, `Retard : plus de ${rules.lateGraceMinutes} min. Pause : bloc de plus de ${rules.breakAfterHours} h sans coupure dans Clover.`, `Late: more than ${rules.lateGraceMinutes} min. Break: a block longer than ${rules.breakAfterHours} h with no split in Clover.`)}>
         {r.alerts.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune alerte.', 'No alert.')}</Empty> : (
@@ -333,7 +347,10 @@ function KnownPay({ lang, known }: { lang: 'fr' | 'en'; known: Known }) {
 async function PayPreview({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; weeks: number }) {
   const { lang, merchantId } = ctx;
   const r = await payroll(merchantId!, offset, weeks);
-  if (!r.ok) return <Retry lang={lang} at={nowAt(lang)} text={say(lang, r.error)} />;
+  if (!r.ok) {
+    const known = lastPay(merchantId!, `${weekOf(localDate(), offset - (weeks - 1)).from}:${weekOf(localDate(), offset).to}`);
+    return <><Retry lang={lang} at={nowAt(lang)} text={say(lang, r.error)} wait={pause(r.error)} />{known && <KnownPay lang={lang} known={known} />}</>;
+  }
   const { from, to, lines } = r.data;
   const file = (format: string) => `/api/staff/export?week=${offset}&weeks=${weeks}&format=${format}`;
   const byPerson = new Map<string, { name: string; hours: number }>();
@@ -363,6 +380,9 @@ const LEFT_OUT = (lang: 'fr' | 'en') => pick(lang, 'Les employés retirés de Cl
 
 /** The merchant's clock now, to the second: tells one attempt from the next. */
 const nowAt = (lang: 'fr' | 'en') => new Date().toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: appTimeZone() });
+
+/** Seconds before « Réessayer » after Clover refused for too many requests. */
+const pause = (error: string) => (/429/.test(error) ? 30 : 0);
 
 const FOLD = 20;
 /** A list longer than this is folded on screen; counts and totals still cover everything. */
@@ -397,7 +417,7 @@ function NoStaff({ lang }: { lang: 'fr' | 'en' }) {
 async function Employees({ ctx, query }: { ctx: PageCtx; query?: Query }) {
   const { lang, merchantId } = ctx;
   const e = await employees(merchantId!);
-  if (!e.ok) return <Retry lang={ctx.lang} at={nowAt(ctx.lang)} text={say(ctx.lang, e.error)} />;
+  if (!e.ok) return <Retry lang={ctx.lang} at={nowAt(ctx.lang)} text={say(ctx.lang, e.error)} wait={pause(e.error)} />;
   const q = param(query, 'q');
   const found = e.list.filter((x) => matches(q, x.name, roleName(lang, x.role))).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   return (
@@ -405,10 +425,13 @@ async function Employees({ ctx, query }: { ctx: PageCtx; query?: Query }) {
     {e.list.length > 0 && <ListTools lang={lang} path="/app/employees" q={q} placeholder={pick(lang, 'Nom ou rôle', 'Name or role')} found={found.length} total={e.list.length} />}
     <Card title={pick(lang, 'Employés dans Clover', 'Employees in Clover')} icon="users" right={<Badge>{e.list.length}</Badge>} sub={pick(lang, 'Pour ajouter ou retirer un employé : Clover → Employés.', 'To add or remove an employee: Clover → Employees.')}>
       {e.list.length === 0 ? <Empty icon="users">{pick(lang, 'Aucun employé dans Clover.', 'No employee in Clover.')}</Empty> : found.length === 0 ? <Empty icon="users">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : (
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{found.map((x) => <li key={x.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid rgba(255,255,255,.08)' }}>
+        <><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{found.slice(0, LONG).map((x) => <li key={x.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid rgba(255,255,255,.08)' }}>
           <div style={{ flex: '1 1 150px', minWidth: 0 , overflowWrap: 'anywhere' }}>{x.name}<div className="muted small">{roleName(lang, x.role)}</div></div>
           {ctx.can('staff.wages') && <div style={{ marginLeft: 'auto' }}>{x.wageCents === null ? <span className="muted">{pick(lang, 'Taux non entré', 'No wage entered')}</span> : `${money(x.wageCents, lang)}/h`}</div>}
-        </li>)}</ul>
+        </li>)}</ul>{found.length > LONG && <details><summary style={{ padding: '12px 0', cursor: 'pointer' }}>{pick(lang, `Voir les ${found.length - LONG} autres employés`, `Show the other ${found.length - LONG} employees`)}</summary><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{found.slice(LONG).map((x) => <li key={x.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid rgba(255,255,255,.08)' }}>
+          <div style={{ flex: '1 1 150px', minWidth: 0 , overflowWrap: 'anywhere' }}>{x.name}<div className="muted small">{roleName(lang, x.role)}</div></div>
+          {ctx.can('staff.wages') && <div style={{ marginLeft: 'auto' }}>{x.wageCents === null ? <span className="muted">{pick(lang, 'Taux non entré', 'No wage entered')}</span> : `${money(x.wageCents, lang)}/h`}</div>}
+        </li>)}</ul></details>}</>
       )}
     </Card>
     </>
@@ -418,7 +441,7 @@ async function Employees({ ctx, query }: { ctx: PageCtx; query?: Query }) {
 async function Wages({ ctx }: { ctx: PageCtx }) {
   const { lang, merchantId } = ctx;
   const e = await employees(merchantId!);
-  if (!e.ok) return <Retry lang={ctx.lang} at={nowAt(ctx.lang)} text={say(ctx.lang, e.error)} />;
+  if (!e.ok) return <Retry lang={ctx.lang} at={nowAt(ctx.lang)} text={say(ctx.lang, e.error)} wait={pause(e.error)} />;
   const missing = e.list.filter((x) => x.wageCents === null).length;
   return (
     <>
