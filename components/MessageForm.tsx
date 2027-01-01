@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Lang } from '@/lib/core/i18n';
 
-export function MessageForm({ lang, screen, people }: { lang: Lang; screen: string; people: Array<{ id: string; name: string }> }) {
+export function MessageForm({ lang, screen, people }: { lang: Lang; screen: string; people: Array<{ id: string; name: string; role?: string; roleLabel?: string }> }) {
   const t = (fr: string, en: string) => (lang === 'en' ? en : fr);
   const router = useRouter();
   const [text, setText] = useState('');
@@ -39,6 +39,13 @@ export function MessageForm({ lang, screen, people }: { lang: Lang; screen: stri
       <div className="field" style={{ width: '100%' }}>
         <label htmlFor="text">{t('Message', 'Message')} *</label>
         <textarea id="text" name="text" required rows={3} maxLength={500} value={text} onChange={(e) => { setText(e.target.value); setSaid(null); }} />
+      </div>
+      <div className="row" style={{ gap: 8, margin: '6px 0' }}>
+        {[...new Set(people.map((p) => p.roleLabel).filter(Boolean))].map((role) => {
+          const ids = people.filter((p) => p.roleLabel === role).map((p) => p.id);
+          const all = ids.every((id) => to.includes(id));
+          return <button key={role} type="button" className="ghost small" aria-pressed={all} onClick={() => setTo((now) => (all ? now.filter((x) => !ids.includes(x)) : [...new Set([...now, ...ids])]))}>{t('Rôle', 'Role')} : {role} ({ids.length})</button>;
+        })}
       </div>
       <fieldset style={{ border: 0, padding: 0, margin: '8px 0' }}>
         <legend className="muted small">{t('Pour qui ? Rien de coché : toute l’équipe, appareils compris.', 'For whom? Nothing ticked: the whole team, devices included.')}</legend>

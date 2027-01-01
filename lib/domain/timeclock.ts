@@ -9,6 +9,7 @@ import { localDate } from '../core/time';
 import { listAll } from './all';
 import { employees, listPlanned, type Planned } from './staff';
 import { clockRules } from './clock-rules';
+import { approvalFor } from './early-approval';
 import { nextDay, wallTime } from './wall';
 
 export const PUNCHES = 'punches';
@@ -94,7 +95,7 @@ export async function correct(mid: string, by: string, input: { punch?: unknown;
 }
 
 /** An arrival before the planned shift by more than the tolerance, when the business chose to watch it. */
-export async function tooEarly(mid: string, me: string, now = Date.now()): Promise<{ minutes: number; start: string; blocked: boolean } | null> {
+export async function tooEarly(mid: string, me: string, now = Date.now()): Promise<{ minutes: number; start: string; date: string; blocked: boolean; asked: 'asked' | 'approved' | 'refused' | null } | null> {
   const rules = await clockRules(mid);
   if (rules.early === 'off') return null;
   const today = localDate(now);
@@ -104,7 +105,10 @@ export async function tooEarly(mid: string, me: string, now = Date.now()): Promi
   const shift = mine.filter((s) => ends(s) > now).sort((a, b) => at(a.date, a.start) - at(b.date, b.start))[0];
   if (!shift) return null;
   const minutes = Math.round((at(shift.date, shift.start) - now) / 60_000);
-  return minutes > rules.tolerance ? { minutes, start: shift.start, blocked: rules.early === 'block' } : null;
+  if (minutes <= rules.tolerance) return null;
+  const answer = rules.early === 'block' ? await approvalFor(mid, me, shift.date, shift.start) : null;
+  if (answer?.state === 'approved') return null;
+  return { minutes, start: shift.start, date: shift.date, blocked: rules.early === 'block', asked: answer?.state ?? null };
 }
 
 /** Close forgotten punches at the moment the chosen rule gives, flagged so that a manager checks the time. */

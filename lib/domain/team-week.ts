@@ -18,11 +18,11 @@ export function shortNames(list: Array<{ id: string; name: string }>): Map<strin
   return new Map(short.map((p) => [p.id, (again.get(p.name.toLowerCase()) ?? 0) > 1 ? `${p.words.join(' ')}${p.mark}` : p.name]));
 }
 
-export async function teamWeek(mid: string): Promise<{ ok: true; from: string; to: string; days: TeamDay[] } | { ok: false; error: string }> {
+export async function teamWeek(mid: string, offset = 0): Promise<{ ok: true; from: string; to: string; days: TeamDay[] } | { ok: false; error: string }> {
   const roster = await employees(mid);
   if (!roster.ok) return { ok: false, error: roster.error };
   const names = shortNames(roster.list);
-  const w = weekOf(localDate());
+  const w = weekOf(localDate(), offset);
   const planned = await listPlanned(mid, w.from, w.to);
   const leave = await listLeave(mid);
   const days: TeamDay[] = Array.from({ length: 7 }, (_, i) => {

@@ -40,6 +40,7 @@ const FR: Record<string, string> = {
   'The break must be inside the punch.': 'La pause doit être à l’intérieur du pointage.',
   'This overlaps another punch of this person.': 'Ces heures chevauchent un autre pointage de cette personne.',
   'Note: 140 characters at most.': 'Note : 140 caractères au plus.',
+  'You can clock in now: no approval is needed.': 'Vous pouvez pointer maintenant : aucune approbation n’est nécessaire.',
   'Give the seven days.': 'Indiquez les sept jours.',
   'The end time must be after the start time.': 'L’heure de fin doit suivre l’heure de début.',
   'Ask for today or a later date.': 'Demandez une date d’aujourd’hui ou plus tard.',

@@ -32,7 +32,7 @@ export async function saveTemplate(mid: string, name: unknown, from: string): Pr
 }
 
 /** Identical shifts are not doubled; days older than 31 days and people no longer in Clover are left out and counted. */
-export async function applyTemplate(mid: string, id: string, from: string): Promise<{ ok: true; added: number; skipped: number; gone: number; onLeave: number } | { ok: false; error: string }> {
+export async function applyTemplate(mid: string, id: string, from: string, role = ''): Promise<{ ok: true; added: number; skipped: number; gone: number; onLeave: number } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const d = await getStore().get<Template>(TEMPLATES, id);
   if (!d || d.merchantId !== mid) return { ok: false, error: 'Choose a template.' };
@@ -44,7 +44,10 @@ export async function applyTemplate(mid: string, id: string, from: string): Prom
   const existing = new Set((await listPlanned(mid, from, dayOf(from, 6))).map(same));
   const oldest = localDate(Date.now() - 31 * 86400_000);
   let added = 0; let skipped = 0; let gone = 0; let warned = 0;
+  // A role keeps only the shifts of the people who hold it today.
+  const wanted = role ? new Set(roster.list.filter((e) => e.role === role).map((e) => e.id)) : null;
   for (const s of d.data.shifts) {
+    if (wanted && !wanted.has(s.employeeId)) continue;
     const planned: Planned = { id: crypto.randomUUID(), employeeId: s.employeeId, date: dayOf(from, s.day), start: s.start, end: s.end };
     if (!active.has(s.employeeId)) { gone++; continue; }
     if (planned.date < oldest || existing.has(same(planned))) { skipped++; continue; }

@@ -1,3 +1,4 @@
+import { ScheduleBoard } from './ScheduleBoard';
 import { Jobs } from './Jobs';
 import { Onboarding } from './Onboarding';
 import { Report } from './Report';
@@ -79,6 +80,9 @@ const REMOVED: Record<string, [string, string]> = {
   remis: ['Noté comme remis : un gérant doit le vérifier.', 'Marked as handed in: a manager has to check it.'],
   annonce: ['Annonce mise à jour.', 'Posting updated.'],
   annonceRetiree: ['Annonce retirée.', 'Posting removed.'],
+  demandeHative: ['Demande envoyée à un gérant.', 'Request sent to a manager.'],
+  hativeOk: ['Arrivée hâtive permise : la personne peut pointer.', 'Early arrival allowed: the person can clock in.'],
+  hativeNon: ['Arrivée hâtive refusée.', 'Early arrival refused.'],
   securite: ['Confirmation notée.', 'Confirmation recorded.'],
   etape: ['Liste mise à jour.', 'Checklist updated.'],
   document: ['État du document mis à jour.', 'Document status updated.'],
@@ -101,7 +105,7 @@ export async function Panel(props: { ctx: PageCtx; section: string; query?: Reco
 function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?: Record<string, string> }) {
   switch (section) {
     // Hours and wages are computed only for the roles allowed to see them; the others get the schedule.
-    case '': return ctx.can('staff.view') ? <Week ctx={ctx} offset={weekParam(query)} /> : <MyWeek ctx={ctx} />;
+    case '': return ctx.can('staff.view') ? <Week ctx={ctx} offset={weekParam(query)} /> : <MyWeek ctx={ctx} offset={weekParam(query, 8)} />;
     case 'employees': return query?.id ? <EmployeeFile ctx={ctx} id={param(query, 'id')} /> : <Employees ctx={ctx} query={query} />;
     case 'wages': return <Wages ctx={ctx} />;
     case 'schedule': return <Schedule ctx={ctx} offset={weekParam(query, WEEKS_AHEAD)} query={query} />;
@@ -145,17 +149,19 @@ async function Start({ ctx, roster }: { ctx: PageCtx; roster: Employee[] }) {
   return <FirstSteps lang={lang} steps={steps} />;
 }
 
-async function MyWeek({ ctx }: { ctx: PageCtx }) {
+async function MyWeek({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   const { lang, merchantId, tier } = ctx;
   if (!tierAtLeast(tier, 'premium') || !ctx.can('staff.team_week')) {
     return <Card title={pick(lang, 'Votre semaine', 'Your week')} icon="calendar"><Empty icon="calendar">{pick(lang, 'Les heures et les coûts de l’équipe sont réservés à votre gérant.', 'The team’s hours and costs are for your manager.')}</Empty></Card>;
   }
-  const r = await teamWeek(merchantId!);
+  const r = await teamWeek(merchantId!, offset);
   if (!r.ok) return <Retry lang={lang} at={nowAt(lang)} text={say(lang, r.error)} wait={pause(r.error)} />;
   const busy = r.days.filter((d) => d.shifts.length || d.off.length);
   return (
     <>
-      <Card title={pick(lang, 'Horaire de la semaine', 'This week’s schedule')} icon="calendar" sub={`${dayLabel(lang, r.from)} → ${dayLabel(lang, r.to)}`}>
+      <WeekNav lang={lang} offset={offset} from={r.from} to={r.to} path="/app" ahead={8} />
+      {offset === 0 && <p><a href="/app?week=1">{pick(lang, 'Semaine suivante', 'Next week')}</a></p>}
+      <Card title={offset === 0 ? pick(lang, 'Horaire de la semaine', 'This week’s schedule') : pick(lang, 'Horaire', 'Schedule')} icon="calendar" sub={`${dayLabel(lang, r.from)} → ${dayLabel(lang, r.to)}`}>
         {busy.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine.', 'No shift planned this week.')}</Empty> : (
           <div className="table-wrap"><table><tbody>{busy.map((d) => <tr key={d.date}><td><strong>{dayLabel(lang, d.date, true)}</strong>
             {d.shifts.map((s, i) => <div key={i}>{s.name}{pick(lang, ' : ', ': ')}{s.start} → {s.end}{s.off && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}</div>)}
@@ -274,7 +280,7 @@ async function Messages({ ctx, query }: { ctx: PageCtx; query?: Query }) {
     <>
       {canPost && (
         <Card title={pick(lang, 'Écrire à l’équipe', 'Write to the team')} icon="chat" sub={pick(lang, 'Gardé 90 jours. N’y mettez aucun renseignement personnel sensible.', 'Kept 90 days. Do not put sensitive personal information here.')}>
-          <MessageForm lang={lang} screen={screenStamp(ctx.session)} people={people.map((p) => ({ id: p.id, name: p.name }))} />
+          <MessageForm lang={lang} screen={screenStamp(ctx.session)} people={people.map((p) => ({ id: p.id, name: p.name, role: p.role, roleLabel: p.role ? roleName(lang, p.role) : '' })).map(({ role: _role, ...p }) => p)} />
         </Card>
       )}
       {ctx.can('account.devices') && <p className="muted small">{pick(lang, 'Sur un appareil du commerce : ouvrez ', 'On a store device: open ')}<a href="/team">/team</a>{pick(lang, ' et collez une clé créée dans ', ' and paste a key made in ')}<a href="/app/account/devices">{pick(lang, 'Compte → Appareils', 'Account → Devices')}</a>.</p>}
@@ -533,6 +539,17 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
   const week = list.filter((p) => p.date >= w.from && p.date <= w.to).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
   const q = param(query, 'q');
   const found = week.filter((p) => matches(q, names.get(p.employeeId) ?? goneName(lang, p.employeeId)));
+  const rules = await getRules(merchantId!);
+  const hoursOf = new Map<string, number>();
+  for (const p of week) hoursOf.set(p.employeeId, (hoursOf.get(p.employeeId) ?? 0) + plannedLength(p));
+  const over = [...hoursOf].filter(([, h]) => h > rules.weekHours);
+  const weekDays = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(`${w.from}T12:00:00Z`) + i * 86400_000).toISOString().slice(0, 10));
+  const marks: Record<string, string> = {};
+  const team = e.ok ? e.list : [];
+  for (const x of team) for (const d of weekDays) {
+    if (onLeave(leave, x.id, d)) marks[`${x.id}|${d}`] = pick(lang, 'Congé', 'Time off');
+    else if (availability.get(x.id)?.[(new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7]?.on === false) marks[`${x.id}|${d}`] = pick(lang, 'Pas disponible', 'Not available');
+  }
   return (
     <>
       <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app/schedule" ahead={WEEKS_AHEAD} />
@@ -551,8 +568,12 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
         <ApiForm action="/api/staff/schedule" fields={[]} extra={{ forMerchant: screenStamp(ctx.session), copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s), {onLeave} pendant un congé.', '{added} shift(s) copied, {skipped} skipped, {onLeave} during time off.')} lang={lang} />
       </Card>
       <ShiftNotes hours={await reminderHours(merchantId!)} lang={lang} stamp={screenStamp(ctx.session)} shifts={week.map((p) => ({ id: p.id, label: `${names.get(p.employeeId) ?? goneName(lang, p.employeeId)} · ${dayLabel(lang, p.date)} ${p.start}`, note: p.note }))} />
+      {over.length > 0 && <Banner tone="warn">{pick(lang, `Plus de ${rules.weekHours} h prévues cette semaine (seuil réglé aux alertes) : `, `More than ${rules.weekHours} h planned this week (threshold set in alerts): `)}{over.map(([id, h]) => `${names.get(id) ?? goneName(lang, id)} (${num(lang, h)} h)`).join(', ')}.</Banner>}
+      <Card title={pick(lang, 'Tableau de la semaine', 'Week board')} icon="calendar" sub={pick(lang, 'Glissez un quart vers un autre jour ou une autre personne, ou touchez « Déplacer ».', 'Drag a shift to another day or person, or tap “Move”.')}>
+        <ScheduleBoard lang={lang} screen={screenStamp(ctx.session)} days={weekDays.map((d) => ({ date: d, label: dayLabel(lang, d) }))} people={team.map((x) => ({ id: x.id, name: x.name }))} shifts={week.map((p) => ({ id: p.id, employeeId: p.employeeId, date: p.date, start: p.start, end: p.end }))} marks={marks} />
+      </Card>
       {ctx.can('staff.wages') && <Forecast merchantId={merchantId!} lang={lang} shifts={week} />}
-      <WeekTemplates ctx={ctx} offset={offset} />
+      <WeekTemplates ctx={ctx} offset={offset} roles={[...new Set(team.map((x) => x.role ?? '').filter(Boolean))].map((r): [string, string] => [r, roleName(lang, r)])} />
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
         {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" extra={{ forMerchant: screenStamp(ctx.session) }} fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...(e.ok ? e.list : []).map((s) => ({ value: s.id, label: s.name }))] },

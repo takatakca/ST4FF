@@ -88,7 +88,7 @@ export async function Swaps({ ctx }: { ctx: PageCtx }) {
   );
 }
 
-export async function WeekTemplates({ ctx, offset }: { ctx: PageCtx; offset: number }) {
+export async function WeekTemplates({ ctx, offset, roles }: { ctx: PageCtx; offset: number; roles: Array<[string, string]> }) {
   const { lang } = ctx;
   const list = await listTemplates(ctx.merchantId!);
   const stamp = screenStamp(ctx.session);
@@ -96,6 +96,7 @@ export async function WeekTemplates({ ctx, offset }: { ctx: PageCtx; offset: num
     <Card title={pick(lang, 'Modèles de semaine', 'Week templates')} icon="template" sub={pick(lang, 'Gardez une semaine type, puis remplissez la semaine affichée en une fois. Les quarts identiques ne sont pas doublés.', 'Keep a typical week, then fill the week on screen in one step. Identical shifts are not doubled.')}>
       {list.length > 0 && <ApiForm action="/api/staff/templates" lang={lang} extra={{ forMerchant: stamp, week: offset }} fields={[
         { name: 'apply', label: pick(lang, 'Modèle', 'Template'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un modèle…', 'Choose a template…') }, ...list.map((t) => ({ value: t.id, label: `${t.name} (${t.shifts.length})` }))] },
+        { name: 'role', label: pick(lang, 'Pour quel rôle', 'For which role'), type: 'select', options: [{ value: '', label: pick(lang, 'Tous les rôles', 'Every role') }, ...roles.map(([value, label]) => ({ value, label }))] },
       ]} submit={pick(lang, 'Appliquer à la semaine', 'Apply to the week')} result={pick(lang, '{added} quart(s) ajouté(s), {skipped} ignoré(s), {gone} pour des employés retirés, {onLeave} pendant un congé.', '{added} shift(s) added, {skipped} skipped, {gone} for former employees, {onLeave} during time off.')} />}
       <ApiForm action="/api/staff/templates" lang={lang} extra={{ forMerchant: stamp, week: offset }} fields={[{ name: 'name', label: pick(lang, 'Nom du nouveau modèle (semaine affichée)', 'Name of the new template (week on screen)'), required: true }]}
         submit={pick(lang, 'Garder comme modèle', 'Keep as template')} result={pick(lang, 'Modèle « {name} » gardé : {count} quart(s).', 'Template “{name}” kept: {count} shift(s).')} />
