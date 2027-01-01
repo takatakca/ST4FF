@@ -64,7 +64,7 @@ const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const at = (date: string, time: string) => { const [h, m] = time.split(':').map(Number); return wallTime(date, h * 60 + m); };
 
 /** A manager writes or fixes a punch. Hours are the business's local time; an end at or before the start is the next day. */
-export async function correct(mid: string, by: string, input: { punch?: unknown; employeeId?: unknown; date?: unknown; in?: unknown; out?: unknown; breakFrom?: unknown; breakTo?: unknown }, now = Date.now()): Promise<Result> {
+export async function correct(mid: string, by: string, input: { punch?: unknown; employeeId?: unknown; date?: unknown; in?: unknown; out?: unknown; breakFrom?: unknown; breakTo?: unknown; dropBreak?: unknown }, now = Date.now()): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const all = await listPunches(mid);
   const id = String(input.punch ?? '');
@@ -88,7 +88,11 @@ export async function correct(mid: string, by: string, input: { punch?: unknown;
   if (end !== null && end - start > 24 * 3_600_000) return no('A punch cannot be longer than 24 hours.');
   if (!!bfrom !== !!bto) return no('Give both ends of the break, or neither.');
   const inside = (t: number) => t >= start && t <= (end ?? now);
-  let breaks = (old?.breaks ?? []).filter((b) => inside(b.from) && b.to !== null && inside(b.to));
+  // The punched breaks stay. One still running goes on, or ends with the departure when there is one.
+  const carried = (old?.breaks ?? []).map((b) => (b.to === null && end !== null ? { ...b, to: end } : b));
+  const fits = (b: { from: number; to: number | null }) => inside(b.from) && (b.to === null || (b.to >= b.from && inside(b.to)));
+  if (!bfrom && input.dropBreak !== '1' && !carried.every(fits)) return no('A punched break falls outside these hours: give the break again, or choose to remove it.');
+  let breaks = carried.filter(fits);
   if (bfrom) {
     const from = at(date, bfrom) < start ? at(nextDay(date), bfrom) : at(date, bfrom);
     const to = at(date, bto) < from ? at(nextDay(date), bto) : at(date, bto);

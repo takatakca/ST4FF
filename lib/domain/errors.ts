@@ -34,6 +34,7 @@ const FR: Record<string, string> = {
   'You are not on a break.': 'Vous n’êtes pas en pause.',
   'Already being recorded.': 'Déjà en cours d’enregistrement.',
   'The departure already punched is before this arrival: give the departure time.': 'Le départ déjà pointé est avant cette arrivée : indiquez l’heure de départ.',
+  'A punched break falls outside these hours: give the break again, or choose to remove it.': 'Une pause pointée tombe hors de ces heures : indiquez de nouveau la pause, ou choisissez de la retirer.',
   'Give the arrival time.': 'Indiquez l’heure d’arrivée.',
   'A punch cannot be in the future.': 'Un pointage ne peut pas être dans le futur.',
   'A punch cannot be longer than 24 hours.': 'Un pointage ne peut pas dépasser 24 heures.',

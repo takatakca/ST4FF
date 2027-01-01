@@ -155,7 +155,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
         </Card>
       )}
       {manager && (
-        <Card title={pick(lang, 'Corriger ou ajouter un pointage', 'Correct or add a punch')} icon="repeat" sub={pick(lang, 'L’ancienne valeur et votre nom sont gardés. Une fin avant le début compte le lendemain. Nouveau pointage sans départ : la personne est encore là.', 'The previous value and your name are kept. An end before the start counts as the next day. A new punch without departure: the person is still here.')}>
+        <Card title={pick(lang, 'Corriger ou ajouter un pointage', 'Correct or add a punch')} icon="repeat" sub={pick(lang, 'L’ancienne valeur et votre nom sont gardés. Une fin avant le début compte le lendemain. Nouveau pointage sans départ : la personne est encore là. Une pause saisie ici remplace les pauses pointées.', 'The previous value and your name are kept. An end before the start counts as the next day. A new punch without departure: the person is still here. A break typed here replaces the punched breaks.')}>
           <ApiForm action="/api/staff/clock/correct" lang={lang} extra={{ forMerchant: stamp, date: shown }} fields={[
             { name: 'punch', label: pick(lang, 'Pointage à corriger', 'Punch to correct'), type: 'select', options: [{ value: '', label: pick(lang, 'Nouveau pointage', 'New punch') }, ...dayPunches.map((p) => ({ value: p.id, label: `${name(p.employeeId)} · ${time(p.in)} → ${p.out === null ? '…' : time(p.out)}` }))] },
             { name: 'employeeId', label: pick(lang, 'Employé (nouveau pointage)', 'Employee (new punch)'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un employé…', 'Choose an employee…') }, ...(roster?.ok ? roster.list : []).map((e) => ({ value: e.id, label: e.name }))] },
@@ -163,6 +163,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
             { name: 'out', label: pick(lang, 'Départ (HH:MM, vide : inchangé)', 'Departure (HH:MM, empty: unchanged)'), placeholder: '17:00' },
             { name: 'breakFrom', label: pick(lang, 'Pause de', 'Break from'), placeholder: '12:00' },
             { name: 'breakTo', label: pick(lang, 'Pause à', 'Break to'), placeholder: '12:30' },
+            { name: 'dropBreak', label: pick(lang, 'Pause pointée hors des nouvelles heures', 'Punched break outside the new hours'), type: 'select', options: [{ value: '', label: pick(lang, 'La garder', 'Keep it') }, { value: '1', label: pick(lang, 'La retirer', 'Remove it') }] },
           ]} submit={pick(lang, 'Enregistrer la correction', 'Save the correction')} done={pick(lang, 'Correction enregistrée.', 'Correction saved.')} />
         </Card>
       )}
