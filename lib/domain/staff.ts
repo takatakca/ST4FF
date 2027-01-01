@@ -20,7 +20,7 @@ export interface Employee { id: string; name: string; role: string | null; wageC
 export interface ShiftRow { employeeId: string; name: string; role: string | null; hours: number; shifts: number; open: boolean; longOpen: boolean; costCents: number | null; plannedHours: number; regularHours: number; overtimeHours: number; payCents: number | null }
 export interface DayRow { date: string; hours: number; costCents: number | null; salesCents: number | null; missingWages: number }
 export interface Alert { kind: 'open' | 'late' | 'break'; employeeId: string; name: string; date: string; minutes: number }
-export interface Planned { id: string; employeeId: string; date: string; start: string; end: string }
+export interface Planned { id: string; employeeId: string; date: string; start: string; end: string; note?: string }
 export const WAGES = 'wages';
 export const PLANNED = 'planned';
 
