@@ -5,6 +5,7 @@
 //  - Premium: labour cost vs sales (Clover payments, pre-tax) and planned shifts compared with the real ones.
 import { listAll } from './all';
 import { mapLimit } from './pool';
+import { pace } from './pace';
 import crypto from 'node:crypto';
 import { cloverGetAll, mpath } from '../clover/api';
 import { getStore } from '../core/store';
@@ -92,6 +93,7 @@ export async function readPeriod(mid: string, from: string): Promise<({ ok: true
 }
 
 async function shiftsOf(mid: string, employeeId: string, start: number): Promise<{ ok: true; items: any[] } | { ok: false; error: string }> {
+  await pace(mid); // under Clover's rate limit, however large the team
   const path = mpath(mid, `/employees/${encodeURIComponent(employeeId)}/shifts`);
   const r = await cloverGetAll<any>(mid, path, { filter: `inTime>=${start - 86400_000}` });
   if (r.ok) return { ok: true, items: r.items };
