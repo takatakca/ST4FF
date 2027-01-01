@@ -1,3 +1,4 @@
+import { otherBusiness } from '@/lib/domain/same-business';
 import { sessionFromRequest } from '@/lib/core/session';
 import { employees } from '@/lib/domain/staff';
 import { langOf, say } from '@/lib/domain/errors';
@@ -19,6 +20,8 @@ export async function POST(req: Request) {
   if (!isCtx(c)) return c;
   const b = await readJson(req);
   if (!b) return fail(say(langOf(req), 'JSON body required'));
+  const other = otherBusiness(req, b.forMerchant, c.merchantId);
+  if (other) return other;
   // The session keeps the bare name: take the list's one, which tells homonyms apart.
   const me = sessionFromRequest(req)?.employeeId;
   const roster = me ? await employees(c.merchantId) : null;

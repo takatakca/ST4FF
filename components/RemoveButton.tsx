@@ -38,6 +38,12 @@ export function RemoveButton({ url, label, confirm, done, who, lang, method = 'D
 
 export function Done({ text, stamp }: { text: string; stamp: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
-  useEffect(() => { ref.current?.focus(); }, [stamp]);
+  useEffect(() => {
+    ref.current?.focus();
+    // Said once: a reload, the back button or another business must not show it again.
+    const here = new URL(window.location.href);
+    for (const name of ['fait', 'qui', 't']) here.searchParams.delete(name);
+    window.history.replaceState(window.history.state, '', here.pathname + here.search);
+  }, [stamp]);
   return <p ref={ref} tabIndex={-1} className="banner banner-info no-print" role="status">{text}</p>;
 }

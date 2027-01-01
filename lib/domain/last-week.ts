@@ -8,6 +8,8 @@ const store = new Map<string, Known>();
 
 export function rememberWeek(merchantId: string, from: string, rows: Array<{ name: string; hours: number }>, totalHours: number, now = Date.now()): void {
   const key = `${merchantId}:${from}`;
+  // `now` is when the reading started: a slow one finishing late must not replace a newer one.
+  if ((store.get(key)?.at ?? 0) > now) return;
   store.delete(key);
   store.set(key, { at: now, rows: rows.map((r) => ({ name: r.name, hours: r.hours })), totalHours });
   if (store.size > MAX) store.delete(store.keys().next().value!);
@@ -19,13 +21,14 @@ export function lastWeek(merchantId: string, from: string, now = Date.now()): Kn
 }
 
 /** The same for a payroll period (hours per person), kept apart from the weeks. */
-export const rememberPay = (merchantId: string, period: string, rows: Known['rows'], totalHours: number) => rememberWeek(merchantId, `pay:${period}`, rows, totalHours);
+export const rememberPay = (merchantId: string, period: string, rows: Known['rows'], totalHours: number, now = Date.now()) => rememberWeek(merchantId, `pay:${period}`, rows, totalHours, now);
 export const lastPay = (merchantId: string, period: string) => lastWeek(merchantId, `pay:${period}`);
 
 /** The last alerts read for a week, kept the same way (memory only, a quarter of an hour). */
 export interface KnownAlert { label: string; name: string; date: string; minutes: number }
 const alerts = new Map<string, { at: number; list: KnownAlert[] }>();
 export function rememberAlerts(merchantId: string, from: string, list: KnownAlert[], now = Date.now()): void {
+  if ((alerts.get(`${merchantId}:${from}`)?.at ?? 0) > now) return;
   alerts.delete(`${merchantId}:${from}`);
   alerts.set(`${merchantId}:${from}`, { at: now, list });
   if (alerts.size > MAX) alerts.delete(alerts.keys().next().value!);

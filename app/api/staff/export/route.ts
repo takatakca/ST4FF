@@ -1,3 +1,4 @@
+import { otherBusiness } from '@/lib/domain/same-business';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail } from '@/lib/core/http';
 import { langOf, say } from '@/lib/domain/errors';
@@ -10,6 +11,8 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
   const c = await requireMerchant(req, 'vip', { action: 'staff.wages', audit: 'always' });
   if (!isCtx(c)) return c;
+  const other = otherBusiness(req, req.headers.get('x-for-merchant'), c.merchantId);
+  if (other) return other;
   const q = new URL(req.url).searchParams;
   const p = period(q.get('week'), q.get('weeks'));
   const r = await payroll(c.merchantId, p.offset, p.weeks);

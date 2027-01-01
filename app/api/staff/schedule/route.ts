@@ -1,3 +1,4 @@
+import { otherBusiness } from '@/lib/domain/same-business';
 import { oddDate } from '@/lib/domain/date-check';
 import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
@@ -14,6 +15,8 @@ export async function POST(req: Request) {
   if (!isCtx(c)) return c;
   const b = await readJson(req);
   if (!b) return fail(say(langOf(req), 'JSON body required'));
+  const other = otherBusiness(req, b.forMerchant, c.merchantId);
+  if (other) return other;
   // { copyWeek: 0 } copies the previous week into this one (1 = into next week).
   if (b.copyWeek !== undefined) {
     const offset = Math.max(-52, Math.min(53, Math.trunc(Number(b.copyWeek)) || 0));

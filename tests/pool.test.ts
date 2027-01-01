@@ -18,4 +18,9 @@ describe('parallel Clover reads', () => {
     expect(lastWeek('B', '2026-12-28', 2000)).toBeNull();
     expect(lastWeek('A', '2026-12-28', 1000 + 16 * 60_000)).toBeNull();
   });
+  it('does not let a slow, older reading replace a newer one', () => {
+    rememberWeek('C', '2026-12-28', [], 9, 5000);
+    rememberWeek('C', '2026-12-28', [], 4, 1000);
+    expect(lastWeek('C', '2026-12-28', 6000)?.totalHours).toBe(9);
+  });
 });
