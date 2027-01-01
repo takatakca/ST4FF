@@ -28,3 +28,7 @@ export const roleName = (lang: Lang, role: string | null) => (role ? ROLE[role.t
 
 /** Someone no longer in Clover: a readable label instead of the raw identifier (the name is not ours to keep showing). */
 export const goneName = (lang: Lang, id: string) => (lang === 'en' ? `Former employee (#${id.slice(-4)})` : `Employé retiré (#${id.slice(-4)})`);
+
+/** Who a name belongs to when the employee list could not be read: nobody is called « removed » on a guess. */
+export const nameless = (lang: Lang, id: string) => (lang === 'en' ? `Employee (#${id.slice(-4)})` : `Employé (#${id.slice(-4)})`);
+export const missingName = (lang: Lang, id: string, read: boolean) => (read ? goneName(lang, id) : nameless(lang, id));

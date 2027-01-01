@@ -1,5 +1,6 @@
 // The time clock: one's own arrival, break and departure; for a manager, who is there, the gap with the plan and
 // corrections.
+import { RosterDown } from './RosterDown';
 import { ServerCheck } from './ServerCheck';
 import { BoundNotice } from './BoundNotice';
 import { CutNotice } from './CutNotice';
@@ -12,7 +13,7 @@ import { Badge } from './Badge';
 import { pick, type Lang } from '@/lib/core/i18n';
 import { appTimeZone, localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';
-import { dayLabel, duration, goneName, plain } from '@/lib/domain/format';
+import { dayLabel, duration, missingName, plain } from '@/lib/domain/format';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees, listPlanned, weekOf, type Planned } from '@/lib/domain/staff';
 import { published } from '@/lib/domain/publish';
@@ -48,7 +49,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const [punches, planned, roster] = await Promise.all([listPunches(mid), listPlanned(mid, dayBefore(shown < today ? shown : today), move(8) > today ? move(8) : today), manager ? employees(mid) : null]);
   const names = new Map((roster?.ok ? roster.list : []).map((e) => [e.id, e.name]));
   const named = optionNames(names.values());
-  const name = (id: string) => names.get(id) ?? goneName(lang, id);
+  const name = (id: string) => names.get(id) ?? missingName(lang, id, !roster || roster.ok);
   const time = (ms: number) => new Date(ms).toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA', { hour: '2-digit', minute: '2-digit', timeZone: appTimeZone() });
     // In the dropdown, English uses the 24-hour clock like the shifts do: « 08:00 a.m. → 04:00 p.m. » does not fit a phone.
   const short = (at: number) => (lang === 'en' ? new Date(at).toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: appTimeZone() }) : time(at));
@@ -109,6 +110,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   );
   return (
     <>
+      {roster && !roster.ok && <RosterDown lang={lang} error={roster.error} />}
       <Banner tone="info">{pick(lang, 'Pointages tenus par ST4FF. Les heures, les coûts et l’export de paie restent calculés à partir des pointages de Clover.', 'Punches kept by ST4FF. Hours, costs and the payroll export are still worked out from Clover clock-ins.')}</Banner>
       {/* Watched while an answer is awaited, and by managers while early arrivals are blocked. */}
       {(early?.asked === 'asked' || (manager && rules.early === 'block')) && <ApprovalWatch stamp={await approvalStamp(mid, me ?? '', manager)} />}
