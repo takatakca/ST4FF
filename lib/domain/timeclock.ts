@@ -107,7 +107,7 @@ export async function tooEarly(mid: string, me: string, now = Date.now()): Promi
   const rules = await clockRules(mid);
   if (rules.early === 'off') return null;
   const today = localDate(now);
-  const mine = published(await listPlanned(mid, today, nextDay(today))).filter((s) => s.employeeId === me);
+  const mine = published(await listPlanned(mid, dayBefore(today), nextDay(today))).filter((s) => s.employeeId === me);
   // The shift being arrived for: the first one that has not ended yet.
   const ends = (s: Planned) => (s.end <= s.start ? at(nextDay(s.date), s.end) : at(s.date, s.end));
   const shift = mine.filter((s) => ends(s) > now).sort((a, b) => at(a.date, a.start) - at(b.date, b.start))[0];
@@ -125,7 +125,7 @@ export async function closeForgotten(mid: string, now = Date.now()): Promise<num
   if ((!rules.maxHours && !rules.afterEnd && !rules.closeAt) || readOnlyMerchants().has(mid)) return 0;
   const open = (await listPunches(mid)).filter((p) => p.out === null);
   if (!open.length) return 0;
-  const planned = rules.afterEnd ? published(await listPlanned(mid, open[0].date, localDate(now))) : [];
+  const planned = rules.afterEnd ? published(await listPlanned(mid, dayBefore(open[0].date), localDate(now))) : [];
   let closed = 0;
   for (const p of open) {
     const limits: number[] = [];
@@ -158,12 +158,16 @@ export async function closeAllForgotten(now = Date.now()): Promise<number> {
 
 /** Minutes between the punch and the planned shift of that day whose start is closest. Positive = later. */
 export function gap(p: Punch, planned: Planned[]): { shift: Planned; start: number; end: number | null } | null {
-  const mine = planned.filter((s) => s.employeeId === p.employeeId && s.date === p.date);
-  if (!mine.length) return null;
   const starts = (s: Planned) => at(s.date, s.start);
+  // The day of the arrival, or a neighbouring day when the arrival falls inside that shift (from 6 h before it to its
+  // end): 00:10 for a 23:30 shift is late for yesterday's shift, not a punch with no shift.
+  const mine = planned.filter((s) => s.employeeId === p.employeeId && (s.date === p.date || ((s.date === nextDay(p.date) || nextDay(s.date) === p.date) && p.in >= starts(s) - 6 * 3_600_000 && p.in < endsAt(s))));
+  if (!mine.length) return null;
   const shift = mine.reduce((a, b) => (Math.abs(starts(b) - p.in) < Math.abs(starts(a) - p.in) ? b : a));
-  const endAt = shift.end <= shift.start ? at(nextDay(shift.date), shift.end) : at(shift.date, shift.end);
+  const endAt = endsAt(shift);
   return { shift, start: Math.round((p.in - starts(shift)) / 60_000), end: p.out === null ? null : Math.round((p.out - endAt) / 60_000) };
 }
 
 export const startsAt = (s: Planned) => at(s.date, s.start);
+export const endsAt = (s: Planned) => (s.end <= s.start ? at(nextDay(s.date), s.end) : at(s.date, s.end));
+export const dayBefore = (date: string) => new Date(Date.parse(`${date}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);

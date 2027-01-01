@@ -18,17 +18,19 @@ export function weekRows(week: { from: string; to: string }, planned: Planned[],
   const row = (id: string) => rows.get(id) ?? rows.set(id, { employeeId: id, planned: 0, shifts: 0, punched: 0, breaks: 0, punches: 0, late: [], absent: [], auto: 0, off: [] }).get(id)!;
   const inside = (d: string) => d >= week.from && d <= week.to;
   const shifts = planned.filter((x) => inside(x.date));
-  const week_ = punches.filter((x) => inside(x.date));
+  // A punch belongs to the day of its shift, which may be the evening before the arrival.
+  const dayOf = (p: Punch) => gap(p, planned)?.shift.date ?? p.date;
+  const week_ = punches.filter((x) => inside(dayOf(x)));
   for (const s of shifts) { const r = row(s.employeeId); r.planned += plannedLength(s); r.shifts++; }
   for (const p of week_) {
     const r = row(p.employeeId); r.punches++; r.punched += presentMinutes(p, now) / 60; r.breaks += breakMinutes(p, now) / 60;
     if (p.auto) r.auto++;
-    const g = gap(p, shifts);
+    const g = gap(p, planned);
     // One late arrival per shift: a second punch after a break is not another one.
-    if (g && g.start > LATE_MINUTES && !week_.some((o) => o.employeeId === p.employeeId && o.date === p.date && o.in < p.in)) r.late.push({ date: p.date, minutes: g.start });
+    if (g && g.start > LATE_MINUTES && !week_.some((o) => o.employeeId === p.employeeId && o.in < p.in && gap(o, planned)?.shift.id === g.shift.id)) r.late.push({ date: g.shift.date, minutes: g.start });
   }
   if (week_.length) for (const s of shifts) {
-    if (startsAt(s) >= now || onLeave(leave, s.employeeId, s.date) || week_.some((p) => p.employeeId === s.employeeId && p.date === s.date)) continue;
+    if (startsAt(s) >= now || onLeave(leave, s.employeeId, s.date) || week_.some((p) => p.employeeId === s.employeeId && dayOf(p) === s.date)) continue;
     const r = row(s.employeeId);
     if (!r.absent.includes(s.date)) r.absent.push(s.date);
   }
