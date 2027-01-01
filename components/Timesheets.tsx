@@ -1,6 +1,7 @@
 // The week's ST4FF punches per person, to read and print. Presence and breaks are shown apart: nothing is deducted or
 // rounded, and this is not the payroll export (which reads Clover).
 import { PrintButton } from './PrintButton';
+import { WeekBound, WEEKS_BACK } from './WeekBound';
 import { Retry } from './Retry';
 import { Badge, Card, Empty } from './ui';
 import { pick } from '@/lib/core/i18n';
@@ -25,7 +26,8 @@ export async function Timesheets({ ctx, offset }: { ctx: PageCtx; offset: number
   return (
     <>
       <div className="row no-print" style={{ marginBottom: 16 }}>
-        <a className="btn ghost" href={`/app/timesheets?week=${offset - 1}`}>{pick(lang, 'Semaine précédente', 'Previous week')}</a>
+        {offset > -WEEKS_BACK && <a className="btn ghost" href={`/app/timesheets?week=${offset - 1}`}>{pick(lang, 'Semaine précédente', 'Previous week')}</a>}
+        <WeekBound lang={lang} offset={offset} />
         {offset < 0 && <a className="btn ghost" href={`/app/timesheets?week=${offset + 1}`}>{pick(lang, 'Semaine suivante', 'Next week')}</a>}
         {punches.length > 0 && <PrintButton label={pick(lang, 'Imprimer les feuilles', 'Print the timesheets')} />}
       </div>
