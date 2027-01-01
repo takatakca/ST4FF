@@ -1,3 +1,4 @@
+import { ServerCheck } from './ServerCheck';
 import { BoundNotice } from './BoundNotice';
 import { optionNames } from '@/lib/domain/option-name';
 import { pauseLabel } from '@/lib/domain/pause-label';
@@ -333,11 +334,11 @@ async function TimeOff({ ctx }: { ctx: PageCtx }) {
         )}
       </Card>
       <Card title={pick(lang, 'Noter un congé', 'Note time off')} icon="plus" sub={pick(lang, 'Aucun motif à inscrire. Pour une seule journée, laissez la fin vide.', 'No reason to enter. For a single day, leave the end empty.')}>
-        {e.list.length === 0 ? <NoStaff lang={lang} /> : <BoundNotice lang={lang} rules={{ to: { kind: 'notBefore', other: 'from', maxDays: 120 } }}><ApiForm action="/api/staff/leave" extra={{ forMerchant: screenStamp(ctx.session) }} lang={lang} fields={[
+        {e.list.length === 0 ? <NoStaff lang={lang} /> : <ServerCheck lang={lang} url="/api/staff/leave" need={['employeeId', 'from']} times={[]} extra={{ forMerchant: screenStamp(ctx.session) }}><BoundNotice lang={lang} rules={{ to: { kind: 'notBefore', other: 'from', maxDays: 120 } }}><ApiForm action="/api/staff/leave" extra={{ forMerchant: screenStamp(ctx.session) }} lang={lang} fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...e.list.map((s) => ({ value: s.id, label: optionNames(e.list.map((x) => x.name)).name(s.name) }))] },
           { name: 'from', label: pick(lang, 'Début', 'Start'), type: 'date', required: true },
           { name: 'to', label: pick(lang, 'Fin', 'End'), type: 'date' },
-        ]} submit={pick(lang, 'Enregistrer', 'Save')} result={pick(lang, 'Congé noté pour {name} : du {leave.from} au {leave.to}.{past? Vérifiez l’année : un congé passé n’apparaît pas dans la liste.|}{far? Vérifiez l’année : c’est dans plus d’un an.|}', 'Time off noted for {name}: {leave.from} to {leave.to}.{past? Check the year: past time off is not listed.|}{far? Check the year: this is more than a year ahead.|}')} /></BoundNotice>}
+        ]} submit={pick(lang, 'Enregistrer', 'Save')} result={pick(lang, 'Congé noté pour {name} : du {leave.from} au {leave.to}.{past? Vérifiez l’année : un congé passé n’apparaît pas dans la liste.|}{far? Vérifiez l’année : c’est dans plus d’un an.|}', 'Time off noted for {name}: {leave.from} to {leave.to}.{past? Check the year: past time off is not listed.|}{far? Check the year: this is more than a year ahead.|}')} /></BoundNotice></ServerCheck>}
       </Card>
     </>
   );

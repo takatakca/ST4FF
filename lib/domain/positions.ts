@@ -30,11 +30,21 @@ const change = (mid: string, work: (p: Positions) => string | null): Promise<Res
   const next = writing.then(run, run); writing = next.catch(() => undefined); return next;
 };
 
-export const addPosition = (mid: string, name: unknown) => change(mid, (p) => {
-  const n = String(name ?? '').trim().replace(/\s+/g, ' ');
+/** Why this name cannot be added, or null. The same answer before and after sending. */
+function refusal(p: Positions, n: string): string | null {
   if (!n || n.length > 30) return 'Position: 1 to 30 characters.';
   if (p.list.length >= MAX_POSITIONS) return 'There are already 20 positions: remove one first.';
   if (p.list.some((x) => x.name.toLowerCase() === n.toLowerCase())) return 'This position already exists.';
+  return null;
+}
+const tidy = (name: unknown) => String(name ?? '').trim().replace(/\s+/g, ' ');
+
+export const positionRefusal = async (mid: string, name: unknown) => refusal(await positions(mid), tidy(name));
+
+export const addPosition = (mid: string, name: unknown) => change(mid, (p) => {
+  const n = tidy(name);
+  const no = refusal(p, n);
+  if (no) return no;
   p.list.push({ id: crypto.randomUUID(), name: n });
   return null;
 });
