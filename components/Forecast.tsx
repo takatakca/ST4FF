@@ -1,4 +1,5 @@
 // Projected cost of the planned week, for those who may see wages.
+import { BoundNotice } from './BoundNotice';
 import { Banner, Card, Stat } from './ui';
 import { ApiForm } from './ApiForm';
 import { labourTarget } from '@/lib/domain/targets';
@@ -41,7 +42,7 @@ export async function Forecast({ merchantId, lang, shifts, place, stamp }: { mer
         : sales.weeks === 0 ? pick(lang, 'Aucune vente sur les 4 dernières semaines : aucun pourcentage.', 'No sales in the last 4 weeks: no percentage.')
           : pick(lang, `Ventes habituelles : moyenne avant taxes de ${sales.weeks} des 4 dernières semaines complètes avec ventes.`, `Usual sales: average before tax of ${sales.weeks} of the last 4 full weeks that had sales.`)}</p>
       <div className="no-print">
-        <ApiForm action="/api/staff/forecast/target" lang={lang} extra={{ forMerchant: stamp }} fields={[{ name: 'target', label: pick(lang, 'Cible main-d’œuvre (% des ventes, 0 : aucune)', 'Labour target (% of sales, 0: none)'), required: true, defaultValue: String(target) }]} submit={pick(lang, 'Enregistrer la cible', 'Save the target')} done={pick(lang, 'Cible enregistrée.', 'Target saved.')} />
+        <BoundNotice lang={lang} rules={{ target: { kind: 'number', min: 0, max: 99.9, oneDecimal: true } }}><ApiForm action="/api/staff/forecast/target" lang={lang} extra={{ forMerchant: stamp }} fields={[{ name: 'target', label: pick(lang, 'Cible main-d’œuvre (% des ventes, 0 : aucune)', 'Labour target (% of sales, 0: none)'), required: true, defaultValue: String(target) }]} submit={pick(lang, 'Enregistrer la cible', 'Save the target')} done={pick(lang, 'Cible enregistrée.', 'Target saved.')} /></BoundNotice>
       </div>
     </Card>
   );

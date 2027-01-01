@@ -39,6 +39,7 @@ export function AvailabilityForm({ lang, screen, saved }: { lang: Lang; screen: 
               <input type="time" style={{ width: 130 }} aria-label={t('Jusqu’à', 'Until')} value={d.to} onChange={(e) => set(i, { to: e.target.value })} />
             </span>
           ) : <span className="muted">{t('Pas disponible', 'Not available')}</span>}
+          {d.on && d.from && d.to && d.from >= d.to && <p className="banner banner-warn" role="status" style={{ width: '100%', margin: 0 }}>{NAMES[lang === 'en' ? 'en' : 'fr'][i]}{t(' : la fin doit suivre le début.', ': the end must be after the start.')}</p>}
         </fieldset>
       ))}
       <p className="muted small">{t('Heures vides : toute la journée.', 'Empty hours: the whole day.')}</p>

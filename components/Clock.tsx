@@ -1,5 +1,6 @@
 // The time clock: one's own arrival, break and departure; for a manager, who is there, the gap with the plan and
 // corrections.
+import { BoundNotice } from './BoundNotice';
 import { CutNotice } from './CutNotice';
 import { optionNames } from '@/lib/domain/option-name';
 import { tierAtLeast } from '@/lib/app';
@@ -154,19 +155,19 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
       )}
       {manager && (
         <Card title={pick(lang, 'Règles de la pointeuse', 'Time clock rules')} icon="shield" sub={pick(lang, 'Désactivées au départ. Elles touchent seulement les pointages de ST4FF. Un départ automatique est à vérifier par un gérant.', 'Off to start with. They only concern ST4FF punches. An automatic clock-out is for a manager to check.')}>
-          <ApiForm action="/api/staff/clock/rules" lang={lang} extra={{ forMerchant: stamp, whole: 1 }} fields={[
+          <BoundNotice lang={lang} rules={{ tolerance: { kind: 'number', min: 0, max: 120, int: true }, maxHours: { kind: 'number', min: 0, max: 24, int: true }, closeAt: { kind: 'time' }, closeMargin: { kind: 'number', min: 0, max: 240, int: true }, afterEnd: { kind: 'number', min: 0, max: 240, int: true } }}><ApiForm action="/api/staff/clock/rules" lang={lang} extra={{ forMerchant: stamp, whole: 1 }} fields={[
             { name: 'early', label: pick(lang, 'Arrivées hâtives', 'Early arrivals'), type: 'select', defaultValue: rules.early, options: [{ value: 'off', label: pick(lang, 'Ne rien faire', 'Do nothing') }, { value: 'warn', label: pick(lang, 'Avertir', 'Warn') }, { value: 'block', label: pick(lang, 'Bloquer', 'Block') }] },
             { name: 'tolerance', label: pick(lang, 'Tolérance (minutes)', 'Tolerance (minutes)'), defaultValue: String(rules.tolerance) },
             { name: 'maxHours', label: pick(lang, 'Fermer après (heures, 0 : jamais)', 'Close after (hours, 0: never)'), defaultValue: String(rules.maxHours) },
             { name: 'closeAt', label: pick(lang, 'Heure de fermeture (HH:MM, vide : non)', 'Closing time (HH:MM, empty: none)'), placeholder: '23:00', defaultValue: rules.closeAt },
             { name: 'closeMargin', label: pick(lang, 'Marge après la fermeture (minutes)', 'Margin after closing (minutes)'), defaultValue: String(rules.closeMargin) },
             { name: 'afterEnd', label: pick(lang, 'Ou après la fin du quart (minutes, 0 : non)', 'Or after the shift ends (minutes, 0: no)'), defaultValue: String(rules.afterEnd) },
-          ]} submit={pick(lang, 'Enregistrer les règles', 'Save the rules')} done={pick(lang, 'Règles enregistrées.', 'Rules saved.')} />
+          ]} submit={pick(lang, 'Enregistrer les règles', 'Save the rules')} done={pick(lang, 'Règles enregistrées.', 'Rules saved.')} /></BoundNotice>
         </Card>
       )}
       {manager && (
         <Card title={pick(lang, 'Corriger ou ajouter un pointage', 'Correct or add a punch')} icon="repeat" sub={pick(lang, 'L’ancienne valeur et votre nom sont gardés. Une fin avant le début compte le lendemain. Nouveau pointage sans départ : la personne est encore là. Une pause saisie ici remplace les pauses pointées.', 'The previous value and your name are kept. An end before the start counts as the next day. A new punch without departure: the person is still here. A break typed here replaces the punched breaks.')}>
-          <ApiForm action="/api/staff/clock/correct" lang={lang} extra={{ forMerchant: stamp, date: shown }} fields={[
+          <BoundNotice lang={lang} rules={{ in: { kind: 'time' }, out: { kind: 'time' }, breakFrom: [{ kind: 'time' }, { kind: 'with', other: 'breakTo' }], breakTo: [{ kind: 'time' }, { kind: 'with', other: 'breakFrom' }] }}><ApiForm action="/api/staff/clock/correct" lang={lang} extra={{ forMerchant: stamp, date: shown }} fields={[
             { name: 'punch', label: pick(lang, 'Pointage à corriger', 'Punch to correct'), type: 'select', options: [{ value: '', label: pick(lang, 'Nouveau pointage', 'New punch') }, ...dayPunches.map((p) => ({ value: p.id, label: named.line(name(p.employeeId), `${short(p.in)} → ${p.out === null ? '…' : short(p.out)}`) }))] },
             { name: 'employeeId', label: pick(lang, 'Employé (nouveau pointage)', 'Employee (new punch)'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un employé…', 'Choose an employee…') }, ...(roster?.ok ? roster.list : []).map((e) => ({ value: e.id, label: named.name(e.name) }))] },
             { name: 'in', label: pick(lang, 'Arrivée (HH:MM)', 'Arrival (HH:MM)'), required: true, placeholder: '09:00' },
@@ -174,7 +175,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
             { name: 'breakFrom', label: pick(lang, 'Pause de', 'Break from'), placeholder: '12:00' },
             { name: 'breakTo', label: pick(lang, 'Pause à', 'Break to'), placeholder: '12:30' },
             { name: 'dropBreak', label: pick(lang, 'Pause pointée hors des nouvelles heures', 'Punched break outside the new hours'), type: 'select', options: [{ value: '', label: pick(lang, 'La garder', 'Keep it') }, { value: '1', label: pick(lang, 'La retirer', 'Remove it') }] },
-          ]} submit={pick(lang, 'Enregistrer la correction', 'Save the correction')} done={pick(lang, 'Correction enregistrée.', 'Correction saved.')} />
+          ]} submit={pick(lang, 'Enregistrer la correction', 'Save the correction')} done={pick(lang, 'Correction enregistrée.', 'Correction saved.')} /></BoundNotice>
         </Card>
       )}
     </>
@@ -185,7 +186,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
 export function ShiftNotes({ lang, stamp, shifts, hours }: { lang: Lang; stamp: string; shifts: Array<{ id: string; label: string; note?: string }>; hours: number }) {
   const remind = (
     <Card title={pick(lang, 'Rappel avant un quart', 'Reminder before a shift')} icon="megaphone" sub={pick(lang, 'Affiché à la personne sur la pointeuse et son accueil. Aucun courriel ni texto n’est envoyé. 0 : aucun rappel.', 'Shown to the person on the time clock and home screens. No e-mail or text message is sent. 0: no reminder.')}>
-      <ApiForm action="/api/staff/reminders" lang={lang} extra={{ forMerchant: stamp }} fields={[{ name: 'hours', label: pick(lang, 'Heures avant le début (0 à 72)', 'Hours before the start (0 to 72)'), required: true, defaultValue: String(hours) }]} submit={pick(lang, 'Enregistrer le délai', 'Save the delay')} done={pick(lang, 'Délai enregistré.', 'Delay saved.')} />
+      <BoundNotice lang={lang} rules={{ hours: { kind: 'number', min: 0, max: 72, int: true } }}><ApiForm action="/api/staff/reminders" lang={lang} extra={{ forMerchant: stamp }} fields={[{ name: 'hours', label: pick(lang, 'Heures avant le début (0 à 72)', 'Hours before the start (0 to 72)'), required: true, defaultValue: String(hours) }]} submit={pick(lang, 'Enregistrer le délai', 'Save the delay')} done={pick(lang, 'Délai enregistré.', 'Delay saved.')} /></BoundNotice>
     </Card>
   );
   if (!shifts.length) return remind;
@@ -194,11 +195,11 @@ export function ShiftNotes({ lang, stamp, shifts, hours }: { lang: Lang; stamp: 
     <>
     {remind}
     <Card title={pick(lang, 'Pause prévue', 'Planned break')} icon="clock" sub={pick(lang, 'Comparée à la pause pointée. Rien n’est déduit. Champs vides : retirer la pause.', 'Compared with the punched break. Nothing is deducted. Empty fields: remove the break.')}>
-      <ApiForm action="/api/staff/schedule/pause" lang={lang} extra={{ forMerchant: stamp }} fields={[
+      <BoundNotice lang={lang} rules={{ from: [{ kind: 'time' }, { kind: 'with', other: 'minutes' }], minutes: [{ kind: 'number', min: 5, max: 180, int: true }, { kind: 'with', other: 'from' }] }}><ApiForm action="/api/staff/schedule/pause" lang={lang} extra={{ forMerchant: stamp }} fields={[
         { name: 'shiftId', label: pick(lang, 'Quart', 'Shift'), type: 'select', options },
         { name: 'from', label: pick(lang, 'Début de la pause (HH:MM)', 'Break start (HH:MM)'), placeholder: '12:00' },
         { name: 'minutes', label: pick(lang, 'Durée (minutes)', 'Length (minutes)'), placeholder: '30' },
-      ]} submit={pick(lang, 'Enregistrer la pause', 'Save the break')} done={pick(lang, 'Pause enregistrée.', 'Break saved.')} />
+      ]} submit={pick(lang, 'Enregistrer la pause', 'Save the break')} done={pick(lang, 'Pause enregistrée.', 'Break saved.')} /></BoundNotice>
     </Card>
     <Card title={pick(lang, 'Notes de quart', 'Shift notes')} icon="chat" sub={pick(lang, 'Une consigne courte, lue par la personne sur la pointeuse. Aucun motif ni renseignement personnel.', 'A short instruction, read by the person on the time clock. No reason or personal information.')}>
       <CutNotice lang={lang} rules={{ note: { max: 140, how: 'refused', tidy: true } }}><ApiForm action="/api/staff/schedule/note" lang={lang} extra={{ forMerchant: stamp }} fields={[

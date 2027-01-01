@@ -1,3 +1,4 @@
+import { BoundNotice } from './BoundNotice';
 import { optionNames } from '@/lib/domain/option-name';
 import { pauseLabel } from '@/lib/domain/pause-label';
 import { WeekBound, WEEKS_BACK } from './WeekBound';
@@ -332,11 +333,11 @@ async function TimeOff({ ctx }: { ctx: PageCtx }) {
         )}
       </Card>
       <Card title={pick(lang, 'Noter un congé', 'Note time off')} icon="plus" sub={pick(lang, 'Aucun motif à inscrire. Pour une seule journée, laissez la fin vide.', 'No reason to enter. For a single day, leave the end empty.')}>
-        {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/leave" extra={{ forMerchant: screenStamp(ctx.session) }} lang={lang} fields={[
+        {e.list.length === 0 ? <NoStaff lang={lang} /> : <BoundNotice lang={lang} rules={{ to: { kind: 'notBefore', other: 'from', maxDays: 120 } }}><ApiForm action="/api/staff/leave" extra={{ forMerchant: screenStamp(ctx.session) }} lang={lang} fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...e.list.map((s) => ({ value: s.id, label: optionNames(e.list.map((x) => x.name)).name(s.name) }))] },
           { name: 'from', label: pick(lang, 'Début', 'Start'), type: 'date', required: true },
           { name: 'to', label: pick(lang, 'Fin', 'End'), type: 'date' },
-        ]} submit={pick(lang, 'Enregistrer', 'Save')} result={pick(lang, 'Congé noté pour {name} : du {leave.from} au {leave.to}.{past? Vérifiez l’année : un congé passé n’apparaît pas dans la liste.|}{far? Vérifiez l’année : c’est dans plus d’un an.|}', 'Time off noted for {name}: {leave.from} to {leave.to}.{past? Check the year: past time off is not listed.|}{far? Check the year: this is more than a year ahead.|}')} />}
+        ]} submit={pick(lang, 'Enregistrer', 'Save')} result={pick(lang, 'Congé noté pour {name} : du {leave.from} au {leave.to}.{past? Vérifiez l’année : un congé passé n’apparaît pas dans la liste.|}{far? Vérifiez l’année : c’est dans plus d’un an.|}', 'Time off noted for {name}: {leave.from} to {leave.to}.{past? Check the year: past time off is not listed.|}{far? Check the year: this is more than a year ahead.|}')} /></BoundNotice>}
       </Card>
     </>
   );
@@ -357,13 +358,13 @@ async function Alerts({ ctx, query }: { ctx: PageCtx; query?: Query }) {
       {ctx.can('staff.wages') && <AlertSettings merchantId={merchantId!} lang={lang} stamp={screenStamp(ctx.session)} />}
       {ctx.can('staff.wages') && (
         <Card title={pick(lang, 'Règles', 'Rules')} icon="shield" sub={pick(lang, 'Valeurs de départ tirées des normes générales du Québec ; des exceptions existent. À vérifier pour votre commerce.', 'Starting values from Québec general standards; exceptions exist. Check them for your business.')}>
-          <ApiForm action="/api/staff/rules" extra={{ forMerchant: screenStamp(ctx.session) }} method="PUT" fields={[
+          <BoundNotice lang={lang} rules={{ weekHours: { kind: 'number', min: 1, max: 80 }, multiplier: { kind: 'number', min: 1, max: 3 }, breakAfterHours: { kind: 'number', min: 1, max: 12 }, lateGraceMinutes: { kind: 'number', min: 0, max: 120 } }}><ApiForm action="/api/staff/rules" extra={{ forMerchant: screenStamp(ctx.session) }} method="PUT" fields={[
             { name: 'weekHours', label: pick(lang, 'Semaine normale (h)', 'Normal week (h)'), type: 'number', required: true, defaultValue: String(rules.weekHours) },
             { name: 'multiplier', label: pick(lang, 'Taux des heures sup.', 'Overtime rate'), type: 'number', required: true, defaultValue: String(rules.multiplier) },
             { name: 'breakAfterHours', label: pick(lang, 'Pause après (h)', 'Break after (h)'), type: 'number', required: true, defaultValue: String(rules.breakAfterHours) },
             { name: 'lateGraceMinutes', label: pick(lang, 'Tolérance de retard (min)', 'Late grace (min)'), type: 'number', required: true, defaultValue: String(rules.lateGraceMinutes) },
             { name: 'notify', label: pick(lang, 'Signaler à la Suite TAKATAK (sans noms)', 'Tell the TAKATAK Suite (no names)'), type: 'select', defaultValue: String(rules.notify), options: [{ value: '0', label: pick(lang, 'Non', 'No') }, { value: '1', label: pick(lang, 'Oui', 'Yes') }] },
-          ]} submit={pick(lang, 'Enregistrer', 'Save')} result="{said}" done={pick(lang, 'Règles enregistrées.', 'Rules saved.')} />
+          ]} submit={pick(lang, 'Enregistrer', 'Save')} result="{said}" done={pick(lang, 'Règles enregistrées.', 'Rules saved.')} /></BoundNotice>
         </Card>
       )}
     </>
@@ -546,10 +547,10 @@ async function Wages({ ctx }: { ctx: PageCtx }) {
     <>
       {missing > 0 && <Banner tone="warn">{pick(lang, `${missing} employé(s) sans taux : leur coût ne compte pas encore.`, `${missing} employee(s) without a wage: their cost does not count yet.`)}</Banner>}
       <Card title={pick(lang, 'Changer un taux', 'Change a wage')} icon="money" sub={pick(lang, 'Gardé dans ST4FF seulement ; vu par les rôles autorisés.', 'Kept in ST4FF only; seen by the allowed roles.')}>
-        {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/wages" extra={{ forMerchant: screenStamp(ctx.session) }} method="PUT" fields={[
+        {e.list.length === 0 ? <NoStaff lang={lang} /> : <BoundNotice lang={lang} rules={{ wageCents: { kind: 'number', min: 0, max: 500 } }}><ApiForm action="/api/staff/wages" extra={{ forMerchant: screenStamp(ctx.session) }} method="PUT" fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...e.list.map((s) => ({ value: s.id, label: `${optionNames(e.list.map((x) => x.name)).name(s.name)}${s.wageCents !== null ? ` (${money(s.wageCents, lang)})` : ''}` }))] },
           { name: 'wageCents', label: pick(lang, 'Taux ($/h)', 'Wage ($/h)'), type: 'money', required: true },
-        ]} submit={pick(lang, 'Enregistrer', 'Save')}  lang={lang} result={pick(lang, 'Taux enregistré pour {name} : {wageCents|money} l’heure.', 'Wage saved for {name}: {wageCents|money} an hour.')} />}
+        ]} submit={pick(lang, 'Enregistrer', 'Save')}  lang={lang} result={pick(lang, 'Taux enregistré pour {name} : {wageCents|money} l’heure.', 'Wage saved for {name}: {wageCents|money} an hour.')} /></BoundNotice>}
       </Card>
     </>
   );
@@ -610,12 +611,12 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       <ShiftPlace lang={lang} stamp={screenStamp(ctx.session)} list={where.list} shifts={all.map((p) => ({ id: p.id, label: `${named.line(names.get(p.employeeId) ?? goneName(lang, p.employeeId), `${dayLabel(lang, p.date)} ${p.start}`)}${chosen(where, placeOf(where, p)) ? ` · ${chosen(where, placeOf(where, p))!.name}` : ''}` }))} />
       <WeekTemplates ctx={ctx} offset={offset} positions={(await positions(merchantId!)).list} places={where.list} roles={[...new Set(team.map((x) => x.role ?? '').filter(Boolean))].map((r): [string, string] => [r, roleName(lang, r)])} />
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
-        {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" extra={{ forMerchant: screenStamp(ctx.session) }} fields={[
+        {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <BoundNotice lang={lang} rules={{ date: { kind: 'since', days: 31 }, start: { kind: 'time' }, end: { kind: 'shiftEnd', start: 'start', maxHours: 16 } }}><ApiForm action="/api/staff/schedule" extra={{ forMerchant: screenStamp(ctx.session) }} fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...(e.ok ? e.list : []).map((s) => ({ value: s.id, label: optionNames((e.ok ? e.list : []).map((x) => x.name)).name(s.name) }))] },
           { name: 'date', label: 'Date', type: 'date', required: true },
           { name: 'start', label: pick(lang, 'Début (HH:MM)', 'Start (HH:MM)'), required: true, placeholder: '11:00' },
           { name: 'end', label: pick(lang, 'Fin (HH:MM)', 'End (HH:MM)'), required: true, placeholder: '19:00' },
-        ]} submit={pick(lang, 'Ajouter', 'Add')} lang={lang} result={pick(lang, '{onLeave?Quart ajouté pour {name}. Attention : cet employé est en congé ce jour-là.|Quart ajouté pour {name}.}{outside? Attention : hors des disponibilités indiquées.|}{far? Vérifiez l’année : le {planned.date} est dans plus d’un an et n’est pas affiché ici.|}', '{onLeave?Shift added for {name}. Warning: this employee is off that day.|Shift added for {name}.}{outside? Warning: outside their stated availability.|}{far? Check the year: {planned.date} is more than a year ahead and is not shown here.|}')} />}
+        ]} submit={pick(lang, 'Ajouter', 'Add')} lang={lang} result={pick(lang, '{onLeave?Quart ajouté pour {name}. Attention : cet employé est en congé ce jour-là.|Quart ajouté pour {name}.}{outside? Attention : hors des disponibilités indiquées.|}{far? Vérifiez l’année : le {planned.date} est dans plus d’un an et n’est pas affiché ici.|}', '{onLeave?Shift added for {name}. Warning: this employee is off that day.|Shift added for {name}.}{outside? Warning: outside their stated availability.|}{far? Check the year: {planned.date} is more than a year ahead and is not shown here.|}')} /></BoundNotice>}
       </Card>
       </div>
     </>
