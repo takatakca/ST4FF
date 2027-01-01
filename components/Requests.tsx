@@ -1,4 +1,5 @@
 // Own availability and time off requests, the manager's decisions, and open shifts.
+import { RosterDown } from './RosterDown';
 import { BoundNotice } from './BoundNotice';
 import { pauseLabel } from '@/lib/domain/pause-label';
 import { tierAtLeast } from '@/lib/app';
@@ -12,7 +13,7 @@ import { pick, type Lang } from '@/lib/core/i18n';
 import { localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';
 import { listAvailability, type Day } from '@/lib/domain/availability';
-import { dayLabel, goneName, plain } from '@/lib/domain/format';
+import { dayLabel, missingName, plain } from '@/lib/domain/format';
 import { checkApproval, listOpenShifts } from '@/lib/domain/open-shifts';
 import { say } from '@/lib/domain/errors';
 import { screenStamp } from '@/lib/domain/same-business';
@@ -42,13 +43,14 @@ export async function Requests({ ctx }: { ctx: PageCtx }) {
   const today = localDate();
   const [requests, availability, roster] = await Promise.all([listRequests(mid), listAvailability(mid), manager ? employees(mid) : null]);
   const names = new Map((roster?.ok ? roster.list : []).map((e) => [e.id, e.name]));
-  const name = (id: string) => names.get(id) ?? goneName(lang, id);
+  const name = (id: string) => names.get(id) ?? missingName(lang, id, !roster || roster.ok);
   const mine = requests.filter((r) => r.employeeId === me && r.to >= today);
   const waiting = manager ? requests.filter((r) => r.state === 'asked' && r.to >= today) : [];
   // Said on the card, before « Approuver » is pressed.
   const refused = new Map(await Promise.all((roster?.ok ? waiting : []).map(async (r) => { const a = await checkLeaveApproval(mid, r.id, roster!); return [r.id, a.ok ? '' : a.error] as const; })));
   return (
     <>
+      {roster && !roster.ok && <RosterDown lang={lang} error={roster.error} />}
       {manager && (
         <Card title={pick(lang, 'Congés à approuver', 'Time off to approve')} icon="check" right={<Badge>{plain(lang, waiting.length)}</Badge>}>
           {waiting.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune demande.', 'No request.')}</Empty> : waiting.map((r) => (
@@ -106,7 +108,7 @@ export async function OpenShifts({ ctx }: { ctx: PageCtx }) {
       {list.map((s) => {
         const place = chosen(where, s.locationId ?? '')?.name;
         const when = `${dayLabel(lang, s.date)}, ${s.start} → ${s.end}${place ? ` · ${place}` : ''}${s.pause ? ` · ${pauseLabel(lang, s.pause)}` : ''}`;
-        const by = s.claimedBy ? names.get(s.claimedBy) ?? goneName(lang, s.claimedBy) : null;
+        const by = s.claimedBy ? names.get(s.claimedBy) ?? missingName(lang, s.claimedBy, !roster || roster.ok) : null;
         const url = `/api/staff/open-shifts?id=${s.id}`;
         return (
           <div key={s.id} style={row}>
