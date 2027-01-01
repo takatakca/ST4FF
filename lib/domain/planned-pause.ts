@@ -21,7 +21,7 @@ export function readPause(shift: { start: string; end: string }, from: unknown, 
   return { ok: true, pause: { from: at, minutes: Number(length) } };
 }
 
-export async function setPause(mid: string, shiftId: unknown, from: unknown, minutes: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function setPause(mid: string, shiftId: unknown, from: unknown, minutes: unknown, dry = false): Promise<{ ok: true } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const d = await getStore().get<Planned>(PLANNED, String(shiftId ?? ''));
   if (!d || d.merchantId !== mid) return { ok: false, error: 'Choose a shift.' };
@@ -29,6 +29,7 @@ export async function setPause(mid: string, shiftId: unknown, from: unknown, min
   const read = readPause(p, from, minutes);
   if (!read.ok) return read;
   const pause = read.pause;
+  if (dry) return { ok: true };
   await getStore().put(PLANNED, p.id, mid, { ...p, pause }, new Date(`${p.date}T12:00:00Z`).toISOString());
   return { ok: true };
 }

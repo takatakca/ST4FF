@@ -21,3 +21,14 @@ export const POST = spoken(async (req: Request) => {
   const r = await correct(c.merchantId, c.actor, b);
   return r.ok ? ok() : fail(say(langOf(req), r.error));
 });
+
+// The same checks, before the form is sent: nothing is written, and a reading is not entered in the activity log.
+export const GET = spoken(async (req: Request) => {
+  const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
+  if (!isCtx(c)) return c;
+  const q = Object.fromEntries(new URL(req.url).searchParams);
+  const other = staleScreen(req, q.forMerchant, c.merchantId);
+  if (other) return other;
+  const r = await correct(c.merchantId, c.actor, q, Date.now(), true);
+  return r.ok ? ok() : fail(say(langOf(req), r.error));
+});

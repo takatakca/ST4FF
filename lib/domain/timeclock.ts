@@ -64,7 +64,7 @@ const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const at = (date: string, time: string) => { const [h, m] = time.split(':').map(Number); return wallTime(date, h * 60 + m); };
 
 /** A manager writes or fixes a punch. Hours are the business's local time; an end at or before the start is the next day. */
-export async function correct(mid: string, by: string, input: { punch?: unknown; employeeId?: unknown; date?: unknown; in?: unknown; out?: unknown; breakFrom?: unknown; breakTo?: unknown; dropBreak?: unknown }, now = Date.now()): Promise<Result> {
+export async function correct(mid: string, by: string, input: { punch?: unknown; employeeId?: unknown; date?: unknown; in?: unknown; out?: unknown; breakFrom?: unknown; breakTo?: unknown; dropBreak?: unknown }, now = Date.now(), dry = false): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const all = await listPunches(mid);
   const id = String(input.punch ?? '');
@@ -100,6 +100,8 @@ export async function correct(mid: string, by: string, input: { punch?: unknown;
     breaks = [{ from, to }];
   }
   if (all.some((p) => p.id !== old?.id && p.employeeId === employeeId && p.in < (end ?? now) && start < (p.out ?? now))) return no('This overlaps another punch of this person.');
+  // A check only: every refusal above is the one the send would get; nothing is read from Clover or written.
+  if (dry) return { ok: true, punch: { id: old?.id ?? '', employeeId, date, in: start, out: end, breaks, history: old?.history ?? [] } };
   if (!old) {
     const roster = await employees(mid);
     if (!roster.ok) return no(roster.error);

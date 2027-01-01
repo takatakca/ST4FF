@@ -115,7 +115,7 @@ export async function OpenShifts({ ctx }: { ctx: PageCtx }) {
           </div>
         );
       })}
-      {manager && <BoundNotice lang={lang} rules={{ date: { kind: 'since', days: 31 }, start: { kind: 'time' }, end: { kind: 'shiftEnd', start: 'start', maxHours: 16 }, pauseFrom: [{ kind: 'time' }, { kind: 'with', other: 'pauseMinutes' }], pauseMinutes: [{ kind: 'number', min: 5, max: 180, int: true }, { kind: 'with', other: 'pauseFrom' }] }}><ApiForm action="/api/staff/open-shifts" lang={lang} extra={{ forMerchant: stamp, once: crypto.randomUUID() }} fields={[
+      {manager && <BoundNotice lang={lang} rules={{ date: { kind: 'since', days: 31 }, start: { kind: 'time' }, end: { kind: 'shiftEnd', start: 'start', maxHours: 16 }, pauseFrom: [{ kind: 'time' }, { kind: 'with', other: 'pauseMinutes' }], pauseMinutes: [{ kind: 'number', min: 5, max: 180, int: true }, { kind: 'with', other: 'pauseFrom' }, { kind: 'inside', start: 'start', end: 'end', from: 'pauseFrom' }] }}><ApiForm action="/api/staff/open-shifts" lang={lang} extra={{ forMerchant: stamp, once: crypto.randomUUID() }} fields={[
         { name: 'date', label: 'Date', type: 'date', required: true },
         { name: 'start', label: pick(lang, 'Début (HH:MM)', 'Start (HH:MM)'), required: true, placeholder: '11:00' },
         { name: 'end', label: pick(lang, 'Fin (HH:MM)', 'End (HH:MM)'), required: true, placeholder: '19:00' },
