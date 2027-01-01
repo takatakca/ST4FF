@@ -6,6 +6,9 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Lang } from '@/lib/core/i18n';
 
+// Where the person was when they acted: the row may move once read again, and the browser would follow it.
+let leftAt: number | null = null;
+
 export function RemoveButton({ url, label, confirm, done, who, screen, lang, method = 'DELETE' }: {
   url: string; label: string; confirm?: string; done: string; lang: Lang; method?: 'DELETE' | 'POST';
   /** An id (never a name) the page uses to say whom it was about. */
@@ -30,6 +33,7 @@ export function RemoveButton({ url, label, confirm, done, who, screen, lang, met
     here.searchParams.set('fait', done);
     if (who) here.searchParams.set('qui', who); else here.searchParams.delete('qui');
     here.searchParams.set('t', String(Date.now()));
+    leftAt = window.scrollY;
     router.replace(here.pathname + here.search, { scroll: false });
     router.refresh();
   }
@@ -44,11 +48,15 @@ export function RemoveButton({ url, label, confirm, done, who, screen, lang, met
 export function Done({ text, stamp }: { text: string; stamp: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    ref.current?.focus();
+    // Focused without scrolling: on a long list the person stays where they acted.
+    ref.current?.focus({ preventScroll: true });
+    if (leftAt !== null) window.scrollTo({ top: leftAt, behavior: 'instant' });
+    leftAt = null;
     // Said once: a reload, the back button or another business must not show it again.
     const here = new URL(window.location.href);
     for (const name of ['fait', 'qui', 't']) here.searchParams.delete(name);
     window.history.replaceState(window.history.state, '', here.pathname + here.search);
   }, [stamp]);
-  return <p ref={ref} tabIndex={-1} className="banner banner-info no-print" role="status">{text}</p>;
+  // Pinned under the top bar, so it is read from anywhere in the list.
+  return <p ref={ref} tabIndex={-1} className="banner banner-info no-print" role="status" style={{ position: 'sticky', top: 68, zIndex: 15, background: 'var(--navy)' }}>{text}</p>;
 }
