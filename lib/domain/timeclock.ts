@@ -79,7 +79,11 @@ export async function correct(mid: string, by: string, input: { punch?: unknown;
   const [tin, tout, bfrom, bto] = times;
   if (!tin) return no('Give the arrival time.');
   const start = at(date, tin);
-  const end = tout ? (at(date, tout) <= start ? at(nextDay(date), tout) : at(date, tout)) : null;
+  // The screen's form leaves an empty field out: when correcting a punch, that means « leave the departure as it is »,
+  // not « the person is still here ». An empty text sent on purpose still reopens it.
+  const kept = old && input.out === undefined ? old.out : undefined;
+  const end = kept !== undefined ? kept : tout ? (at(date, tout) <= start ? at(nextDay(date), tout) : at(date, tout)) : null;
+  if (kept != null && kept <= start) return no('The departure already punched is before this arrival: give the departure time.');
   if (start > now || (end ?? 0) > now) return no('A punch cannot be in the future.');
   if (end !== null && end - start > 24 * 3_600_000) return no('A punch cannot be longer than 24 hours.');
   if (!!bfrom !== !!bto) return no('Give both ends of the break, or neither.');
