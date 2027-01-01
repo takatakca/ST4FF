@@ -4,6 +4,7 @@ import { getStore } from '../core/store';
 import { localDate } from '../core/time';
 import { queue } from './outbox';
 import { listPlanned, type Planned } from './staff';
+import { published } from './publish';
 import { nextDay, wallTime } from './wall';
 
 export const DEFAULT_HOURS = 24;
@@ -32,7 +33,7 @@ export async function queueReminders(now = Date.now()): Promise<{ queued: number
     const hours = await reminderHours(merchantId);
     if (!hours) continue;
     const from = localDate(now);
-    for (const { shift } of soon(await listPlanned(merchantId, from, nextDay(nextDay(nextDay(from)))), hours, now)) {
+    for (const { shift } of soon(published(await listPlanned(merchantId, from, nextDay(nextDay(nextDay(from))))), hours, now)) {
       await queue(merchantId, `reminder:${shift.id}:${shift.employeeId}:${shift.date}:${shift.start}`, { kind: 'reminder', employeeId: shift.employeeId, date: shift.date });
       queued++;
     }

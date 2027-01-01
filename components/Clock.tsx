@@ -8,8 +8,13 @@ import { appTimeZone, localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';
 import { dayLabel, duration, goneName } from '@/lib/domain/format';
 import { screenStamp } from '@/lib/domain/same-business';
-import { employees, listPlanned, type Planned } from '@/lib/domain/staff';
+import { employees, listPlanned, weekOf, type Planned } from '@/lib/domain/staff';
+import { published } from '@/lib/domain/publish';
+import { nearThreshold } from '@/lib/domain/targets';
+import { getRules } from '@/lib/domain/rules';
+import { ShiftNotify } from './ShiftNotify';
 import { listApprovals } from '@/lib/domain/early-approval';
+import { num } from '@/lib/domain/format';
 import { clockRules } from '@/lib/domain/clock-rules';
 import { pauseGap } from '@/lib/domain/planned-pause';
 import { reminderHours, soon } from '@/lib/domain/reminders';
@@ -36,7 +41,8 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const time = (ms: number) => new Date(ms).toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA', { hour: '2-digit', minute: '2-digit', timeZone: appTimeZone() });
   const open = punches.filter((p) => p.employeeId === me && p.out === null).pop();
   const mine = punches.filter((p) => p.employeeId === me && (p.date === today || p.out === null));
-  const myNext = soon(planned.filter((s) => s.employeeId === me && !punches.some((p) => p.employeeId === me && p.out === null)), await reminderHours(mid), now)[0];
+  // One's own shifts: drafts are not shown before publication.
+  const myNext = soon(published(planned).filter((s) => s.employeeId === me && !punches.some((p) => p.employeeId === me && p.out === null)), await reminderHours(mid), now)[0];
   const pauseLine = (s: Planned, punch: Punch | undefined) => {
     const g = pauseGap(s, punch, now);
     if (!g) return null;
@@ -49,8 +55,11 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
       </div>
     );
   };
+  const threshold = manager ? (await getRules(mid)).weekHours : 0;
+  const week = weekOf(today);
+  const near = manager ? nearThreshold(week, await listPlanned(mid, week.from, week.to), punches, threshold, now) : [];
   const shiftOf = (p: Punch) => gap(p, planned)?.shift;
-  const coming = planned.filter((s) => s.employeeId === me && s.date >= today).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`)).slice(0, 3);
+  const coming = published(planned).filter((s) => s.employeeId === me && s.date >= today).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`)).slice(0, 3);
   const dayPunches = punches.filter((p) => p.date === shown);
   const absent = planned.filter((s) => s.date === shown && startsAt(s) < now && !dayPunches.some((p) => p.employeeId === s.employeeId));
   const press = (what: 'in' | 'break' | 'resume' | 'out', label: string, confirm?: string) =>
@@ -85,6 +94,8 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
     <>
       <Banner tone="info">{pick(lang, 'Pointages tenus par ST4FF. Les heures, les coûts et l’export de paie restent calculés à partir des pointages de Clover.', 'Punches kept by ST4FF. Hours, costs and the payroll export are still worked out from Clover clock-ins.')}</Banner>
       {myNext && <Banner tone="warn">{pick(lang, `Rappel : votre quart commence dans ${duration(lang, myNext.minutes)} (${dayLabel(lang, myNext.shift.date)}, ${myNext.shift.start}).`, `Reminder: your shift starts in ${duration(lang, myNext.minutes)} (${dayLabel(lang, myNext.shift.date)}, ${myNext.shift.start}).`)}</Banner>}
+      {myNext && <ShiftNotify lang={lang} shiftId={myNext.shift.id} text={pick(lang, `Votre quart commence à ${myNext.shift.start}.`, `Your shift starts at ${myNext.shift.start}.`)} />}
+      {near.length > 0 && <Banner tone="warn">{pick(lang, `Heures supplémentaires à prévenir (seuil ${threshold} h, pointé + quarts à venir) : `, `Overtime to head off (threshold ${threshold} h, punched + shifts to come): `)}{near.slice(0, 6).map((r) => `${name(r.employeeId)} (${num(lang, r.done)} + ${num(lang, r.coming)} h)`).join(', ')}.</Banner>}
       <Card title={pick(lang, 'Mon pointage', 'My clock')} icon="clock" sub={!open ? pick(lang, 'Vous n’êtes pas pointé.', 'You are not clocked in.') : onBreak(open) ? pick(lang, 'En pause.', 'On a break.') : pick(lang, `Pointé depuis ${time(open.in)}.`, `Clocked in since ${time(open.in)}.`)}>
         {rulesText && <p className="muted small">{rulesText}</p>}
         {!open && early?.blocked && (early.asked === 'asked' ? <p className="banner banner-info" role="status">{pick(lang, 'Demande envoyée : attendez la réponse d’un gérant.', 'Request sent: wait for a manager’s answer.')}</p>

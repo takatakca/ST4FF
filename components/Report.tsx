@@ -12,6 +12,7 @@ import { costOf, LATE_MINUTES, weekRows } from '@/lib/domain/report';
 import { chosen, placeOf, places } from '@/lib/domain/places';
 import { tierAtLeast } from '@/lib/app';
 import { PlaceTabs } from './PlaceTabs';
+import { positions } from '@/lib/domain/positions';
 import { employees, listPlanned, weekOf } from '@/lib/domain/staff';
 import { gap, listPunches } from '@/lib/domain/timeclock';
 
@@ -22,6 +23,7 @@ export async function Report({ ctx, offset, who, location }: { ctx: PageCtx; off
   const [roster, planned, punches, leave, onboarding] = await Promise.all([employees(mid), listPlanned(mid, w.from, w.to), listPunches(mid), listLeave(mid), listOnboarding(mid)]);
   if (!roster.ok) return <Retry lang={lang} at={new Date().toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA')} text={say(lang, roster.error)} />;
   const names = new Map(roster.list.map((e) => [e.id, e.name]));
+  const jobs = await positions(mid);
   const roles = new Map(roster.list.map((e) => [e.id, e.role]));
   const name = (id: string) => names.get(id) ?? goneName(lang, id);
   const where = tierAtLeast(ctx.tier, 'vip') ? await places(mid) : { list: [], home: {} };
@@ -95,6 +97,15 @@ export async function Report({ ctx, offset, who, location }: { ctx: PageCtx; off
           );
         })}
       </Card>
+      {jobs.list.length > 0 && (
+        <Card title={pick(lang, 'Par poste', 'By position')} icon="users">
+          {rows.length === 0 ? <Empty icon="calendar">{pick(lang, 'Rien cette semaine.', 'Nothing this week.')}</Empty> : [...jobs.list, { id: '', name: pick(lang, 'Sans poste', 'No position') }].map((x) => {
+            const mine = rows.filter((r) => (jobs.of[r.employeeId] ?? '') === x.id);
+            if (!mine.length) return null;
+            return <div key={x.id || 'none'} style={{ padding: '8px 0' }}><strong>{x.name}</strong><div className="muted small">{pick(lang, 'Prévu', 'Planned')} {h(mine.reduce((t, r) => t + r.planned, 0))} · {pick(lang, 'pointé', 'punched')} {h(mine.reduce((t, r) => t + r.punched, 0))}{showCost ? ` · ${pick(lang, 'coût', 'cost')} ${money(costOf(mine, wages, 'planned').cents, lang)} → ${money(costOf(mine, wages, 'punched').cents, lang)}` : ''}</div></div>;
+          })}
+        </Card>
+      )}
       <Card title={pick(lang, 'Intégrations en cours', 'Open onboardings')} icon="check" right={<Badge>{open.length}</Badge>} sub={pick(lang, 'État d’aujourd’hui, pas de la semaine affichée.', 'As of today, not of the week shown.')}>
         {open.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune intégration en cours.', 'No open onboarding.')}</Empty> : open.map((o) => { const p = progress(o); return (
           <div key={o.employeeId} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', padding: '8px 0' }}><span>{name(o.employeeId)}</span><Badge tone={p.done === p.total ? 'ok' : 'warn'}>{p.done} / {p.total}</Badge></div>

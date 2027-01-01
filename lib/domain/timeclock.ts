@@ -10,6 +10,7 @@ import { listAll } from './all';
 import { employees, listPlanned, type Planned } from './staff';
 import { clockRules } from './clock-rules';
 import { approvalFor } from './early-approval';
+import { published } from './publish';
 import { nextDay, wallTime } from './wall';
 
 export const PUNCHES = 'punches';
@@ -106,7 +107,7 @@ export async function tooEarly(mid: string, me: string, now = Date.now()): Promi
   const rules = await clockRules(mid);
   if (rules.early === 'off') return null;
   const today = localDate(now);
-  const mine = (await listPlanned(mid, today, nextDay(today))).filter((s) => s.employeeId === me);
+  const mine = published(await listPlanned(mid, today, nextDay(today))).filter((s) => s.employeeId === me);
   // The shift being arrived for: the first one that has not ended yet.
   const ends = (s: Planned) => (s.end <= s.start ? at(nextDay(s.date), s.end) : at(s.date, s.end));
   const shift = mine.filter((s) => ends(s) > now).sort((a, b) => at(a.date, a.start) - at(b.date, b.start))[0];

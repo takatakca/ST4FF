@@ -1,4 +1,6 @@
 // Premium — week templates: the shifts of a planned week kept under a name, applied to another week in one step.
+import { positions } from './positions';
+import { manualPublish } from './publish';
 import { placeOf, places } from './places';
 import crypto from 'node:crypto';
 import { readOnlyMerchants } from '../app';
@@ -33,7 +35,7 @@ export async function saveTemplate(mid: string, name: unknown, from: string): Pr
 }
 
 /** Identical shifts are not doubled; days older than 31 days and people no longer in Clover are left out and counted. */
-export async function applyTemplate(mid: string, id: string, from: string, role = '', location = ''): Promise<{ ok: true; added: number; skipped: number; gone: number; onLeave: number } | { ok: false; error: string }> {
+export async function applyTemplate(mid: string, id: string, from: string, role = '', location = '', position = ''): Promise<{ ok: true; added: number; skipped: number; gone: number; onLeave: number } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const d = await getStore().get<Template>(TEMPLATES, id);
   if (!d || d.merchantId !== mid) return { ok: false, error: 'Choose a template.' };
@@ -49,10 +51,13 @@ export async function applyTemplate(mid: string, id: string, from: string, role 
   const wanted = role ? new Set(roster.list.filter((e) => e.role === role).map((e) => e.id)) : null;
   // A location keeps the shifts of the people who belong there.
   const where = location ? await places(mid) : null;
+  const held = position ? await positions(mid) : null;
+  const draft = await manualPublish(mid);
   for (const s of d.data.shifts) {
     if (where && placeOf(where, s) !== location) continue;
     if (wanted && !wanted.has(s.employeeId)) continue;
-    const planned: Planned = { id: crypto.randomUUID(), employeeId: s.employeeId, date: dayOf(from, s.day), start: s.start, end: s.end };
+    if (held && held.of[s.employeeId] !== position) continue;
+    const planned: Planned = { id: crypto.randomUUID(), employeeId: s.employeeId, date: dayOf(from, s.day), start: s.start, end: s.end, ...(draft ? { draft } : {}) };
     if (!active.has(s.employeeId)) { gone++; continue; }
     if (planned.date < oldest || existing.has(same(planned))) { skipped++; continue; }
     if (onLeave(leave, planned.employeeId, planned.date)) warned++;

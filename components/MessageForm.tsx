@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Lang } from '@/lib/core/i18n';
 
-export function MessageForm({ lang, screen, people }: { lang: Lang; screen: string; people: Array<{ id: string; name: string; roleLabel?: string; placeLabel?: string }> }) {
+export function MessageForm({ lang, screen, people }: { lang: Lang; screen: string; people: Array<{ id: string; name: string; roleLabel?: string; placeLabel?: string; jobLabel?: string }> }) {
   const t = (fr: string, en: string) => (lang === 'en' ? en : fr);
   const router = useRouter();
   const [text, setText] = useState('');
@@ -41,7 +41,7 @@ export function MessageForm({ lang, screen, people }: { lang: Lang; screen: stri
         <textarea id="text" name="text" required rows={3} maxLength={500} value={text} onChange={(e) => { setText(e.target.value); setSaid(null); }} />
       </div>
       <div className="row" style={{ gap: 8, margin: '6px 0' }}>
-        {([['roleLabel', t('Rôle', 'Role')], ['placeLabel', t('Emplacement', 'Location')]] as const).flatMap(([field, word]) => [...new Set(people.map((p) => p[field]).filter(Boolean))].map((value) => {
+        {([['roleLabel', t('Rôle', 'Role')], ['placeLabel', t('Emplacement', 'Location')], ['jobLabel', t('Poste', 'Position')]] as const).flatMap(([field, word]) => [...new Set(people.map((p) => p[field]).filter(Boolean))].map((value) => {
           const ids = people.filter((p) => p[field] === value).map((p) => p.id);
           const all = ids.every((id) => to.includes(id));
           return <button key={`${field}:${value}`} type="button" className="ghost small" aria-pressed={all} onClick={() => setTo((now) => (all ? now.filter((x) => !ids.includes(x)) : [...new Set([...now, ...ids])]))}>{word} : {value} ({ids.length})</button>;

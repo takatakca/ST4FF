@@ -10,6 +10,7 @@ import { say } from '@/lib/domain/errors';
 import { dayLabel, goneName } from '@/lib/domain/format';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees, listPlanned, weekOf } from '@/lib/domain/staff';
+import { published } from '@/lib/domain/publish';
 import { listSwaps, OPEN, type Swap, type SwapState } from '@/lib/domain/swaps';
 import { listTemplates } from '@/lib/domain/templates';
 
@@ -27,7 +28,8 @@ export async function Swaps({ ctx }: { ctx: PageCtx }) {
   const stamp = screenStamp(ctx.session);
   const manager = ctx.can('staff.schedule');
   const today = localDate();
-  const [roster, planned, swaps] = await Promise.all([employees(mid), listPlanned(mid, today, weekOf(today, 8).to), listSwaps(mid)]);
+  const [roster, every, swaps] = await Promise.all([employees(mid), listPlanned(mid, today, weekOf(today, 8).to), listSwaps(mid)]);
+  const planned = published(every);
   if (!roster.ok) return <Retry lang={lang} at={new Date().toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA')} text={say(lang, roster.error)} />;
   const names = new Map(roster.list.map((e) => [e.id, e.name]));
   const name = (id: string) => names.get(id) ?? goneName(lang, id);
@@ -88,7 +90,7 @@ export async function Swaps({ ctx }: { ctx: PageCtx }) {
   );
 }
 
-export async function WeekTemplates({ ctx, offset, places, roles }: { ctx: PageCtx; offset: number; roles: Array<[string, string]>; places: Array<{ id: string; name: string }> }) {
+export async function WeekTemplates({ ctx, offset, positions, places, roles }: { ctx: PageCtx; offset: number; positions: Array<{ id: string; name: string }>; roles: Array<[string, string]>; places: Array<{ id: string; name: string }> }) {
   const { lang } = ctx;
   const list = await listTemplates(ctx.merchantId!);
   const stamp = screenStamp(ctx.session);
@@ -97,6 +99,7 @@ export async function WeekTemplates({ ctx, offset, places, roles }: { ctx: PageC
       {list.length > 0 && <ApiForm action="/api/staff/templates" lang={lang} extra={{ forMerchant: stamp, week: offset }} fields={[
         { name: 'apply', label: pick(lang, 'Modèle', 'Template'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un modèle…', 'Choose a template…') }, ...list.map((t) => ({ value: t.id, label: `${t.name} (${t.shifts.length})` }))] },
         { name: 'role', label: pick(lang, 'Pour quel rôle', 'For which role'), type: 'select', options: [{ value: '', label: pick(lang, 'Tous les rôles', 'Every role') }, ...roles.map(([value, label]) => ({ value, label }))] },
+        ...(positions.length ? [{ name: 'position', label: pick(lang, 'Pour quel poste', 'For which position'), type: 'select' as const, options: [{ value: '', label: pick(lang, 'Tous les postes', 'All positions') }, ...positions.map((x) => ({ value: x.id, label: x.name }))] }] : []),
         ...(places.length ? [{ name: 'location', label: pick(lang, 'Pour quel emplacement', 'For which location'), type: 'select' as const, options: [{ value: '', label: pick(lang, 'Tous les emplacements', 'All locations') }, ...places.map((l) => ({ value: l.id, label: l.name }))] }] : []),
       ]} submit={pick(lang, 'Appliquer à la semaine', 'Apply to the week')} result={pick(lang, '{added} quart(s) ajouté(s), {skipped} ignoré(s), {gone} pour des employés retirés, {onLeave} pendant un congé.', '{added} shift(s) added, {skipped} skipped, {gone} for former employees, {onLeave} during time off.')} />}
       <ApiForm action="/api/staff/templates" lang={lang} extra={{ forMerchant: stamp, week: offset }} fields={[{ name: 'name', label: pick(lang, 'Nom du nouveau modèle (semaine affichée)', 'Name of the new template (week on screen)'), required: true }]}

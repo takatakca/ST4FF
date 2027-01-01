@@ -2,6 +2,7 @@
 // shift: active person, no overlap with their other shifts. The note and the planned break travel with it.
 import { readOnlyMerchants } from '../app';
 import { getStore } from '../core/store';
+import { manualPublish } from './publish';
 import { employees, listPlanned, PLANNED, plannedLength, type Planned } from './staff';
 import { nextDay } from './wall';
 
@@ -22,7 +23,8 @@ export async function moveShift(mid: string, input: { shiftId?: unknown; date?: 
   if (!roster.ok) return { ok: false, error: roster.error };
   const person = roster.list.find((e) => e.id === employeeId);
   if (!person) return { ok: false, error: 'Employee is not active in Clover.' };
-  const moved: Planned = { ...d.data, date, employeeId };
+  // With manual publication, a moved shift is a change the team has not been shown yet.
+  const moved: Planned = { ...d.data, date, employeeId, ...((await manualPublish(mid)) ? { draft: true } : {}) };
   const [a, b] = span(moved);
   if ((await listPlanned(mid, before(date), nextDay(date))).some((p) => { const [x, y] = span(p); return p.id !== moved.id && p.employeeId === employeeId && x < b && a < y; })) return { ok: false, error: 'The colleague already has a shift at that time.' };
   await getStore().put(PLANNED, moved.id, mid, moved, day.toISOString());
