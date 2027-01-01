@@ -4,7 +4,7 @@ import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
 import { sessionFromRequest } from '@/lib/core/session';
-import { answerSwap, checkAccept, askSwap } from '@/lib/domain/swaps';
+import { answerSwap, busyAt, checkAccept, askSwap } from '@/lib/domain/swaps';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,5 +41,7 @@ export const GET = spoken(async (req: Request) => {
   if (stale) return stale;
   const id = new URL(req.url).searchParams.get('id') ?? '';
   const r = await checkAccept(c.merchantId, me, id);
-  return r.ok ? ok() : fail(say(langOf(req), r.error), r.error === 'The shift has changed since this request: ask again.' ? 409 : 400);
+  // A shift at that time does not stop the acceptance; it is said in the question, before anything is written.
+  if (r.ok) return ok((await busyAt(c.merchantId, r.swap)) ? { warn: langOf(req) === 'en' ? 'You already have a shift at that time: a manager will not be able to approve.' : 'Vous avez déjà un quart à cette heure : un gérant ne pourra pas approuver.' } : {});
+  return fail(say(langOf(req), r.error), r.error === 'The shift has changed since this request: ask again.' ? 409 : 400);
 });
