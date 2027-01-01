@@ -1,3 +1,4 @@
+import { once } from '@/lib/domain/once';
 import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { langOf, say } from '@/lib/domain/errors';
@@ -23,7 +24,7 @@ export const POST = spoken(async (req: Request) => {
   if (!b) return fail(say(langOf(req), 'JSON body required'));
   const other = staleScreen(req, b.forMerchant, c.merchantId);
   if (other) return other;
-  const r = await publishShift(c.merchantId, b);
+  const r = await once(c.merchantId, b, () => publishShift(c.merchantId, b));
   return r.ok ? ok() : fail(say(langOf(req), r.error));
 });
 export const DELETE = spoken(async (req: Request) => {

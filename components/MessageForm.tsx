@@ -8,6 +8,8 @@ import type { Lang } from '@/lib/core/i18n';
 export function MessageForm({ lang, screen, people }: { lang: Lang; screen: string; people: Array<{ id: string; name: string; roleLabel?: string; placeLabel?: string; jobLabel?: string }> }) {
   const t = (fr: string, en: string) => (lang === 'en' ? en : fr);
   const router = useRouter();
+  // The same key until a post is known to be done: a second try after a lost answer does not post twice.
+  const attempt = useRef('');
   const [text, setText] = useState('');
   const [to, setTo] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -27,12 +29,13 @@ export function MessageForm({ lang, screen, people }: { lang: Lang; screen: stri
     e.preventDefault();
     if (busy) return;
     setBusy(true); setSaid(null);
-    const res = await fetch('/api/staff/messages', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, to, forMerchant: screen, ...(file ? { file } : {}) }) }).catch(() => null);
+    attempt.current ||= crypto.randomUUID();
+    const res = await fetch('/api/staff/messages', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ once: attempt.current, text, to, forMerchant: screen, ...(file ? { file } : {}) }) }).catch(() => null);
     const j = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : {};
     setBusy(false);
     if (!res?.ok) return setSaid({ ok: false, text: j.error ?? t('Pas de réseau, ou serveur injoignable. Rien n’est confirmé.', 'No network, or the server cannot be reached. Nothing is confirmed.') });
     setSaid({ ok: true, text: to.length ? t(`Message publié pour ${to.length} personne(s).`, `Message posted to ${to.length} person(s).`) : t('Message publié pour toute l’équipe.', 'Message posted to the whole team.') });
-    setText(''); setTo([]); setFile(null); if (picker.current) picker.current.value = ''; router.refresh();
+    attempt.current = ''; setText(''); setTo([]); setFile(null); if (picker.current) picker.current.value = ''; router.refresh();
   }
   return (
     <form onSubmit={send} className="api-form">
