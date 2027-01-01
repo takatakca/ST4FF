@@ -33,6 +33,9 @@ export async function decideApproval(mid: string, requestId: string, approve: bo
   return true;
 }
 
+/** True once somebody answered this request (or it is gone): there is nothing left to allow or refuse. */
+export const answered = async (mid: string, requestId: string) => !(await listApprovals(mid)).some((x) => x.id === requestId && x.state === 'asked');
+
 /** What a screen waiting on approvals shows: one's own answer, and for a manager the requests still to answer. */
 export async function approvalStamp(mid: string, me: string, manager: boolean): Promise<string> {
   const all = await listApprovals(mid);

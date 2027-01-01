@@ -142,8 +142,8 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
           {waiting.map((a) => (
             <div key={a.id} style={row}><div><strong>{name(a.employeeId)}</strong><div className="muted small">{dayLabel(lang, a.date)} · {pick(lang, 'quart de', 'shift at')} {a.start}</div></div>
               <div className="row">
-                <RemoveButton screen={stamp} lang={lang} method="POST" done="hativeOk" url={`/api/staff/clock/approval?id=${a.id}&approve=1`} label={pick(lang, 'Permettre', 'Allow')} />
-                <RemoveButton screen={stamp} lang={lang} method="POST" done="hativeNon" url={`/api/staff/clock/approval?id=${a.id}&approve=0`} label={pick(lang, 'Refuser', 'Refuse')} />
+                <RemoveButton screen={stamp} lang={lang} method="POST" done="hativeOk" check={{ url: `/api/staff/clock/approval?id=${a.id}`, gone: 'hativeDeja' }} url={`/api/staff/clock/approval?id=${a.id}&approve=1`} label={pick(lang, 'Permettre', 'Allow')} />
+                <RemoveButton screen={stamp} lang={lang} method="POST" done="hativeNon" check={{ url: `/api/staff/clock/approval?id=${a.id}`, gone: 'hativeDeja' }} url={`/api/staff/clock/approval?id=${a.id}&approve=0`} label={pick(lang, 'Refuser', 'Refuse')} />
               </div></div>
           ))}
         </Card>
