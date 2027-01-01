@@ -6,6 +6,7 @@ import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchantOrDevice, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
 import { listMessages, postMessage, removeMessage } from '@/lib/domain/messages';
+import { forPerson, removeReads } from '@/lib/domain/message-reads';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +14,12 @@ export const dynamic = 'force-dynamic';
 export const GET = spoken(async (req: Request) => {
   const c = await requireMerchantOrDevice(req, 'premium', { action: 'staff.read_messages', kind: 'team' });
   if (!isCtx(c)) return c;
-  return ok({ messages: await listMessages(c.merchantId) });
+  // A team device shows only what is for everyone; a person also sees what is addressed to them.
+  const all = await listMessages(c.merchantId);
+  const me = c.device ? '' : sessionFromRequest(req)?.employeeId ?? '';
+  const writer = !c.device && (await requireMerchant(req, 'premium', { action: 'staff.post_messages' }));
+  const everything = writer && isCtx(writer);
+  return ok({ messages: everything ? all : all.filter((m) => forPerson(m, me)) });
 });
 
 export const POST = spoken(async (req: Request) => {
@@ -25,9 +31,12 @@ export const POST = spoken(async (req: Request) => {
   if (other) return other;
   // The session keeps the bare name: take the list's one, which tells homonyms apart.
   const me = sessionFromRequest(req)?.employeeId;
-  const roster = me ? await employees(c.merchantId) : null;
+  const to = Array.isArray(b.to) ? [...new Set(b.to.map(String))].slice(0, 200) : [];
+  const roster = me || to.length ? await employees(c.merchantId) : null;
+  if (to.length && !roster?.ok) return fail(say(langOf(req), roster?.error ?? 'Not saved'));
+  if (roster?.ok && to.some((id) => !roster.list.some((e) => e.id === id))) return fail(say(langOf(req), 'Employee is not active in Clover.'));
   const author = (roster?.ok ? roster.list.find((e) => e.id === me)?.name : undefined) ?? c.actor;
-  const r = await postMessage(c.merchantId, author, b.text);
+  const r = await postMessage(c.merchantId, author, b.text, to, me ?? undefined);
   return r.ok ? ok({ message: r.message }) : fail(say(langOf(req), r.error));
 });
 
@@ -36,5 +45,8 @@ export const DELETE = spoken(async (req: Request) => {
   if (!isCtx(c)) return c;
   const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
   if (stale) return stale;
-  return (await removeMessage(c.merchantId, new URL(req.url).searchParams.get('id') ?? '')) ? ok() : fail(say(langOf(req), 'Not found'), 404);
+  const id = new URL(req.url).searchParams.get('id') ?? '';
+  if (!(await removeMessage(c.merchantId, id))) return fail(say(langOf(req), 'Not found'), 404);
+  await removeReads(c.merchantId, id);
+  return ok();
 });

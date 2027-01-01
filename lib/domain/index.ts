@@ -7,13 +7,15 @@ import { sweepLeave } from './leave';
 import { sweepOutbox } from './outbox';
 import { sweepSwaps } from './swaps';
 import { sweepRequests } from './time-off';
+import { queueReminders } from './reminders';
+import { sweepReads } from './message-reads';
 import { notifyAlerts, recordAll } from './notify';
 import { recordEmployeeChange, sweepJournal } from './journal';
 import { getMerchant, merchantTier } from '../clover/oauth';
 import { localDate } from '../core/time';
 
 export const hooks: AppHooks = {
-  async tick() { return { messagesRemoved: await sweepMessages(), alertsLogged: await recordAll(), alertsSent: await notifyAlerts(), logRemoved: await sweepJournal(), leaveRemoved: await sweepLeave(), outboxRemoved: await sweepOutbox(), swapsRemoved: await sweepSwaps(), requestsRemoved: await sweepRequests() }; },
+  async tick() { return { messagesRemoved: await sweepMessages(), alertsLogged: await recordAll(), alertsSent: await notifyAlerts(), logRemoved: await sweepJournal(), leaveRemoved: await sweepLeave(), outboxRemoved: await sweepOutbox(), swapsRemoved: await sweepSwaps(), requestsRemoved: await sweepRequests(), remindersQueued: await queueReminders(), readsRemoved: await sweepReads() }; },
   // Employee added, changed or removed in Clover → a line in the VIP alert log.
   async onCloverEvent(e) {
     if (e.prefix === 'E' && merchantTier(await getMerchant(e.merchantId)) === 'vip') await recordEmployeeChange(e.merchantId, e.objectId, e.type, localDate(), e.ts);
@@ -67,6 +69,7 @@ export const tierFeatures: TierFeatures = {
     ['Quarts ouverts offerts à l’équipe, approuvés par un gérant', 'Open shifts offered to the team, approved by a manager'],
     ['Pointeuse : arrivée, pause, départ, correction par un gérant, écart avec l’horaire', 'Time clock: in, break, out, manager correction, gap with the schedule'],
     ['Notes sur les quarts', 'Notes on shifts'],
+    ['Rappels à l’écran, pauses prévues et prises, messages ciblés avec accusés de lecture', 'On-screen reminders, planned and taken breaks, targeted messages with read receipts'],
     ['Congés notés par le gérant, signalés dans les horaires', 'Time off noted by the manager, flagged in schedules'],
     ['Horaire de la semaine affiché sur un appareil du commerce', 'The week’s schedule shown on a store device'],
   ],
