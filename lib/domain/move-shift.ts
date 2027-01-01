@@ -12,7 +12,7 @@ const span = (p: { date: string; start: string; end: string }) => {
 };
 const before = (d: string) => new Date(Date.parse(`${d}T12:00:00Z`) - 86400_000).toISOString().slice(0, 10);
 
-export async function moveShift(mid: string, input: { shiftId?: unknown; date?: unknown; employeeId?: unknown }): Promise<{ ok: true; name: string; date: string } | { ok: false; error: string }> {
+export async function moveShift(mid: string, input: { shiftId?: unknown; date?: unknown; employeeId?: unknown }, dry = false): Promise<{ ok: true; name: string; date: string } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const d = await getStore().get<Planned>(PLANNED, String(input.shiftId ?? ''));
   if (!d || d.merchantId !== mid) return { ok: false, error: 'Choose a shift.' };
@@ -27,6 +27,7 @@ export async function moveShift(mid: string, input: { shiftId?: unknown; date?: 
   const moved: Planned = { ...d.data, date, employeeId, ...((await manualPublish(mid)) ? { draft: true } : {}) };
   const [a, b] = span(moved);
   if ((await listPlanned(mid, before(date), nextDay(date))).some((p) => { const [x, y] = span(p); return p.id !== moved.id && p.employeeId === employeeId && x < b && a < y; })) return { ok: false, error: 'The colleague already has a shift at that time.' };
-  await getStore().put(PLANNED, moved.id, mid, moved, day.toISOString());
+  // A check only: every refusal above is the one the move would get.
+  if (!dry) await getStore().put(PLANNED, moved.id, mid, moved, day.toISOString());
   return { ok: true, name: person.name, date };
 }
