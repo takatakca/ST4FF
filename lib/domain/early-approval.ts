@@ -32,3 +32,11 @@ export async function decideApproval(mid: string, requestId: string, approve: bo
   await getStore().put<Approval>(APPROVALS, id(mid, a.employeeId, a.date, a.start), mid, { ...a, state: approve ? 'approved' : 'refused' });
   return true;
 }
+
+/** What a screen waiting on approvals shows: one's own answer, and for a manager the requests still to answer. */
+export async function approvalStamp(mid: string, me: string, manager: boolean): Promise<string> {
+  const all = await listApprovals(mid);
+  const mine = all.filter((a) => a.employeeId === me).map((a) => `${a.id}:${a.state}`);
+  const waiting = manager ? all.filter((a) => a.state === 'asked').map((a) => a.id) : [];
+  return `${mine.sort().join(',')}|${waiting.sort().join(',')}`;
+}
