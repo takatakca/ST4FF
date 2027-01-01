@@ -24,24 +24,30 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
   const clock = () => new Date().toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA', { hour: '2-digit', minute: '2-digit' });
   const retry = async () => { setBusy(true); await load(key); setBusy(false); };
 
-  // One reading at a time: a slow answer must not pile up with the next minute's.
-  const reading = useRef(false);
+  // One reading at a time per key: a slow answer must not pile up with the next minute's. A device moved to another
+  // business while a reading is on its way must never show (or act on) what the first key answers.
+  const reading = useRef('');
+  const current = useRef(key);
+  current.current = key;
   const load = useCallback(async (k: string) => {
-    if (reading.current) return;
-    reading.current = true;
-    try { await read_(k); } finally { reading.current = false; }
+    if (reading.current === k) return;
+    reading.current = k;
+    try { await read_(k); } finally { if (reading.current === k) reading.current = ''; }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang]);
   const read_ = async (k: string) => {
     const res = await fetch('/api/staff/messages', { headers: { authorization: `Bearer ${k}` }, cache: 'no-store', signal: AbortSignal.timeout(25_000) }).catch(() => null);
+    if (current.current !== k) return;
     if (!res) return setError(t('Pas de réponse (réseau ou serveur lent). Nouvel essai dans une minute.', 'No answer (network or slow server). Trying again in a minute.'));
-    if (res.status === 401) { write(''); setKey(''); setList(null); setDays(null); return setError(t('Clé inconnue ou révoquée.', 'Unknown or revoked key.')); }
+    if (res.status === 401) { write(''); setKey(''); setList(null); setDays(null); setWeekError(''); setReadAt(''); return setError(t('Clé inconnue ou révoquée.', 'Unknown or revoked key.')); }
     if (res.status === 402) return setError(t('Les messages d’équipe demandent le forfait Premium.', 'Team messages need the Premium plan.'));
     const j = await res.json().catch(() => ({}));
+    if (current.current !== k) return;
     if (!res.ok) return setError(j.error ?? t('Messages indisponibles pour le moment. Nouvel essai dans une minute.', 'Messages are unavailable right now. Trying again in a minute.'));
     setError(''); setList(j.messages ?? []); setReadAt(clock());
     const week = await fetch('/api/staff/team-week', { headers: { authorization: `Bearer ${k}` }, cache: 'no-store', signal: AbortSignal.timeout(25_000) }).catch(() => null);
     const w = week ? await week.json().catch(() => ({})) : {};
+    if (current.current !== k) return;
     if (week?.ok) { setDays(w.days ?? []); setWeekError(''); } else setWeekError(t('Horaire indisponible pour le moment.', 'Schedule unavailable right now.'));
   };
 
@@ -96,7 +102,7 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
                   {d.off.length > 0 && <p className="muted" style={{ margin: '4px 0' }}>{t('En congé : ', 'Time off: ')}{d.off.join(', ')}</p>}
                 </article>
               ))}
-          <button type="button" className="ghost" onClick={() => { write(''); setKey(''); setList(null); setDays(null); }}>{t('Débrancher cet appareil', 'Disconnect this device')}</button>
+          <button type="button" className="ghost" onClick={() => { write(''); setKey(''); setList(null); setDays(null); setError(''); setWeekError(''); setReadAt(''); }}>{t('Débrancher cet appareil', 'Disconnect this device')}</button>
         </>
       )}
     </main>
