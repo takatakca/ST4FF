@@ -13,6 +13,10 @@ export const SCREEN_HELP: Record<string, Line[]> = {
     ['Un quart qui finit avant de commencer (22:00 → 06:00) se termine le lendemain.', 'A shift ending before it starts (22:00 → 06:00) ends the next day.'],
     ['Cherchez un nom, ou imprimez l’horaire de la semaine affichée.', 'Search a name, or print the schedule of the week shown.'],
   ],
+  swaps: [
+    ['Proposez un de vos quarts à venir à un collègue. Il accepte ou dit non dans ce même écran.', 'Offer one of your upcoming shifts to a colleague. They accept or decline on this same screen.'],
+    ['Quand le collègue a accepté, un gérant approuve : l’horaire change seulement à ce moment.', 'Once the colleague accepts, a manager approves: the schedule changes only then.'],
+  ],
   leave: [['Notez l’employé et les dates, sans motif. L’horaire affiche « En congé » ; rien n’est bloqué.', 'Note the employee and dates, with no reason. The schedule shows “Time off”; nothing is blocked.']],
   messages: [['Les messages se lisent ici et sur un appareil d’équipe (page /team). Gardés 90 jours.', 'Messages are read here and on a team device (page /team). Kept 90 days.']],
   alerts: [['« Vérifier maintenant » remplit le journal ; « Marquer vue » retire une alerte des « à voir ». Cherchez ou filtrez au besoin.', '“Check now” fills the log; “Mark seen” removes an alert from the new ones. Search or filter as needed.']],

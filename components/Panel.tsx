@@ -1,3 +1,4 @@
+import { Swaps, WeekTemplates } from './Swaps';
 import { SharedWords } from './SharedWords';
 import { screenStamp } from '@/lib/domain/same-business';
 import { StaleTab } from './StaleTab';
@@ -48,6 +49,12 @@ const REMOVED: Record<string, [string, string]> = {
   conge: ['Congé retiré.', 'Time off removed.'],
   message: ['Message retiré.', 'Message removed.'],
   emplacement: ['Emplacement retiré.', 'Location removed.'],
+  approuve: ['Échange approuvé : l’horaire est à jour.', 'Swap approved: the schedule is updated.'],
+  refuse: ['Échange refusé : l’horaire ne change pas.', 'Swap refused: the schedule does not change.'],
+  accepte: ['Accepté. Un gérant doit encore approuver.', 'Accepted. A manager still has to approve.'],
+  decline: ['Demande refusée.', 'Request declined.'],
+  annule: ['Demande annulée.', 'Request cancelled.'],
+  modele: ['Modèle retiré.', 'Template removed.'],
   verifie: ['Vérification faite.', 'Check done.'],
   vue: ['Alerte marquée vue.', 'Alert marked as seen.'],
   envoi: ['Envoi annulé.', 'Send cancelled.'],
@@ -70,6 +77,7 @@ function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?
     case 'wages': return <Wages ctx={ctx} />;
     case 'schedule': return <Schedule ctx={ctx} offset={weekParam(query, WEEKS_AHEAD)} query={query} />;
     case 'messages': return <Messages ctx={ctx} query={query} />;
+    case 'swaps': return <Swaps ctx={ctx} />;
     case 'leave': return <TimeOff ctx={ctx} />;
     case 'alerts': return <Alerts ctx={ctx} query={query} />;
     case 'payroll': { const p = period(query?.week, query?.weeks); return <Payroll ctx={ctx} offset={p.offset} weeks={p.weeks} />; }
@@ -120,6 +128,7 @@ async function MyWeek({ ctx }: { ctx: PageCtx }) {
             {d.off.length > 0 && <div className="muted small">{pick(lang, 'En congé : ', 'Time off: ')}{d.off.join(', ')}</div>}</td></tr>)}</tbody></table></div>
         )}
       </Card>
+      <p><a className="btn" href="/app/swaps">{pick(lang, 'Échanger un quart', 'Swap a shift')}</a></p>
       {ctx.can('staff.read_messages') && <p><a className="btn" href="/app/messages">{pick(lang, 'Voir les messages d’équipe', 'See team messages')}</a></p>}
     </>
   );
@@ -489,6 +498,7 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       <Card title={pick(lang, 'Copier la semaine précédente', 'Copy the previous week')} icon="repeat" sub={pick(lang, `Semaine visée : ${dayLabel(lang, w.from)} · les quarts identiques ne sont pas doublés.`, `Target week: ${dayLabel(lang, w.from)} · identical shifts are not doubled.`)}>
         <ApiForm action="/api/staff/schedule" fields={[]} extra={{ forMerchant: screenStamp(ctx.session), copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s), {onLeave} pendant un congé.', '{added} shift(s) copied, {skipped} skipped, {onLeave} during time off.')} lang={lang} />
       </Card>
+      <WeekTemplates ctx={ctx} offset={offset} />
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
         {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" extra={{ forMerchant: screenStamp(ctx.session) }} fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...(e.ok ? e.list : []).map((s) => ({ value: s.id, label: s.name }))] },
