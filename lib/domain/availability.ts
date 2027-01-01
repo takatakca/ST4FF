@@ -1,5 +1,6 @@
 // Premium — what a person says about their own week: which days, and between which hours. No reason is asked or kept.
 // It only warns the person building the schedule; it blocks nothing.
+import { unreadable } from './plain-values';
 import { readOnlyMerchants } from '../app';
 import { getStore } from '../core/store';
 import { listAll } from './all';
@@ -21,6 +22,7 @@ export async function saveAvailability(mid: string, me: string, days: unknown): 
   if (!Array.isArray(days) || days.length !== 7) return { ok: false, error: 'Give the seven days.' };
   const clean: Day[] = [];
   for (const d of days as Array<Partial<Day>>) {
+    if (d && unreadable(d, ['from', 'to'])) return { ok: false, error: 'Times must be HH:MM.' };
     const on = d?.on === true; const from = on ? String(d.from ?? '') : ''; const to = on ? String(d.to ?? '') : '';
     if ((from && !TIME.test(from)) || (to && !TIME.test(to))) return { ok: false, error: 'Times must be HH:MM.' };
     if (from && to && from >= to) return { ok: false, error: 'The end time must be after the start time.' };
