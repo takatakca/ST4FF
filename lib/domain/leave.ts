@@ -57,3 +57,7 @@ export async function sweepLeave(now = Date.now()): Promise<number> {
   }
   return removed;
 }
+
+/** The requests still waiting for an answer that fall on these days: said while the schedule is built, nothing blocked. */
+export const waitingOn = <T extends { employeeId: string; from: string; to: string; state: string }>(requests: T[], from: string, to: string, employeeId?: string): T[] =>
+  requests.filter((r) => r.state === 'asked' && r.from <= to && from <= r.to && (!employeeId || r.employeeId === employeeId));
