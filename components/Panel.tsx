@@ -105,7 +105,7 @@ function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?
     case 'swaps': return <><OpenShifts ctx={ctx} /><Swaps ctx={ctx} /></>;
     case 'requests': return <Requests ctx={ctx} />;
     case 'onboarding': return <Onboarding ctx={ctx} />;
-    case 'report': return <Report ctx={ctx} offset={weekParam(query, WEEKS_AHEAD)} />;
+    case 'report': return <Report ctx={ctx} offset={weekParam(query, WEEKS_AHEAD)} who={param(query, 'employee')} />;
     case 'clock': return <TimeClock ctx={ctx} day={query?.day} />;
     case 'leave': return <TimeOff ctx={ctx} />;
     case 'alerts': return <Alerts ctx={ctx} query={query} />;

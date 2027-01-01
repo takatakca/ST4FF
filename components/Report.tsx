@@ -1,55 +1,82 @@
 import { PrintButton } from './PrintButton';
 import { Retry } from './Retry';
-import { Badge, Card, Empty, Stat } from './ui';
+import { Badge, Banner, Card, Empty, Stat } from './ui';
 import { money, pick } from '@/lib/core/i18n';
 import { localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';
 import { say } from '@/lib/domain/errors';
 import { dayLabel, goneName, num } from '@/lib/domain/format';
-import { project } from '@/lib/domain/forecast';
 import { listLeave } from '@/lib/domain/leave';
-import { weekRows } from '@/lib/domain/report';
+import { listOnboarding, progress } from '@/lib/domain/onboarding';
+import { costOf, LATE_MINUTES, weekRows } from '@/lib/domain/report';
 import { employees, listPlanned, weekOf } from '@/lib/domain/staff';
 import { listPunches } from '@/lib/domain/timeclock';
 
-export async function Report({ ctx, offset }: { ctx: PageCtx; offset: number }) {
+export async function Report({ ctx, offset, who }: { ctx: PageCtx; offset: number; who: string }) {
   const { lang, merchantId } = ctx;
   const mid = merchantId!;
   const w = weekOf(localDate(), offset);
-  const [roster, planned, punches, leave] = await Promise.all([employees(mid), listPlanned(mid, w.from, w.to), listPunches(mid), listLeave(mid)]);
+  const [roster, planned, punches, leave, onboarding] = await Promise.all([employees(mid), listPlanned(mid, w.from, w.to), listPunches(mid), listLeave(mid), listOnboarding(mid)]);
   if (!roster.ok) return <Retry lang={lang} at={new Date().toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA')} text={say(lang, roster.error)} />;
   const names = new Map(roster.list.map((e) => [e.id, e.name]));
-  const rows = weekRows(w, planned, punches, leave).sort((a, b) => (names.get(a.employeeId) ?? '').localeCompare(names.get(b.employeeId) ?? '', 'fr'));
-  const sum = (k: 'planned' | 'punched' | 'punches' | 'late' | 'auto' | 'off') => rows.reduce((t, r) => t + r[k], 0);
+  const name = (id: string) => names.get(id) ?? goneName(lang, id);
+  const all = weekRows(w, planned, punches, leave).sort((a, b) => name(a.employeeId).localeCompare(name(b.employeeId), 'fr'));
+  const one = who && (names.has(who) || all.some((r) => r.employeeId === who)) ? who : '';
+  const rows = one ? all.filter((r) => r.employeeId === one) : all;
+  const open = onboarding.filter((o) => !one || o.employeeId === one);
+  const sum = (f: (r: (typeof rows)[number]) => number) => rows.reduce((t, r) => t + f(r), 0);
+  const wages = new Map(roster.list.map((e) => [e.id, e.wageCents]));
   const showCost = ctx.can('staff.wages');
-  const cost = showCost ? project(planned.filter((s) => s.date >= w.from && s.date <= w.to), new Map(roster.list.map((e) => [e.id, e.wageCents]))) : null;
+  const plannedCost = showCost ? costOf(rows, wages, 'planned') : null;
+  const punchedCost = showCost ? costOf(rows, wages, 'punched') : null;
   const h = (n: number) => `${num(lang, n)} h`;
+  const clocked = all.some((r) => r.punches > 0);
+  const link = (o: number, e = one) => `/app/report?week=${o}${e ? `&employee=${encodeURIComponent(e)}` : ''}`;
+  const days = (list: string[]) => list.map((d) => dayLabel(lang, d)).join(', ');
   return (
     <>
-      <div className="row no-print" style={{ marginBottom: 16 }}>
-        <a className="btn ghost" href={`/app/report?week=${offset - 1}`}>{pick(lang, 'Semaine précédente', 'Previous week')}</a>
-        <a className="btn ghost" href={`/app/report?week=${offset + 1}`}>{pick(lang, 'Semaine suivante', 'Next week')}</a>
+      <div className="row no-print" style={{ marginBottom: 12 }}>
+        <a className="btn ghost" href={link(offset - 1)}>{pick(lang, 'Semaine précédente', 'Previous week')}</a>
+        <a className="btn ghost" href={link(offset + 1)}>{pick(lang, 'Semaine suivante', 'Next week')}</a>
         <PrintButton label={pick(lang, 'Imprimer le rapport', 'Print the report')} />
       </div>
-      <Card title={`${dayLabel(lang, w.from)} → ${dayLabel(lang, w.to)}`} icon="chart" sub={pick(lang, 'D’après l’horaire et les pointages de ST4FF. Les heures et le coût réels de Clover sont à l’écran « Semaine ».', 'From the ST4FF schedule and punches. Real hours and cost from Clover are on the “Week” screen.')}>
+      <form method="get" action="/app/report" className="row no-print" style={{ marginBottom: 16, alignItems: 'end' }}>
+        <input type="hidden" name="week" value={offset} />
+        <div className="field"><label htmlFor="employee">{pick(lang, 'Employé', 'Employee')}</label>
+          <select id="employee" name="employee" defaultValue={one}><option value="">{pick(lang, 'Toute l’équipe', 'Whole team')}</option>{roster.list.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
+        <button type="submit" className="ghost">{pick(lang, 'Afficher', 'Show')}</button>
+      </form>
+      <Card title={`${one ? `${name(one)} · ` : ''}${dayLabel(lang, w.from)} → ${dayLabel(lang, w.to)}`} icon="chart" sub={pick(lang, 'D’après l’horaire et les pointages de ST4FF, au taux simple, sans rien déduire. Ce n’est pas la paie : les heures et le coût de Clover sont à l’écran « Semaine ».', 'From the ST4FF schedule and punches, at straight time, with nothing deducted. This is not payroll: Clover hours and cost are on the “Week” screen.')}>
+        {!clocked && <Banner tone="warn">{pick(lang, 'Aucun pointage ST4FF cette semaine : les absences et le coût pointé ne sont pas calculés.', 'No ST4FF punch this week: absences and punched cost are not worked out.')}</Banner>}
         <div className="grid">
-          <Stat label={pick(lang, 'Heures prévues', 'Planned hours')} value={h(sum('planned'))} />
-          <Stat label={pick(lang, 'Heures pointées', 'Punched hours')} value={h(sum('punched'))} />
-          {cost && <Stat label={pick(lang, 'Coût prévu (taux simple)', 'Planned cost (straight time)')} value={money(cost.costCents, lang)} />}
-          <Stat label={pick(lang, 'Jours de congé', 'Days off')} value={sum('off')} />
-          <Stat label={pick(lang, 'Arrivées après 5 min', 'Arrivals over 5 min late')} value={sum('late')} />
-          <Stat label={pick(lang, 'Départs automatiques', 'Automatic clock-outs')} value={sum('auto')} />
+          <Stat label={pick(lang, 'Heures prévues', 'Planned hours')} value={h(sum((r) => r.planned))} />
+          <Stat label={pick(lang, 'Heures pointées', 'Punched hours')} value={clocked ? h(sum((r) => r.punched)) : '—'} />
+          {plannedCost && <Stat label={pick(lang, 'Coût prévu', 'Planned cost')} value={money(plannedCost.cents, lang)} />}
+          {punchedCost && <Stat label={pick(lang, 'Coût pointé', 'Punched cost')} value={clocked ? money(punchedCost.cents, lang) : '—'} />}
+          <Stat label={pick(lang, `Retards (plus de ${LATE_MINUTES} min)`, `Late (over ${LATE_MINUTES} min)`)} value={sum((r) => r.late.length)} />
+          <Stat label={pick(lang, 'Absences', 'Absences')} value={clocked ? sum((r) => r.absent.length) : '—'} />
+          <Stat label={pick(lang, 'Jours de congé', 'Days off')} value={sum((r) => r.off.length)} />
+          <Stat label={pick(lang, 'Pauses pointées', 'Punched breaks')} value={clocked ? h(sum((r) => r.breaks)) : '—'} />
         </div>
-        {cost && cost.missing.length > 0 && <p className="muted small">{pick(lang, `Coût partiel : ${cost.missing.length} employé(s) sans taux.`, `Partial cost: ${cost.missing.length} employee(s) without a wage.`)}</p>}
+        {showCost && (plannedCost!.missing > 0 || punchedCost!.missing > 0) && <p className="muted small">{pick(lang, 'Coût partiel : au moins une personne n’a pas de taux.', 'Partial cost: at least one person has no wage.')}</p>}
       </Card>
       <Card title={pick(lang, 'Par personne', 'Per person')} icon="users">
         {rows.length === 0 ? <Empty icon="calendar">{pick(lang, 'Rien de prévu, de pointé ni de congé cette semaine.', 'Nothing planned, punched or off this week.')}</Empty> : rows.map((r) => (
           <div key={r.employeeId} style={{ padding: '10px 0', overflowWrap: 'anywhere' }}>
-            <strong>{names.get(r.employeeId) ?? goneName(lang, r.employeeId)}</strong>
-            <div className="muted small">{pick(lang, 'Prévu', 'Planned')} {h(r.planned)} ({r.shifts}) · {pick(lang, 'pointé', 'punched')} {h(r.punched)} ({r.punches}){r.off > 0 ? ` · ${pick(lang, 'congé', 'off')} ${r.off} ${pick(lang, 'j', 'd')}` : ''}</div>
-            {r.late > 0 && <Badge tone="warn">{pick(lang, `${r.late} arrivée(s) en retard`, `${r.late} late arrival(s)`)}</Badge>}{' '}{r.auto > 0 && <Badge tone="stop">{pick(lang, `${r.auto} départ(s) automatique(s)`, `${r.auto} automatic clock-out(s)`)}</Badge>}
+            <strong>{one ? name(r.employeeId) : <a href={link(offset, r.employeeId)}>{name(r.employeeId)}</a>}</strong>
+            <div className="muted small">{pick(lang, 'Prévu', 'Planned')} {h(r.planned)} ({r.shifts}) · {pick(lang, 'pointé', 'punched')} {h(r.punched)} ({r.punches})
+              {showCost && wages.get(r.employeeId) != null ? ` · ${pick(lang, 'coût', 'cost')} ${money(Math.round(r.planned * wages.get(r.employeeId)!), lang)} → ${money(Math.round(r.punched * wages.get(r.employeeId)!), lang)}` : ''}</div>
+            {r.late.length > 0 && <div className="small"><Badge tone="warn">{pick(lang, 'Retard', 'Late')}</Badge> {r.late.map((l) => `${dayLabel(lang, l.date)} (${l.minutes} min)`).join(', ')}</div>}
+            {r.absent.length > 0 && <div className="small"><Badge tone="stop">{pick(lang, 'Absence', 'Absence')}</Badge> {days(r.absent)}</div>}
+            {r.off.length > 0 && <div className="small"><Badge>{pick(lang, 'Congé', 'Time off')}</Badge> {days(r.off)}</div>}
+            {r.auto > 0 && <div className="small"><Badge tone="stop">{pick(lang, `${r.auto} départ(s) automatique(s) à vérifier`, `${r.auto} automatic clock-out(s) to check`)}</Badge></div>}
           </div>
         ))}
+      </Card>
+      <Card title={pick(lang, 'Intégrations en cours', 'Open onboardings')} icon="check" right={<Badge>{open.length}</Badge>} sub={pick(lang, 'État d’aujourd’hui, pas de la semaine affichée.', 'As of today, not of the week shown.')}>
+        {open.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune intégration en cours.', 'No open onboarding.')}</Empty> : open.map((o) => { const p = progress(o); return (
+          <div key={o.employeeId} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', padding: '8px 0' }}><span>{name(o.employeeId)}</span><Badge tone={p.done === p.total ? 'ok' : 'warn'}>{p.done} / {p.total}</Badge></div>
+        ); })}
       </Card>
     </>
   );
