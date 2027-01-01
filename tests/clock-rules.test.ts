@@ -3,7 +3,7 @@ import { getStore } from '../lib/core/store';
 import { readAttachment } from '../lib/domain/attachments';
 import { saveClockRules } from '../lib/domain/clock-rules';
 import * as staff from '../lib/domain/staff';
-import { clock, closeForgotten, listPunches } from '../lib/domain/timeclock';
+import { clock, closeForgotten, deviceOf, listPunches } from '../lib/domain/timeclock';
 
 const nine = Date.parse('2026-12-15T14:00:00Z'); // 09:00 in Toronto
 const min = (n: number) => n * 60_000;
@@ -41,5 +41,22 @@ describe('clock rules', () => {
     expect(readAttachment({ data: `data:application/pdf;base64,${Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(310 * 1024)]).toString('base64')}` })).toMatchObject({ ok: false });
     expect(readAttachment(undefined)).toBeNull();
     vi.restoreAllMocks();
+  });
+});
+
+describe('closing time and device', () => {
+  it('closes at closing time plus the margin, the next day when the arrival is after it', async () => {
+    await saveClockRules('CLOSE', { closeAt: '23:00', closeMargin: '15' });
+    expect(await saveClockRules('CLOSE', { closeAt: '25:00' })).toMatchObject({ ok: false });
+    await clock('CLOSE', 'ANA', 'in', nine, 'phone');
+    await clock('CLOSE', 'BEN', 'in', nine + min(14.5 * 60)); // 23:30, after closing: the next day's closing
+    // BEN’s arrival already ran the rule, which closed ANA.
+    expect(await closeForgotten('CLOSE', nine + min(15 * 60))).toBe(0);
+    const all = await listPunches('CLOSE');
+    expect(all.find((p) => p.employeeId === 'ANA')).toMatchObject({ out: nine + min(14.25 * 60), auto: true, device: 'phone' });
+    expect(all.find((p) => p.employeeId === 'BEN')!.out).toBeNull();
+  });
+  it('names a kind of device only', () => {
+    expect([deviceOf('Mozilla/5.0 (iPhone; CPU) Mobile'), deviceOf('Mozilla/5.0 (Linux; Android 13; SM-X700)'), deviceOf('Mozilla/5.0 (X11; Linux x86_64)'), deviceOf(null)]).toEqual(['phone', 'tablet', 'computer', undefined]);
   });
 });

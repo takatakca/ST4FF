@@ -9,6 +9,7 @@ import type { PageCtx } from '@/lib/core/page';
 import { dayLabel, duration, goneName } from '@/lib/domain/format';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees, listPlanned, type Planned } from '@/lib/domain/staff';
+import { listApprovals } from '@/lib/domain/early-approval';
 import { clockRules } from '@/lib/domain/clock-rules';
 import { pauseGap } from '@/lib/domain/planned-pause';
 import { reminderHours, soon } from '@/lib/domain/reminders';
@@ -54,9 +55,12 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const absent = planned.filter((s) => s.date === shown && startsAt(s) < now && !dayPunches.some((p) => p.employeeId === s.employeeId));
   const press = (what: 'in' | 'break' | 'resume' | 'out', label: string, confirm?: string) =>
     <RemoveButton screen={stamp} lang={lang} method="POST" done={`clock_${what}`} url={`/api/staff/clock?do=${what}`} label={label} confirm={confirm} />;
+  const ask = <RemoveButton screen={stamp} lang={lang} method="POST" done="demandeHative" url="/api/staff/clock/approval" label={pick(lang, 'Demander l’approbation', 'Ask for approval')} />;
+  const waiting = manager ? (await listApprovals(mid, today)).filter((a) => a.state === 'asked') : [];
   const rulesText = [
     rules.early === 'block' ? pick(lang, `Arrivée permise au plus tôt ${rules.tolerance} min avant le quart.`, `You can clock in ${rules.tolerance} min before the shift at the earliest.`) : rules.early === 'warn' ? pick(lang, `Un avertissement s’affiche plus de ${rules.tolerance} min avant le quart.`, `A warning shows more than ${rules.tolerance} min before the shift.`) : '',
     rules.maxHours ? pick(lang, `Un pointage oublié est fermé après ${rules.maxHours} h.`, `A forgotten punch is closed after ${rules.maxHours} h.`) : '',
+    rules.closeAt ? pick(lang, `Il est fermé au plus tard ${rules.closeMargin} min après la fermeture (${rules.closeAt}).`, `It is closed at the latest ${rules.closeMargin} min after closing time (${rules.closeAt}).`) : '',
     rules.afterEnd ? pick(lang, `Il est aussi fermé ${rules.afterEnd} min après la fin du quart prévu.`, `It is also closed ${rules.afterEnd} min after the planned shift ends.`) : '',
   ].filter(Boolean).join(' ');
 
@@ -69,6 +73,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const line = (p: Punch) => (
     <>
       <div>{time(p.in)} → {p.out === null ? <Badge tone={onBreak(p) ? 'warn' : 'ok'}>{onBreak(p) ? pick(lang, 'En pause', 'On break') : pick(lang, 'Présent', 'In')}</Badge> : time(p.out)}</div>
+      {manager && p.device && <div className="muted small">{pick(lang, 'Pointé avec : ', 'Clocked in with: ')}{p.device === 'phone' ? pick(lang, 'téléphone', 'phone') : p.device === 'tablet' ? pick(lang, 'tablette', 'tablet') : pick(lang, 'ordinateur', 'computer')}</div>}
       <div className="muted small">{pick(lang, 'Présence', 'Present')} {duration(lang, presentMinutes(p, now))}{breakMinutes(p, now) > 0 ? ` · ${pick(lang, 'dont pause', 'including break')} ${duration(lang, breakMinutes(p, now))}` : ''}</div>
       <div className="muted small">{gapText(p)}</div>
       {shiftOf(p) && pauseLine(shiftOf(p)!, p)}
@@ -82,6 +87,9 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
       {myNext && <Banner tone="warn">{pick(lang, `Rappel : votre quart commence dans ${duration(lang, myNext.minutes)} (${dayLabel(lang, myNext.shift.date)}, ${myNext.shift.start}).`, `Reminder: your shift starts in ${duration(lang, myNext.minutes)} (${dayLabel(lang, myNext.shift.date)}, ${myNext.shift.start}).`)}</Banner>}
       <Card title={pick(lang, 'Mon pointage', 'My clock')} icon="clock" sub={!open ? pick(lang, 'Vous n’êtes pas pointé.', 'You are not clocked in.') : onBreak(open) ? pick(lang, 'En pause.', 'On a break.') : pick(lang, `Pointé depuis ${time(open.in)}.`, `Clocked in since ${time(open.in)}.`)}>
         {rulesText && <p className="muted small">{rulesText}</p>}
+        {!open && early?.blocked && (early.asked === 'asked' ? <p className="banner banner-info" role="status">{pick(lang, 'Demande envoyée : attendez la réponse d’un gérant.', 'Request sent: wait for a manager’s answer.')}</p>
+          : early.asked === 'refused' ? <p className="banner banner-warn">{pick(lang, 'Arrivée hâtive refusée pour ce quart.', 'Early arrival refused for this shift.')}</p>
+            : <p>{ask}</p>)}
         {!open && early && <p className="banner banner-warn">{early.blocked
           ? pick(lang, `Trop tôt : votre quart commence à ${early.start}. Si vous travaillez déjà, demandez à un gérant d’inscrire votre arrivée.`, `Too early: your shift starts at ${early.start}. If you are already working, ask a manager to record your arrival.`)
           : pick(lang, `Vous êtes ${duration(lang, early.minutes)} avant votre quart de ${early.start}.`, `You are ${duration(lang, early.minutes)} ahead of your ${early.start} shift.`)}</p>}
@@ -97,6 +105,17 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
         {coming.length > 0 && <><h3 style={{ marginBottom: 4 }}>{pick(lang, 'Mes prochains quarts', 'My next shifts')}</h3>
           {coming.map((s) => <div key={s.id} style={{ padding: '6px 0' }}>{dayLabel(lang, s.date)} · {s.start} → {s.end}{pauseLine(s, undefined)}{s.note && <div className="banner banner-info" style={{ marginTop: 4 }}>{pick(lang, 'Note : ', 'Note: ')}{s.note}</div>}</div>)}</>}
       </Card>
+      {manager && waiting.length > 0 && (
+        <Card title={pick(lang, 'Arrivées hâtives à approuver', 'Early arrivals to approve')} icon="check" right={<Badge>{waiting.length}</Badge>}>
+          {waiting.map((a) => (
+            <div key={a.id} style={row}><div><strong>{name(a.employeeId)}</strong><div className="muted small">{dayLabel(lang, a.date)} · {pick(lang, 'quart de', 'shift at')} {a.start}</div></div>
+              <div className="row">
+                <RemoveButton screen={stamp} lang={lang} method="POST" done="hativeOk" url={`/api/staff/clock/approval?id=${a.id}&approve=1`} label={pick(lang, 'Permettre', 'Allow')} />
+                <RemoveButton screen={stamp} lang={lang} method="POST" done="hativeNon" url={`/api/staff/clock/approval?id=${a.id}&approve=0`} label={pick(lang, 'Refuser', 'Refuse')} />
+              </div></div>
+          ))}
+        </Card>
+      )}
       {manager && (
         <Card title={pick(lang, `Pointages du ${dayLabel(lang, shown)}`, `Punches of ${dayLabel(lang, shown)}`)} icon="users" right={<Badge>{dayPunches.filter((p) => p.out === null).length} {pick(lang, 'présent(s)', 'in')}</Badge>}>
           <div className="row no-print"><a className="btn ghost" href={`/app/clock?day=${move(-1)}`}>{pick(lang, 'Jour précédent', 'Previous day')}</a>{shown < today && <a className="btn ghost" href={`/app/clock?day=${move(1)}`}>{pick(lang, 'Jour suivant', 'Next day')}</a>}</div>
@@ -111,6 +130,8 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
             { name: 'early', label: pick(lang, 'Arrivées hâtives', 'Early arrivals'), type: 'select', defaultValue: rules.early, options: [{ value: 'off', label: pick(lang, 'Ne rien faire', 'Do nothing') }, { value: 'warn', label: pick(lang, 'Avertir', 'Warn') }, { value: 'block', label: pick(lang, 'Bloquer', 'Block') }] },
             { name: 'tolerance', label: pick(lang, 'Tolérance (minutes)', 'Tolerance (minutes)'), defaultValue: String(rules.tolerance) },
             { name: 'maxHours', label: pick(lang, 'Fermer après (heures, 0 : jamais)', 'Close after (hours, 0: never)'), defaultValue: String(rules.maxHours) },
+            { name: 'closeAt', label: pick(lang, 'Heure de fermeture (HH:MM, vide : non)', 'Closing time (HH:MM, empty: none)'), placeholder: '23:00', defaultValue: rules.closeAt },
+            { name: 'closeMargin', label: pick(lang, 'Marge après la fermeture (minutes)', 'Margin after closing (minutes)'), defaultValue: String(rules.closeMargin) },
             { name: 'afterEnd', label: pick(lang, 'Ou après la fin du quart (minutes, 0 : non)', 'Or after the shift ends (minutes, 0: no)'), defaultValue: String(rules.afterEnd) },
           ]} submit={pick(lang, 'Enregistrer les règles', 'Save the rules')} done={pick(lang, 'Règles enregistrées.', 'Rules saved.')} />
         </Card>

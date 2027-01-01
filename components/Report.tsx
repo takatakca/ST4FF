@@ -5,7 +5,7 @@ import { money, pick } from '@/lib/core/i18n';
 import { localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';
 import { say } from '@/lib/domain/errors';
-import { dayLabel, goneName, num } from '@/lib/domain/format';
+import { dayLabel, goneName, num, roleName } from '@/lib/domain/format';
 import { listLeave } from '@/lib/domain/leave';
 import { listOnboarding, progress } from '@/lib/domain/onboarding';
 import { costOf, LATE_MINUTES, weekRows } from '@/lib/domain/report';
@@ -19,6 +19,7 @@ export async function Report({ ctx, offset, who }: { ctx: PageCtx; offset: numbe
   const [roster, planned, punches, leave, onboarding] = await Promise.all([employees(mid), listPlanned(mid, w.from, w.to), listPunches(mid), listLeave(mid), listOnboarding(mid)]);
   if (!roster.ok) return <Retry lang={lang} at={new Date().toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA')} text={say(lang, roster.error)} />;
   const names = new Map(roster.list.map((e) => [e.id, e.name]));
+  const roles = new Map(roster.list.map((e) => [e.id, e.role]));
   const name = (id: string) => names.get(id) ?? goneName(lang, id);
   const all = weekRows(w, planned, punches, leave).sort((a, b) => name(a.employeeId).localeCompare(name(b.employeeId), 'fr'));
   const one = who && (names.has(who) || all.some((r) => r.employeeId === who)) ? who : '';
@@ -72,6 +73,16 @@ export async function Report({ ctx, offset, who }: { ctx: PageCtx; offset: numbe
             {r.auto > 0 && <div className="small"><Badge tone="stop">{pick(lang, `${r.auto} départ(s) automatique(s) à vérifier`, `${r.auto} automatic clock-out(s) to check`)}</Badge></div>}
           </div>
         ))}
+      </Card>
+      <Card title={pick(lang, 'Par rôle', 'By role')} icon="shield">
+        {rows.length === 0 ? <Empty icon="calendar">{pick(lang, 'Rien cette semaine.', 'Nothing this week.')}</Empty> : [...new Set(rows.map((r) => roles.get(r.employeeId) ?? ''))].map((role) => {
+          const mine = rows.filter((r) => (roles.get(r.employeeId) ?? '') === role);
+          const planned_ = costOf(mine, wages, 'planned'); const punched_ = costOf(mine, wages, 'punched');
+          return (
+            <div key={role} style={{ padding: '8px 0' }}><strong>{role ? roleName(lang, role) : pick(lang, 'Rôle inconnu', 'Unknown role')}</strong>
+              <div className="muted small">{pick(lang, 'Prévu', 'Planned')} {h(mine.reduce((t, r) => t + r.planned, 0))} · {pick(lang, 'pointé', 'punched')} {h(mine.reduce((t, r) => t + r.punched, 0))}{showCost ? ` · ${pick(lang, 'coût', 'cost')} ${money(planned_.cents, lang)} → ${money(punched_.cents, lang)}` : ''}</div></div>
+          );
+        })}
       </Card>
       <Card title={pick(lang, 'Intégrations en cours', 'Open onboardings')} icon="check" right={<Badge>{open.length}</Badge>} sub={pick(lang, 'État d’aujourd’hui, pas de la semaine affichée.', 'As of today, not of the week shown.')}>
         {open.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune intégration en cours.', 'No open onboarding.')}</Empty> : open.map((o) => { const p = progress(o); return (

@@ -3,8 +3,8 @@
 import { getStore } from '../core/store';
 
 export type Early = 'off' | 'warn' | 'block';
-export interface ClockRules { early: Early; tolerance: number; maxHours: number; afterEnd: number }
-export const DEFAULT_RULES: ClockRules = { early: 'off', tolerance: 10, maxHours: 0, afterEnd: 0 };
+export interface ClockRules { early: Early; tolerance: number; maxHours: number; afterEnd: number; closeAt: string; closeMargin: number }
+export const DEFAULT_RULES: ClockRules = { early: 'off', tolerance: 10, maxHours: 0, afterEnd: 0, closeAt: '', closeMargin: 30 };
 const key = (mid: string) => `m:${mid}:st4ff:clock-rules`;
 
 export const clockRules = async (mid: string): Promise<ClockRules> => ({ ...DEFAULT_RULES, ...((await getStore().getKv<Partial<ClockRules>>(key(mid))) ?? {}) });
@@ -18,7 +18,11 @@ export async function saveClockRules(mid: string, input: Record<string, unknown>
   if (tolerance === null) return { ok: false, error: 'Tolerance: 0 to 120 minutes.' };
   if (maxHours === null) return { ok: false, error: 'Longest punch: 0 to 24 hours.' };
   if (afterEnd === null) return { ok: false, error: 'Margin after the shift: 0 to 240 minutes.' };
-  const rules: ClockRules = { early, tolerance, maxHours, afterEnd };
+  const closeAt = input.closeAt === undefined ? old.closeAt : String(input.closeAt).trim();
+  if (closeAt && !/^([01]\d|2[0-3]):[0-5]\d$/.test(closeAt)) return { ok: false, error: 'Times must be HH:MM.' };
+  const closeMargin = num(input.closeMargin, old.closeMargin, 240);
+  if (closeMargin === null) return { ok: false, error: 'Margin after the shift: 0 to 240 minutes.' };
+  const rules: ClockRules = { early, tolerance, maxHours, afterEnd, closeAt, closeMargin };
   await getStore().setKv(key(mid), rules);
   return { ok: true, rules };
 }

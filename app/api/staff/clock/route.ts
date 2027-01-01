@@ -4,7 +4,7 @@ import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok } from '@/lib/core/http';
 import { sessionFromRequest } from '@/lib/core/session';
-import { clock, type Action } from '@/lib/domain/timeclock';
+import { clock, deviceOf, type Action } from '@/lib/domain/timeclock';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +19,6 @@ export const POST = spoken(async (req: Request) => {
   const q = new URL(req.url).searchParams;
   const action = q.get('do') as Action;
   if (!['in', 'break', 'resume', 'out'].includes(action)) return fail(say(langOf(req), 'Not found'), 404);
-  const r = await clock(c.merchantId, me, action);
+  const r = await clock(c.merchantId, me, action, Date.now(), deviceOf(req.headers.get('user-agent')));
   return r.ok ? ok() : fail(say(langOf(req), r.error));
 });
