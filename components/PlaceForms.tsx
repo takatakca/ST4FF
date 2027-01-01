@@ -1,4 +1,5 @@
 // Who is where, and the location of a given shift.
+import { optionName } from '@/lib/domain/option-name';
 import { ApiForm } from './ApiForm';
 import { Card, Empty } from './ui';
 import { pick, type Lang } from '@/lib/core/i18n';
@@ -15,7 +16,7 @@ export async function PeopleByPlace({ merchantId, lang, stamp }: { merchantId: s
   return (
     <Card title={pick(lang, 'Employés par emplacement', 'People by location')} icon="users" sub={pick(lang, 'Un emplacement par personne ; un quart peut en nommer un autre. Aucun droit n’en dépend.', 'One location per person; a shift may name another. No right depends on it.')}>
       <ApiForm action="/api/staff/locations/assign" lang={lang} extra={{ forMerchant: stamp }} fields={[
-        { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un employé…', 'Choose an employee…') }, ...roster.list.map((e) => ({ value: e.id, label: e.name }))] },
+        { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un employé…', 'Choose an employee…') }, ...roster.list.map((e) => ({ value: e.id, label: optionName(e.name) }))] },
         { name: 'locationId', label: pick(lang, 'Emplacement', 'Location'), type: 'select', options: none(lang, ['Aucun', 'None'], p.list) },
       ]} submit={pick(lang, 'Assigner', 'Assign')} done={pick(lang, 'Assignation enregistrée.', 'Assignment saved.')} />
       {p.list.map((l) => { const who = Object.keys(p.home).filter((id) => p.home[id] === l.id); return (
