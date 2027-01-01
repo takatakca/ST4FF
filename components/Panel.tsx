@@ -1,3 +1,5 @@
+import { screenStamp } from '@/lib/domain/same-business';
+import { StaleTab } from './StaleTab';
 import { Suspense } from 'react';
 import { Loading } from './Loading';
 import { lastAlerts, lastPay, lastWeek, rememberAlerts, rememberPay, rememberWeek, type Known } from '@/lib/domain/last-week';
@@ -45,6 +47,8 @@ const REMOVED: Record<string, [string, string]> = {
   conge: ['Congé retiré.', 'Time off removed.'],
   message: ['Message retiré.', 'Message removed.'],
   emplacement: ['Emplacement retiré.', 'Location removed.'],
+  verifie: ['Vérification faite.', 'Check done.'],
+  vue: ['Alerte marquée vue.', 'Alert marked as seen.'],
   envoi: ['Envoi annulé.', 'Send cancelled.'],
 };
 
@@ -54,7 +58,7 @@ export async function Panel(props: { ctx: PageCtx; section: string; query?: Reco
   const asked = props.query?.fait ?? '';
   const done = Object.hasOwn(REMOVED, asked) ? REMOVED[asked] : undefined;
   const who = done && props.query?.qui ? await employees(props.ctx.merchantId!).then((e) => (e.ok ? e.list.find((x) => x.id === props.query?.qui)?.name : undefined)) : undefined;
-  return <>{done && <Done text={`${pick(props.ctx.lang, ...done)}${who ? ` (${who})` : ''}`} stamp={props.query?.t ?? ''} />}<Suspense fallback={<Loading lang={props.ctx.lang} what={pick(props.ctx.lang, 'Lecture dans Clover…', 'Reading from Clover…')} />}>{screen(props)}</Suspense><ScreenHelp lang={props.ctx.lang} lines={lines} /></>;
+  return <>{done && <Done text={`${pick(props.ctx.lang, ...done)}${who ? ` (${who})` : ''}`} stamp={props.query?.t ?? ''} />}<Suspense fallback={<Loading lang={props.ctx.lang} what={pick(props.ctx.lang, 'Lecture dans Clover…', 'Reading from Clover…')} />}>{screen(props)}</Suspense><ScreenHelp lang={props.ctx.lang} lines={lines} /><StaleTab url="/api/staff/screen" screen={screenStamp(props.ctx.session)} lang={props.ctx.lang} /></>;
 }
 
 function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?: Record<string, string> }) {
@@ -69,7 +73,7 @@ function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?
     case 'alerts': return <Alerts ctx={ctx} query={query} />;
     case 'payroll': { const p = period(query?.week, query?.weeks); return <Payroll ctx={ctx} offset={p.offset} weeks={p.weeks} />; }
     case 'outbox': return <Outbox ctx={ctx} query={query} />;
-    case 'locations': return <LocationsScreen merchantId={ctx.merchantId!} lang={ctx.lang} />;
+    case 'locations': return <LocationsScreen merchantId={ctx.merchantId!} lang={ctx.lang} stamp={screenStamp(ctx.session)} />;
     default: return null;
   }
 }
@@ -208,14 +212,14 @@ async function Messages({ ctx, query }: { ctx: PageCtx; query?: Query }) {
     <>
       {canPost && (
         <Card title={pick(lang, 'Écrire à l’équipe', 'Write to the team')} icon="chat" sub={pick(lang, 'Gardé 90 jours. N’y mettez aucun renseignement personnel sensible.', 'Kept 90 days. Do not put sensitive personal information here.')}>
-          <ApiForm action="/api/staff/messages" extra={{ forMerchant: ctx.merchantId! }} fields={[{ name: 'text', label: pick(lang, 'Message', 'Message'), type: 'textarea', required: true }]} submit={pick(lang, 'Envoyer', 'Send')} done={pick(lang, 'Message publié.', 'Message posted.')} />
+          <ApiForm action="/api/staff/messages" extra={{ forMerchant: screenStamp(ctx.session) }} fields={[{ name: 'text', label: pick(lang, 'Message', 'Message'), type: 'textarea', required: true }]} submit={pick(lang, 'Envoyer', 'Send')} done={pick(lang, 'Message publié.', 'Message posted.')} />
         </Card>
       )}
       {ctx.can('account.devices') && <p className="muted small">{pick(lang, 'Sur un appareil du commerce : ouvrez ', 'On a store device: open ')}<a href="/team">/team</a>{pick(lang, ' et collez une clé créée dans ', ' and paste a key made in ')}<a href="/app/account/devices">{pick(lang, 'Compte → Appareils', 'Account → Devices')}</a>.</p>}
       {all.length > 0 && <ListTools lang={lang} path="/app/messages" q={q} placeholder={pick(lang, 'Mot ou auteur', 'Word or author')} found={found.length} total={all.length} />}
       <Card title={pick(lang, 'Messages', 'Messages')} icon="list" right={<Badge>{all.length}</Badge>}>
         {all.length === 0 ? <Empty icon="chat">{canPost ? pick(lang, 'Aucun message. Écrivez le premier ci-dessus.', 'No message. Write the first one above.') : pick(lang, 'Aucun message pour l’instant.', 'No message yet.')}</Empty> : found.length === 0 ? <Empty icon="chat">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : (
-          <><div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td style={{ overflowWrap: 'anywhere' }}>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: appTimeZone(), dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RemoveButton lang={lang} done="message" url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le message de ${m.author} (« ${m.text.slice(0, 40)}${m.text.length > 40 ? '…' : ''} ») pour toute l’équipe ?`, `Remove ${m.author}’s message (“${m.text.slice(0, 40)}${m.text.length > 40 ? '…' : ''}”) for the whole team?`)} /></td>}</tr>)}</tbody></table></div>{found.length > list.length && <p className="muted small">{pick(lang, `Les ${list.length} plus récents sur ${found.length} sont affichés.`, `Showing the ${list.length} most recent of ${found.length}.`)}</p>}</>
+          <><div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td style={{ overflowWrap: 'anywhere' }}>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: appTimeZone(), dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="message" url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le message de ${m.author} (« ${m.text.slice(0, 40)}${m.text.length > 40 ? '…' : ''} ») pour toute l’équipe ?`, `Remove ${m.author}’s message (“${m.text.slice(0, 40)}${m.text.length > 40 ? '…' : ''}”) for the whole team?`)} /></td>}</tr>)}</tbody></table></div>{found.length > list.length && <p className="muted small">{pick(lang, `Les ${list.length} plus récents sur ${found.length} sont affichés.`, `Showing the ${list.length} most recent of ${found.length}.`)}</p>}</>
         )}
       </Card>
     </>
@@ -233,11 +237,11 @@ async function TimeOff({ ctx }: { ctx: PageCtx }) {
     <>
       <Card title={pick(lang, 'Congés à venir et en cours', 'Current and upcoming time off')} icon="calendar" right={<Badge>{list.length}</Badge>}>
         {list.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun congé à venir. Notez-en un ci-dessous.', 'No upcoming time off. Note one below.')}</Empty> : (
-          <div className="table-wrap"><table><tbody>{list.map((l) => <tr key={l.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(l.employeeId) ?? goneName(lang, l.employeeId)}{l.from <= today && <> <Badge tone="warn">{pick(lang, 'En cours', 'Now')}</Badge></>}<div className="muted small">{dayLabel(lang, l.from)}{l.to !== l.from && <> → {dayLabel(lang, l.to)}</>}</div></td><td className="right"><RemoveButton lang={lang} done="conge" url={`/api/staff/leave?id=${l.id}`} label={pick(lang, 'Retirer', 'Remove')} who={l.employeeId} confirm={pick(lang, `Retirer le congé de ${names.get(l.employeeId) ?? goneName(lang, l.employeeId)}, du ${dayLabel(lang, l.from)} au ${dayLabel(lang, l.to)} ?`, `Remove ${names.get(l.employeeId) ?? goneName(lang, l.employeeId)}’s time off, ${dayLabel(lang, l.from)} to ${dayLabel(lang, l.to)}?`)} /></td></tr>)}</tbody></table></div>
+          <div className="table-wrap"><table><tbody>{list.map((l) => <tr key={l.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(l.employeeId) ?? goneName(lang, l.employeeId)}{l.from <= today && <> <Badge tone="warn">{pick(lang, 'En cours', 'Now')}</Badge></>}<div className="muted small">{dayLabel(lang, l.from)}{l.to !== l.from && <> → {dayLabel(lang, l.to)}</>}</div></td><td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="conge" url={`/api/staff/leave?id=${l.id}`} label={pick(lang, 'Retirer', 'Remove')} who={l.employeeId} confirm={pick(lang, `Retirer le congé de ${names.get(l.employeeId) ?? goneName(lang, l.employeeId)}, du ${dayLabel(lang, l.from)} au ${dayLabel(lang, l.to)} ?`, `Remove ${names.get(l.employeeId) ?? goneName(lang, l.employeeId)}’s time off, ${dayLabel(lang, l.from)} to ${dayLabel(lang, l.to)}?`)} /></td></tr>)}</tbody></table></div>
         )}
       </Card>
       <Card title={pick(lang, 'Noter un congé', 'Note time off')} icon="plus" sub={pick(lang, 'Aucun motif à inscrire. Pour une seule journée, laissez la fin vide.', 'No reason to enter. For a single day, leave the end empty.')}>
-        {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/leave" extra={{ forMerchant: ctx.merchantId! }} lang={lang} fields={[
+        {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/leave" extra={{ forMerchant: screenStamp(ctx.session) }} lang={lang} fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...e.list.map((s) => ({ value: s.id, label: s.name }))] },
           { name: 'from', label: pick(lang, 'Début', 'Start'), type: 'date', required: true },
           { name: 'to', label: pick(lang, 'Fin', 'End'), type: 'date' },
@@ -259,10 +263,10 @@ async function Alerts({ ctx, query }: { ctx: PageCtx; query?: Query }) {
       <Suspense fallback={<Loading lang={lang} what={pick(lang, 'Lecture du journal…', 'Reading the log…')} />}>
         <AlertNamedLog ctx={ctx} query={query} roster={roster} />
       </Suspense>
-      {ctx.can('staff.wages') && <AlertSettings merchantId={merchantId!} lang={lang} />}
+      {ctx.can('staff.wages') && <AlertSettings merchantId={merchantId!} lang={lang} stamp={screenStamp(ctx.session)} />}
       {ctx.can('staff.wages') && (
         <Card title={pick(lang, 'Règles', 'Rules')} icon="shield" sub={pick(lang, 'Valeurs de départ tirées des normes générales du Québec ; des exceptions existent. À vérifier pour votre commerce.', 'Starting values from Québec general standards; exceptions exist. Check them for your business.')}>
-          <ApiForm action="/api/staff/rules" extra={{ forMerchant: ctx.merchantId! }} method="PUT" fields={[
+          <ApiForm action="/api/staff/rules" extra={{ forMerchant: screenStamp(ctx.session) }} method="PUT" fields={[
             { name: 'weekHours', label: pick(lang, 'Semaine normale (h)', 'Normal week (h)'), type: 'number', required: true, defaultValue: String(rules.weekHours) },
             { name: 'multiplier', label: pick(lang, 'Taux des heures sup.', 'Overtime rate'), type: 'number', required: true, defaultValue: String(rules.multiplier) },
             { name: 'breakAfterHours', label: pick(lang, 'Pause après (h)', 'Break after (h)'), type: 'number', required: true, defaultValue: String(rules.breakAfterHours) },
@@ -277,7 +281,7 @@ async function Alerts({ ctx, query }: { ctx: PageCtx; query?: Query }) {
 
 async function AlertNamedLog({ ctx, query, roster }: { ctx: PageCtx; query?: Query; roster: ReturnType<typeof employees> }) {
   const e = await roster;
-  return <AlertLog query={query} merchantId={ctx.merchantId!} lang={ctx.lang} names={new Map((e.ok ? e.list : []).map((x) => [x.id, x.name]))} />;
+  return <AlertLog stamp={screenStamp(ctx.session)} query={query} merchantId={ctx.merchantId!} lang={ctx.lang} names={new Map((e.ok ? e.list : []).map((x) => [x.id, x.name]))} />;
 }
 
 /** The alerts of the earlier reading, dated: never presented as this week's complete list. */
@@ -312,7 +316,7 @@ async function AlertWeek({ ctx, rules }: { ctx: PageCtx; rules: Awaited<ReturnTy
 
 async function Outbox({ ctx, query }: { ctx: PageCtx; query?: Query }) {
   const roster = await employees(ctx.merchantId!);
-  return <OutboxScreen query={query} merchantId={ctx.merchantId!} lang={ctx.lang} names={new Map((roster.ok ? roster.list : []).map((x) => [x.id, x.name]))} />;
+  return <OutboxScreen stamp={screenStamp(ctx.session)} query={query} merchantId={ctx.merchantId!} lang={ctx.lang} names={new Map((roster.ok ? roster.list : []).map((x) => [x.id, x.name]))} />;
 }
 
 function Payroll({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; weeks: number }) {
@@ -361,7 +365,7 @@ async function PayPreview({ ctx, offset, weeks }: { ctx: PageCtx; offset: number
   rememberPay(merchantId!, `${from}:${to}`, [...byPerson.values()], [...byPerson.values()].reduce((t, x) => t + x.hours, 0), asked);
   return (
       <Card title={pick(lang, 'Aperçu', 'Preview')} icon="money" sub={pick(lang, 'Une ligne par employé et par semaine. Montants avant déductions, à vérifier. Rien n’est envoyé automatiquement.', 'One line per employee per week. Gross amounts, to check. Nothing is sent automatically.')}>
-        <ExportButtons lang={lang} business={merchantId!} csv={file('csv')} json={file('json')} />
+        <ExportButtons lang={lang} business={screenStamp(ctx.session)} csv={file('csv')} json={file('json')} />
         {lines.length === 0 ? <Empty icon="money">{pick(lang, 'Aucune heure sur la période. Choisissez « Période précédente ».', 'No hours in the period. Choose “Previous period”.')}</Empty> : (
           <><p className="muted small">{pick(lang, `${lines.length} ligne(s), ${byPerson.size} employé(s) : ${num(lang, lines.reduce((t, l) => t + l.regularHours, 0), 2)} h régulières et ${num(lang, lines.reduce((t, l) => t + l.overtimeHours, 0), 2)} h supplémentaires. Les fichiers contiennent toutes les lignes.`, `${lines.length} line(s), ${byPerson.size} employee(s): ${num(lang, lines.reduce((t, l) => t + l.regularHours, 0), 2)} regular h and ${num(lang, lines.reduce((t, l) => t + l.overtimeHours, 0), 2)} overtime h. The files contain every line.`)}</p><div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Rég.', 'Reg.')}</th><th className="right">{pick(lang, 'Sup.', 'OT')}</th><th className="right">{pick(lang, 'Brut', 'Gross')}</th></tr></thead>
             <tbody>{lines.slice(0, LONG).map((l) => <tr key={`${l.weekFrom}-${l.employeeId}`}><td style={{ overflowWrap: 'anywhere' }}>{l.name}<div className="muted small">{pick(lang, 'Semaine du', 'Week of')} {dayLabel(lang, l.weekFrom)}</div></td><td className="right">{num(lang, l.regularHours, 2)}</td><td className="right">{num(lang, l.overtimeHours, 2)}</td><td className="right">{l.grossPayCad === null ? '—' : money(Math.round(l.grossPayCad * 100), lang)}</td></tr>)}</tbody></table></div>{lines.length > LONG && <details><summary>{pick(lang, `Voir les ${lines.length - LONG} autres lignes`, `Show the other ${lines.length - LONG} lines`)}</summary><div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Rég.', 'Reg.')}</th><th className="right">{pick(lang, 'Sup.', 'OT')}</th><th className="right">{pick(lang, 'Brut', 'Gross')}</th></tr></thead>
@@ -450,7 +454,7 @@ async function Wages({ ctx }: { ctx: PageCtx }) {
     <>
       {missing > 0 && <Banner tone="warn">{pick(lang, `${missing} employé(s) sans taux : leur coût ne compte pas encore.`, `${missing} employee(s) without a wage: their cost does not count yet.`)}</Banner>}
       <Card title={pick(lang, 'Changer un taux', 'Change a wage')} icon="money" sub={pick(lang, 'Gardé dans ST4FF seulement ; vu par les rôles autorisés.', 'Kept in ST4FF only; seen by the allowed roles.')}>
-        {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/wages" extra={{ forMerchant: ctx.merchantId! }} method="PUT" fields={[
+        {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/wages" extra={{ forMerchant: screenStamp(ctx.session) }} method="PUT" fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...e.list.map((s) => ({ value: s.id, label: `${s.name}${s.wageCents !== null ? ` (${money(s.wageCents, lang)})` : ''}` }))] },
           { name: 'wageCents', label: pick(lang, 'Taux ($/h)', 'Wage ($/h)'), type: 'money', required: true },
         ]} submit={pick(lang, 'Enregistrer', 'Save')}  lang={lang} result={pick(lang, 'Taux enregistré pour {name} : {wageCents|money} l’heure.', 'Wage saved for {name}: {wageCents|money} an hour.')} />}
@@ -473,19 +477,19 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       {week.length > 0 && <ListTools lang={lang} path="/app/schedule" keep={offset ? { week: String(offset) } : {}} q={q} placeholder={pick(lang, 'Nom de l’employé', 'Employee name')} found={found.length} total={week.length} />}
       {week.length > 0 && <PrintButton label={pick(lang, 'Imprimer l’horaire', 'Print the schedule')} />}
       <Card title={pick(lang, 'Quarts prévus', 'Planned shifts')} icon="calendar" right={<Badge>{num(lang, found.reduce((s, p) => s + plannedLength(p), 0))} h</Badge>} sub={`${dayLabel(lang, w.from)} → ${dayLabel(lang, w.to)}`}>
-        {week.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine. Ajoutez-en un ci-dessous, ou copiez la semaine précédente.', 'No shift planned this week. Add one below, or copy the previous week.')}</Empty> : found.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : found.length <= LONG ? <div className="table-wrap"><table><tbody>{found.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? goneName(lang, p.employeeId)}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div> : (
+        {week.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine. Ajoutez-en un ci-dessous, ou copiez la semaine précédente.', 'No shift planned this week. Add one below, or copy the previous week.')}</Empty> : found.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : found.length <= LONG ? <div className="table-wrap"><table><tbody>{found.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? goneName(lang, p.employeeId)}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div> : (
           <>{[...new Set(found.map((p) => p.date))].map((date) => { const day = found.filter((p) => p.date === date); return (
             <details key={date}><summary style={{ padding: '12px 0', cursor: 'pointer' }}>{pick(lang, `${dayLabel(lang, date)} : ${day.length} quart(s), ${num(lang, day.reduce((t, p) => t + plannedLength(p), 0))} h`, `${dayLabel(lang, date)}: ${day.length} shift(s), ${num(lang, day.reduce((t, p) => t + plannedLength(p), 0))} h`)}</summary>
-              <div className="table-wrap"><table><tbody>{day.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? goneName(lang, p.employeeId)}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
+              <div className="table-wrap"><table><tbody>{day.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? goneName(lang, p.employeeId)}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
             </details>); })}</>
         )}
       </Card>
       <div className="no-print">
       <Card title={pick(lang, 'Copier la semaine précédente', 'Copy the previous week')} icon="repeat" sub={pick(lang, `Semaine visée : ${dayLabel(lang, w.from)} · les quarts identiques ne sont pas doublés.`, `Target week: ${dayLabel(lang, w.from)} · identical shifts are not doubled.`)}>
-        <ApiForm action="/api/staff/schedule" fields={[]} extra={{ forMerchant: ctx.merchantId!, copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s), {onLeave} pendant un congé.', '{added} shift(s) copied, {skipped} skipped, {onLeave} during time off.')} lang={lang} />
+        <ApiForm action="/api/staff/schedule" fields={[]} extra={{ forMerchant: screenStamp(ctx.session), copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s), {onLeave} pendant un congé.', '{added} shift(s) copied, {skipped} skipped, {onLeave} during time off.')} lang={lang} />
       </Card>
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
-        {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" extra={{ forMerchant: ctx.merchantId! }} fields={[
+        {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" extra={{ forMerchant: screenStamp(ctx.session) }} fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...(e.ok ? e.list : []).map((s) => ({ value: s.id, label: s.name }))] },
           { name: 'date', label: 'Date', type: 'date', required: true },
           { name: 'start', label: pick(lang, 'Début (HH:MM)', 'Start (HH:MM)'), required: true, placeholder: '11:00' },

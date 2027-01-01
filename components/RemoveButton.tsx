@@ -6,10 +6,12 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Lang } from '@/lib/core/i18n';
 
-export function RemoveButton({ url, label, confirm, done, who, lang, method = 'DELETE' }: {
+export function RemoveButton({ url, label, confirm, done, who, screen, lang, method = 'DELETE' }: {
   url: string; label: string; confirm?: string; done: string; lang: Lang; method?: 'DELETE' | 'POST';
   /** An id (never a name) the page uses to say whom it was about. */
   who?: string;
+  /** What the screen was drawn for (see same-business). */
+  screen: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -17,10 +19,15 @@ export function RemoveButton({ url, label, confirm, done, who, lang, method = 'D
   async function go() {
     if (confirm && !window.confirm(confirm)) return;
     setBusy(true); setError('');
-    const res = await fetch(url, { method }).catch(() => null);
+    const res = await fetch(url, { method, headers: { 'x-screen': screen } }).catch(() => null);
     setBusy(false);
     if (!res) return setError(lang === 'en' ? 'Network unavailable. Nothing was changed.' : 'Réseau indisponible. Rien n’a été changé.');
-    if (!res.ok) return setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? (lang === 'en' ? 'This could not be done. Try again.' : 'L’action n’a pas pu être faite. Réessayez.'));
+    if (!res.ok) {
+      const said = ((await res.json().catch(() => ({}))) as { error?: string }).error;
+      // The shared role check answers in English only.
+      if (lang !== 'en' && said?.startsWith('Your role')) return setError('Votre rôle ne permet pas cette action. Le propriétaire peut le changer dans Compte → Actions autorisées.');
+      return setError(said ?? (lang === 'en' ? 'This could not be done. Try again.' : 'L’action n’a pas pu être faite. Réessayez.'));
+    }
     const here = new URL(window.location.href);
     here.searchParams.set('fait', done);
     if (who) here.searchParams.set('qui', who); else here.searchParams.delete('qui');

@@ -1,4 +1,4 @@
-import { otherBusiness } from '@/lib/domain/same-business';
+import { staleScreen } from '@/lib/domain/same-business';
 import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
@@ -21,6 +21,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const c = await requireMerchant(req, 'vip', { action: 'staff.view' });
   if (!isCtx(c)) return c;
+  const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
+  if (stale) return stale;
   const seen = new URL(req.url).searchParams.get('seen');
   if (seen) return (await markSeen(c.merchantId, seen)) ? ok() : fail(say(langOf(req), 'Not found'), 404);
   const w = weekOf(localDate());
@@ -34,5 +36,5 @@ export async function PUT(req: Request) {
   if (!isCtx(c)) return c;
   const b = await readJson(req);
   if (!b) return fail(say(langOf(req), 'JSON body required'));
-  return otherBusiness(req, b.forMerchant, c.merchantId) ?? ok({ watch: await saveWatch(c.merchantId, b) });
+  return staleScreen(req, b.forMerchant, c.merchantId) ?? ok({ watch: await saveWatch(c.merchantId, b) });
 }

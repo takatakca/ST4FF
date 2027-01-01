@@ -1,4 +1,4 @@
-import { otherBusiness } from '@/lib/domain/same-business';
+import { staleScreen } from '@/lib/domain/same-business';
 import { employees } from '@/lib/domain/staff';
 import { oddDate } from '@/lib/domain/date-check';
 import { langOf, say } from '@/lib/domain/errors';
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   if (!isCtx(c)) return c;
   const b = await readJson(req);
   if (!b) return fail(say(langOf(req), 'JSON body required'));
-  const other = otherBusiness(req, b.forMerchant, c.merchantId);
+  const other = staleScreen(req, b.forMerchant, c.merchantId);
   if (other) return other;
   const r = await addLeave(c.merchantId, b);
   return r.ok ? ok({ name: (await employees(c.merchantId).then((e) => (e.ok ? e.list : []))).find((x) => x.id === r.leave.employeeId)?.name ?? '', leave: r.leave, past: oddDate(r.leave.to) === 'past', far: oddDate(r.leave.from) === 'far' }) : fail(say(langOf(req), r.error));
@@ -23,5 +23,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
   if (!isCtx(c)) return c;
+  const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
+  if (stale) return stale;
   return (await removeLeave(c.merchantId, new URL(req.url).searchParams.get('id') ?? '')) ? ok() : fail(say(langOf(req), 'Not found'), 404);
 }

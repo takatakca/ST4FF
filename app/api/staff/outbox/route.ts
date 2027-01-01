@@ -1,3 +1,4 @@
+import { staleScreen } from '@/lib/domain/same-business';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok } from '@/lib/core/http';
 import { langOf, say } from '@/lib/domain/errors';
@@ -9,6 +10,8 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: Request) {
   const c = await requireMerchant(req, 'vip', { action: 'staff.view' });
   if (!isCtx(c)) return c;
+  const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
+  if (stale) return stale;
   const q = new URL(req.url).searchParams;
   const what = q.get('do');
   if (what !== 'retry' && what !== 'cancel') return fail(say(langOf(req), 'Not found'), 404);
