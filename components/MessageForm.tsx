@@ -1,6 +1,7 @@
 'use client';
 
 // A message to the whole team, or to the people ticked.
+import { CutNotice } from './CutNotice';
 import { plain } from '@/lib/domain/format';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -40,10 +41,10 @@ export function MessageForm({ lang, screen, people }: { lang: Lang; screen: stri
   }
   return (
     <form onSubmit={send} className="api-form">
-      <div className="field" style={{ width: '100%' }}>
+      <CutNotice lang={lang} rules={{ text: { max: 500, how: 'refused' } }}><div className="field" style={{ width: '100%' }}>
         <label htmlFor="text">{t('Message', 'Message')} *</label>
-        <textarea id="text" name="text" required rows={3} maxLength={500} value={text} onChange={(e) => { setText(e.target.value); setSaid(null); }} />
-      </div>
+        <textarea id="text" name="text" required rows={3} value={text} onChange={(e) => { setText(e.target.value); setSaid(null); }} />
+      </div></CutNotice>
       <div className="row" style={{ gap: 8, margin: '6px 0' }}>
         {([['roleLabel', t('Rôle', 'Role')], ['placeLabel', t('Emplacement', 'Location')], ['jobLabel', t('Poste', 'Position')]] as const).flatMap(([field, word]) => [...new Set(people.map((p) => p[field]).filter(Boolean))].map((value) => {
           const ids = people.filter((p) => p[field] === value).map((p) => p.id);
