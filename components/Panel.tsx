@@ -54,6 +54,7 @@ import type { ShiftSales } from '@/lib/domain/shift-sales';
 import { payroll, period } from '@/lib/domain/payroll';
 import { LocationsScreen } from './LocationsScreen';
 import { OutboxScreen } from './OutboxScreen';
+import { byRole } from '@/lib/domain/role-cost';
 import { listRequests } from '@/lib/domain/time-off';
 import { listMessages } from '@/lib/domain/messages';
 import { listLeave, onLeave, waitingOn } from '@/lib/domain/leave';
@@ -276,6 +277,14 @@ async function WeekRead({ ctx, offset }: { ctx: PageCtx; offset: number }) {
               const share = d.costCents !== null && d.salesCents ? Math.round((d.costCents / d.salesCents) * 1000) / 10 : null;
               return <tr key={d.date}><td className="nowrap">{dayLabel(lang, d.date)}</td><td className="right">{d.hours ? num(lang, d.hours, 2) : '—'}</td><td className="right">{d.costCents === null ? '—' : money(d.costCents, lang)}{d.missingWages > 0 && d.costCents !== null && <div className="muted small">{pick(lang, 'partiel', 'partial')}</div>}</td><td className="right">{d.salesCents === null ? '—' : money(d.salesCents, lang)}{share !== null && <div><Badge tone={d.missingWages ? 'plain' : share > 35 ? 'warn' : 'ok'}>{d.missingWages ? '≥ ' : ''}{num(lang, share)} %</Badge></div>}</td></tr>;
             })}</tbody></table></div>
+        </Card>
+      )}
+      {premium && showCost && r.rows.length > 0 && (
+        <Card title={pick(lang, 'Par rôle', 'By role')} icon="shield" sub={pick(lang, 'Coût au taux de base, en part des ventes encaissées de la semaine avant taxes.', 'Cost at the base wage, as a share of the week’s collected sales before tax.')}>
+          {byRole(r.rows, r.salesCents).map((x) => (
+            <div key={x.role} style={{ padding: '8px 0' }}><strong>{x.role ? roleName(lang, x.role) : pick(lang, 'Rôle inconnu', 'Unknown role')}</strong>
+              <div className="muted small">{num(lang, x.hours, 2)} h · {x.costCents === null ? pick(lang, 'coût inconnu : aucun taux entré', 'cost unknown: no wage entered') : `${pick(lang, 'coût', 'cost')} ${money(x.costCents, lang)}${x.partial ? ` (${pick(lang, 'partiel', 'partial')})` : ''}`}{x.share === null ? '' : ` · ${num(lang, x.share, 1)} % ${pick(lang, 'des ventes', 'of sales')}`}</div></div>
+          ))}
         </Card>
       )}
       {premium && showCost && <ShiftTable lang={lang} shifts={r.shifts} />}
