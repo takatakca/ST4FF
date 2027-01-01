@@ -17,6 +17,10 @@ export const SCREEN_HELP: Record<string, Line[]> = {
     ['Proposez un de vos quarts à venir à un collègue. Il accepte ou dit non dans ce même écran.', 'Offer one of your upcoming shifts to a colleague. They accept or decline on this same screen.'],
     ['Quand le collègue a accepté, un gérant approuve : l’horaire change seulement à ce moment.', 'Once the colleague accepts, a manager approves: the schedule changes only then.'],
   ],
+  requests: [
+    ['Demandez un congé par les dates seulement ; un gérant approuve ou refuse ici.', 'Ask for time off with dates only; a manager approves or refuses here.'],
+    ['Indiquez vos jours et heures habituels. L’horaire affiche « Hors disponibilité » sans rien bloquer.', 'Give your usual days and hours. The schedule shows “Outside availability” without blocking anything.'],
+  ],
   leave: [['Notez l’employé et les dates, sans motif. L’horaire affiche « En congé » ; rien n’est bloqué.', 'Note the employee and dates, with no reason. The schedule shows “Time off”; nothing is blocked.']],
   messages: [['Les messages se lisent ici et sur un appareil d’équipe (page /team). Gardés 90 jours.', 'Messages are read here and on a team device (page /team). Kept 90 days.']],
   alerts: [['« Vérifier maintenant » remplit le journal ; « Marquer vue » retire une alerte des « à voir ». Cherchez ou filtrez au besoin.', '“Check now” fills the log; “Mark seen” removes an alert from the new ones. Search or filter as needed.']],

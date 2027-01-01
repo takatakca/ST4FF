@@ -1,3 +1,4 @@
+import { listAvailability, outside } from '@/lib/domain/availability';
 import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { oddDate } from '@/lib/domain/date-check';
@@ -25,7 +26,7 @@ export const POST = spoken(async (req: Request) => {
     return copied.ok ? ok({ added: copied.added, skipped: copied.skipped, onLeave: copied.onLeave }) : fail(say(langOf(req), copied.error));
   }
   const r = await planShift(c.merchantId, b);
-  return r.ok ? ok({ planned: r.planned, name: r.name, far: oddDate(r.planned.date) === 'far', onLeave: onLeave(await listLeave(c.merchantId), r.planned.employeeId, r.planned.date) }) : fail(say(langOf(req), r.error));
+  return r.ok ? ok({ planned: r.planned, name: r.name, far: oddDate(r.planned.date) === 'far', outside: outside((await listAvailability(c.merchantId)).get(r.planned.employeeId), r.planned), onLeave: onLeave(await listLeave(c.merchantId), r.planned.employeeId, r.planned.date) }) : fail(say(langOf(req), r.error));
 });
 
 export const DELETE = spoken(async (req: Request) => {

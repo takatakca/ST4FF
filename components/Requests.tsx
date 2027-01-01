@@ -1,0 +1,118 @@
+// Own availability and time off requests, the manager's decisions, and open shifts.
+import { ApiForm } from './ApiForm';
+import { AvailabilityForm } from './AvailabilityForm';
+import { RemoveButton } from './RemoveButton';
+import { Badge, Card, Empty } from './ui';
+import { pick, type Lang } from '@/lib/core/i18n';
+import { localDate } from '@/lib/core/time';
+import type { PageCtx } from '@/lib/core/page';
+import { listAvailability, type Day } from '@/lib/domain/availability';
+import { dayLabel, goneName } from '@/lib/domain/format';
+import { listOpenShifts } from '@/lib/domain/open-shifts';
+import { screenStamp } from '@/lib/domain/same-business';
+import { employees } from '@/lib/domain/staff';
+import { listRequests, type RequestState } from '@/lib/domain/time-off';
+
+const STATE: Record<RequestState, [string, string, 'ok' | 'warn' | 'stop' | 'plain']> = {
+  asked: ['En attente', 'Waiting', 'warn'], approved: ['Approuvé', 'Approved', 'ok'], refused: ['Refusé', 'Refused', 'stop'], cancelled: ['Annulé', 'Cancelled', 'plain'],
+};
+const row = { display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '12px 0' } as const;
+const range = (lang: Lang, r: { from: string; to: string }) => (r.from === r.to ? dayLabel(lang, r.from) : `${dayLabel(lang, r.from)} → ${dayLabel(lang, r.to)}`);
+const SHORT = { fr: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'], en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] };
+
+/** « Mar : non · Jeu : 16:00 → » : only the days with a limit. */
+export function limits(lang: Lang, days: Day[]): string {
+  const names = SHORT[lang === 'en' ? 'en' : 'fr'];
+  const parts = days.map((d, i) => (!d.on ? `${names[i]} ${pick(lang, 'non', 'no')}` : d.from || d.to ? `${names[i]} ${d.from || '…'} → ${d.to || '…'}` : '')).filter(Boolean);
+  return parts.join(' · ') || pick(lang, 'Toujours disponible', 'Always available');
+}
+
+export async function Requests({ ctx }: { ctx: PageCtx }) {
+  const { lang, merchantId } = ctx;
+  const mid = merchantId!;
+  const me = ctx.session?.employeeId ?? '';
+  const stamp = screenStamp(ctx.session);
+  const manager = ctx.can('staff.schedule');
+  const today = localDate();
+  const [requests, availability, roster] = await Promise.all([listRequests(mid), listAvailability(mid), manager ? employees(mid) : null]);
+  const names = new Map((roster?.ok ? roster.list : []).map((e) => [e.id, e.name]));
+  const name = (id: string) => names.get(id) ?? goneName(lang, id);
+  const mine = requests.filter((r) => r.employeeId === me && r.to >= today);
+  const waiting = manager ? requests.filter((r) => r.state === 'asked' && r.to >= today) : [];
+  return (
+    <>
+      {manager && (
+        <Card title={pick(lang, 'Congés à approuver', 'Time off to approve')} icon="check" right={<Badge>{waiting.length}</Badge>}>
+          {waiting.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune demande.', 'No request.')}</Empty> : waiting.map((r) => (
+            <div key={r.id} style={row}>
+              <div><strong>{name(r.employeeId)}</strong><div className="muted small">{range(lang, r)}</div></div>
+              <div className="row">
+                <RemoveButton screen={stamp} lang={lang} method="POST" done="congeOk" url={`/api/staff/requests/decide?id=${r.id}&approve=1`} label={pick(lang, 'Approuver', 'Approve')} confirm={pick(lang, `Approuver le congé de ${name(r.employeeId)}, ${range(lang, r)} ?`, `Approve ${name(r.employeeId)}’s time off, ${range(lang, r)}?`)} />
+                <RemoveButton screen={stamp} lang={lang} method="POST" done="congeNon" url={`/api/staff/requests/decide?id=${r.id}&approve=0`} label={pick(lang, 'Refuser', 'Refuse')} confirm={pick(lang, `Refuser le congé de ${name(r.employeeId)} ?`, `Refuse ${name(r.employeeId)}’s time off?`)} />
+              </div>
+            </div>
+          ))}
+        </Card>
+      )}
+      {manager && (
+        <Card title={pick(lang, 'Disponibilités de l’équipe', 'Team availability')} icon="users">
+          {[...availability].length === 0 ? <Empty icon="users">{pick(lang, 'Personne n’a encore indiqué ses disponibilités.', 'Nobody has given their availability yet.')}</Empty> : [...availability].filter(([id]) => names.has(id)).map(([id, days]) => (
+            <div key={id} style={{ padding: '8px 0' }}><strong>{name(id)}</strong><div className="muted small">{limits(lang, days)}</div></div>
+          ))}
+        </Card>
+      )}
+      <Card title={pick(lang, 'Demander un congé', 'Ask for time off')} icon="calendar" sub={pick(lang, 'Les dates seulement, sans motif. Un gérant répond ici.', 'Dates only, no reason. A manager answers here.')}>
+        <ApiForm action="/api/staff/requests" lang={lang} extra={{ forMerchant: stamp }} fields={[
+          { name: 'from', label: pick(lang, 'Début', 'Start'), type: 'date', required: true },
+          { name: 'to', label: pick(lang, 'Fin (si plus d’un jour)', 'End (if more than one day)'), type: 'date' },
+        ]} submit={pick(lang, 'Demander', 'Ask')} done={pick(lang, 'Demande envoyée.', 'Request sent.')} />
+        {mine.map((r) => (
+          <div key={r.id} style={row}>
+            <div>{range(lang, r)}<div><Badge tone={STATE[r.state][2]}>{pick(lang, STATE[r.state][0], STATE[r.state][1])}</Badge></div></div>
+            {r.state === 'asked' && <RemoveButton screen={stamp} lang={lang} method="POST" done="annule" url={`/api/staff/requests?cancel=${r.id}`} label={pick(lang, 'Annuler', 'Cancel')} confirm={pick(lang, 'Annuler cette demande ?', 'Cancel this request?')} />}
+          </div>
+        ))}
+      </Card>
+      <Card title={pick(lang, 'Mes disponibilités', 'My availability')} icon="clock" sub={pick(lang, 'Votre semaine habituelle. La personne qui fait l’horaire le voit ; rien n’est bloqué.', 'Your usual week. Whoever builds the schedule sees it; nothing is blocked.')}>
+        <AvailabilityForm lang={lang} screen={stamp} saved={availability.get(me) ?? null} />
+      </Card>
+    </>
+  );
+}
+
+export async function OpenShifts({ ctx }: { ctx: PageCtx }) {
+  const { lang, merchantId } = ctx;
+  const mid = merchantId!;
+  const me = ctx.session?.employeeId ?? '';
+  const stamp = screenStamp(ctx.session);
+  const manager = ctx.can('staff.schedule');
+  const [list, roster] = await Promise.all([listOpenShifts(mid), manager ? employees(mid) : null]);
+  const names = new Map((roster?.ok ? roster.list : []).map((e) => [e.id, e.name]));
+  return (
+    <Card title={pick(lang, 'Quarts ouverts', 'Open shifts')} icon="plus" right={<Badge>{list.length}</Badge>} sub={pick(lang, 'Offerts à l’équipe : une personne le demande, un gérant approuve.', 'Offered to the team: one person asks, a manager approves.')}>
+      {list.length === 0 && <Empty icon="calendar">{pick(lang, 'Aucun quart ouvert.', 'No open shift.')}</Empty>}
+      {list.map((s) => {
+        const when = `${dayLabel(lang, s.date)}, ${s.start} → ${s.end}`;
+        const by = s.claimedBy ? names.get(s.claimedBy) ?? goneName(lang, s.claimedBy) : null;
+        const url = `/api/staff/open-shifts?id=${s.id}`;
+        return (
+          <div key={s.id} style={row}>
+            <div><strong>{when}</strong><div className="muted small">{!s.claimedBy ? pick(lang, 'Libre', 'Free') : s.claimedBy === me ? pick(lang, 'Demandé par vous, à approuver', 'Asked by you, to approve') : manager ? pick(lang, `Demandé par ${by}`, `Asked by ${by}`) : pick(lang, 'Déjà demandé', 'Already asked')}</div></div>
+            <div className="row">
+              {!s.claimedBy && <RemoveButton screen={stamp} lang={lang} method="POST" done="pris" url={`/api/staff/open-shifts/claim?id=${s.id}&take=1`} label={pick(lang, 'Je le prends', 'I’ll take it')} confirm={pick(lang, `Demander le quart du ${when} ?`, `Ask for the ${when} shift?`)} />}
+              {s.claimedBy === me && <RemoveButton screen={stamp} lang={lang} method="POST" done="annule" url={`/api/staff/open-shifts/claim?id=${s.id}&take=0`} label={pick(lang, 'Me retirer', 'Withdraw')} confirm={pick(lang, 'Retirer votre demande ?', 'Withdraw your request?')} />}
+              {manager && s.claimedBy && <RemoveButton screen={stamp} lang={lang} method="POST" done="donne" url={`${url}&approve=1`} label={pick(lang, 'Approuver', 'Approve')} confirm={pick(lang, `Donner le quart du ${when} à ${by} ?`, `Give the ${when} shift to ${by}?`)} />}
+              {manager && s.claimedBy && <RemoveButton screen={stamp} lang={lang} method="POST" done="libre" url={`${url}&approve=0`} label={pick(lang, 'Refuser', 'Refuse')} confirm={pick(lang, `Refuser la demande de ${by} ? Le quart redevient libre.`, `Refuse ${by}’s request? The shift is free again.`)} />}
+              {manager && <RemoveButton screen={stamp} lang={lang} done="quart" url={url} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le quart ouvert du ${when} ?`, `Remove the ${when} open shift?`)} />}
+            </div>
+          </div>
+        );
+      })}
+      {manager && <ApiForm action="/api/staff/open-shifts" lang={lang} extra={{ forMerchant: stamp }} fields={[
+        { name: 'date', label: 'Date', type: 'date', required: true },
+        { name: 'start', label: pick(lang, 'Début (HH:MM)', 'Start (HH:MM)'), required: true, placeholder: '11:00' },
+        { name: 'end', label: pick(lang, 'Fin (HH:MM)', 'End (HH:MM)'), required: true, placeholder: '19:00' },
+      ]} submit={pick(lang, 'Offrir ce quart', 'Offer this shift')} done={pick(lang, 'Quart offert à l’équipe.', 'Shift offered to the team.')} />}
+    </Card>
+  );
+}
