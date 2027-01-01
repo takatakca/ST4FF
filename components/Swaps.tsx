@@ -57,7 +57,7 @@ export async function Swaps({ ctx }: { ctx: PageCtx }) {
   const button = (s: Swap, url: string, label: string, confirm: string, done: string, check?: { url: string; gone: string }) =>
     <RemoveButton screen={stamp} lang={lang} method="POST" done={done} check={check} url={url} label={label} confirm={confirm} />;
   // Said on the cards, before a button is pressed.
-  const cannot = new Map(await Promise.all(toDecide.map(async (s) => { const r = await checkSwapApproval(mid, s.id); return [s.id, r.ok ? '' : r.error] as const; })));
+  const cannot = new Map(await Promise.all(toDecide.map(async (s) => { const r = await checkSwapApproval(mid, s.id, roster); return [s.id, r.ok ? '' : r.error] as const; })));
   const wont = new Map(await Promise.all(forMe.map(async (s) => {
     const r = await checkAccept(mid, me, s.id);
     return [s.id, !r.ok ? say(lang, r.error) : (await busyAt(mid, s)) ? pick(lang, 'Vous avez déjà un quart à cette heure : un gérant ne pourra pas approuver.', 'You already have a shift at that time: a manager will not be able to approve.') : ''] as const;
