@@ -7,7 +7,7 @@ import { Badge, Banner, Card, Empty } from './ui';
 import { pick, type Lang } from '@/lib/core/i18n';
 import { appTimeZone, localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';
-import { dayLabel, duration, goneName } from '@/lib/domain/format';
+import { dayLabel, duration, goneName, plain } from '@/lib/domain/format';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees, listPlanned, weekOf, type Planned } from '@/lib/domain/staff';
 import { published } from '@/lib/domain/publish';
@@ -77,7 +77,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const waiting = manager ? (await listApprovals(mid, today)).filter((a) => a.state === 'asked') : [];
   const rulesText = [
     rules.early === 'block' ? pick(lang, `Arrivée permise au plus tôt ${rules.tolerance} min avant le quart.`, `You can clock in ${rules.tolerance} min before the shift at the earliest.`) : rules.early === 'warn' ? pick(lang, `Un avertissement s’affiche plus de ${rules.tolerance} min avant le quart.`, `A warning shows more than ${rules.tolerance} min before the shift.`) : '',
-    rules.maxHours ? pick(lang, `Un pointage oublié est fermé après ${rules.maxHours} h.`, `A forgotten punch is closed after ${rules.maxHours} h.`) : '',
+    rules.maxHours ? pick(lang, `Un pointage oublié est fermé après ${plain(lang, rules.maxHours)} h.`, `A forgotten punch is closed after ${plain(lang, rules.maxHours)} h.`) : '',
     rules.closeAt ? pick(lang, `Il est fermé au plus tard ${rules.closeMargin} min après la fermeture (${rules.closeAt}).`, `It is closed at the latest ${rules.closeMargin} min after closing time (${rules.closeAt}).`) : '',
     rules.afterEnd ? pick(lang, `Il est aussi fermé ${rules.afterEnd} min après la fin du quart prévu.`, `It is also closed ${rules.afterEnd} min after the planned shift ends.`) : '',
   ].filter(Boolean).join(' ');
@@ -106,7 +106,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
       {(early?.asked === 'asked' || (manager && rules.early === 'block')) && <ApprovalWatch stamp={await approvalStamp(mid, me ?? '', manager)} />}
       {myNext && <Banner tone="warn">{pick(lang, `Rappel : votre quart commence dans ${duration(lang, myNext.minutes)} (${dayLabel(lang, myNext.shift.date)}, ${myNext.shift.start}).`, `Reminder: your shift starts in ${duration(lang, myNext.minutes)} (${dayLabel(lang, myNext.shift.date)}, ${myNext.shift.start}).`)}</Banner>}
       {myNext && <ShiftNotify lang={lang} shiftId={myNext.shift.id} text={pick(lang, `Votre quart commence à ${myNext.shift.start}.`, `Your shift starts at ${myNext.shift.start}.`)} />}
-      {near.length > 0 && <Banner tone="warn">{pick(lang, `Heures supplémentaires à prévenir (seuil ${threshold} h, pointé + quarts à venir) : `, `Overtime to head off (threshold ${threshold} h, punched + shifts to come): `)}{near.slice(0, 6).map((r) => `${name(r.employeeId)} (${num(lang, r.done)} + ${num(lang, r.coming)} h)`).join(', ')}.</Banner>}
+      {near.length > 0 && <Banner tone="warn">{pick(lang, `Heures supplémentaires à prévenir (seuil ${plain(lang, threshold)} h, pointé + quarts à venir) : `, `Overtime to head off (threshold ${plain(lang, threshold)} h, punched + shifts to come): `)}{near.slice(0, 6).map((r) => `${name(r.employeeId)} (${num(lang, r.done)} + ${num(lang, r.coming)} h)`).join(', ')}.</Banner>}
       <Card title={pick(lang, 'Mon pointage', 'My clock')} icon="clock" sub={!open ? pick(lang, 'Vous n’êtes pas pointé.', 'You are not clocked in.') : onBreak(open) ? pick(lang, 'En pause.', 'On a break.') : pick(lang, `Pointé depuis ${time(open.in)}.`, `Clocked in since ${time(open.in)}.`)}>
         {rulesText && <p className="muted small">{rulesText}</p>}
         {!open && early?.blocked && (early.asked === 'asked' ? <p className="banner banner-info" role="status">{pick(lang, 'Demande envoyée : attendez la réponse d’un gérant.', 'Request sent: wait for a manager’s answer.')}</p>

@@ -5,6 +5,9 @@ const locale = (lang: Lang) => (lang === 'en' ? 'en-CA' : 'fr-CA');
 
 export const num = (lang: Lang, n: number, digits = 1) => n.toLocaleString(locale(lang), { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
+/** A number as typed in the settings (37.5), with the language's decimal mark and no forced decimals. */
+export const plain = (lang: Lang, n: number) => n.toLocaleString(locale(lang));
+
 /** "2026-12-31" → "jeu. 31 déc." / "Thu, Dec 31". */
 export const dayLabel = (lang: Lang, date: string, long = false) => {
   const text = new Date(`${date}T12:00:00Z`).toLocaleDateString(locale(lang), { weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short', timeZone: 'UTC' });

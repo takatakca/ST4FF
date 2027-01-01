@@ -45,7 +45,7 @@ import { SCREEN_HELP } from '@/lib/domain/screen-help';
 import { listDeviceKeys } from '@/lib/core/devices';
 import { getStore } from '@/lib/core/store';
 import { teamWeek } from '@/lib/domain/team-week';
-import { dayLabel, duration, num, roleName, goneName } from '@/lib/domain/format';
+import { dayLabel, duration, num, roleName, goneName, plain } from '@/lib/domain/format';
 import { appTimeZone } from '@/lib/core/time';
 import type { ShiftSales } from '@/lib/domain/shift-sales';
 import { payroll, period } from '@/lib/domain/payroll';
@@ -395,7 +395,7 @@ async function AlertWeek({ ctx, rules }: { ctx: PageCtx; rules: Awaited<ReturnTy
   }
   rememberAlerts(merchantId!, w.from, r.alerts.map((a) => ({ label: label[a.kind], name: a.name, date: a.date, minutes: a.minutes })), asked);
   return (
-      <Card title={pick(lang, 'Cette semaine', 'This week')} icon="megaphone" right={<Badge>{r.alerts.length}</Badge>} sub={pick(lang, `Retard : plus de ${rules.lateGraceMinutes} min. Pause : bloc de plus de ${rules.breakAfterHours} h sans coupure dans Clover.`, `Late: more than ${rules.lateGraceMinutes} min. Break: a block longer than ${rules.breakAfterHours} h with no split in Clover.`)}>
+      <Card title={pick(lang, 'Cette semaine', 'This week')} icon="megaphone" right={<Badge>{r.alerts.length}</Badge>} sub={pick(lang, `Retard : plus de ${rules.lateGraceMinutes} min. Pause : bloc de plus de ${plain(lang, rules.breakAfterHours)} h sans coupure dans Clover.`, `Late: more than ${rules.lateGraceMinutes} min. Break: a block longer than ${plain(lang, rules.breakAfterHours)} h with no split in Clover.`)}>
         {r.alerts.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune alerte.', 'No alert.')}</Empty> : (
           <><div className="table-wrap"><table><tbody>{r.alerts.slice(0, LONG).map((a, i) => <tr key={i}><td style={{ overflowWrap: 'anywhere' }}><Badge tone={a.kind === 'open' ? 'stop' : 'warn'}>{label[a.kind]}</Badge><div className="muted small">{dayLabel(lang, a.date)} · {a.name}</div></td><td className="right nowrap">{duration(lang, a.minutes)}</td></tr>)}</tbody></table></div>{r.alerts.length > LONG && <details><summary>{pick(lang, `Voir les ${r.alerts.length - LONG} autres alertes`, `Show the other ${r.alerts.length - LONG} alerts`)}</summary><div className="table-wrap"><table><tbody>{r.alerts.slice(LONG).map((a, i) => <tr key={i}><td style={{ overflowWrap: 'anywhere' }}><Badge tone={a.kind === 'open' ? 'stop' : 'warn'}>{label[a.kind]}</Badge><div className="muted small">{dayLabel(lang, a.date)} · {a.name}</div></td><td className="right nowrap">{duration(lang, a.minutes)}</td></tr>)}</tbody></table></div></details>}</>
         )}
@@ -597,8 +597,8 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
         <ApiForm action="/api/staff/schedule" fields={[]} extra={{ forMerchant: screenStamp(ctx.session), copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s), {onLeave} pendant un congé.', '{added} shift(s) copied, {skipped} skipped, {onLeave} during time off.')} lang={lang} />
       </Card>
       <ShiftNotes hours={await reminderHours(merchantId!)} lang={lang} stamp={screenStamp(ctx.session)} shifts={week.map((p) => ({ id: p.id, label: `${names.get(p.employeeId) ?? goneName(lang, p.employeeId)} · ${dayLabel(lang, p.date)} ${p.start}`, note: p.note }))} />
-      {noBreak.length > 0 && <Banner tone="warn">{pick(lang, `${noBreak.length} quart(s) de plus de ${rules.breakAfterHours} h sans pause planifiée : `, `${noBreak.length} shift(s) over ${rules.breakAfterHours} h with no planned break: `)}{noBreak.slice(0, 5).map((p) => `${names.get(p.employeeId) ?? goneName(lang, p.employeeId)} (${dayLabel(lang, p.date)})`).join(', ')}{noBreak.length > 5 ? '…' : ''}. {pick(lang, 'Repère à vérifier, pas un avis juridique.', 'A reference to check, not legal advice.')}</Banner>}
-      {over.length > 0 && <Banner tone="warn">{pick(lang, `Plus de ${rules.weekHours} h prévues cette semaine (seuil réglé aux alertes) : `, `More than ${rules.weekHours} h planned this week (threshold set in alerts): `)}{over.map(([id, h]) => `${names.get(id) ?? goneName(lang, id)} (${num(lang, h)} h)`).join(', ')}.</Banner>}
+      {noBreak.length > 0 && <Banner tone="warn">{pick(lang, `${noBreak.length} quart(s) de plus de ${plain(lang, rules.breakAfterHours)} h sans pause planifiée : `, `${noBreak.length} shift(s) over ${plain(lang, rules.breakAfterHours)} h with no planned break: `)}{noBreak.slice(0, 5).map((p) => `${names.get(p.employeeId) ?? goneName(lang, p.employeeId)} (${dayLabel(lang, p.date)})`).join(', ')}{noBreak.length > 5 ? '…' : ''}. {pick(lang, 'Repère à vérifier, pas un avis juridique.', 'A reference to check, not legal advice.')}</Banner>}
+      {over.length > 0 && <Banner tone="warn">{pick(lang, `Plus de ${plain(lang, rules.weekHours)} h prévues cette semaine (seuil réglé aux alertes) : `, `More than ${plain(lang, rules.weekHours)} h planned this week (threshold set in alerts): `)}{over.map(([id, h]) => `${names.get(id) ?? goneName(lang, id)} (${num(lang, h)} h)`).join(', ')}.</Banner>}
       <Card title={pick(lang, 'Tableau de la semaine', 'Week board')} icon="calendar" sub={pick(lang, 'Glissez un quart vers un autre jour ou une autre personne, ou touchez « Déplacer ».', 'Drag a shift to another day or person, or tap “Move”.')}>
         <ScheduleBoard lang={lang} screen={screenStamp(ctx.session)} days={weekDays.map((d) => ({ date: d, label: dayLabel(lang, d) }))} people={team.map((x) => ({ id: x.id, name: x.name }))} shifts={week.map((p) => ({ id: p.id, employeeId: p.employeeId, date: p.date, start: p.start, end: p.end }))} marks={marks} />
       </Card>
