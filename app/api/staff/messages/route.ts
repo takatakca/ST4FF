@@ -6,6 +6,7 @@ import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchantOrDevice, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
 import { listMessages, postMessage, removeMessage } from '@/lib/domain/messages';
+import { readAttachment, removeFile, saveFile } from '@/lib/domain/attachments';
 import { forPerson, removeReads } from '@/lib/domain/message-reads';
 
 export const dynamic = 'force-dynamic';
@@ -36,7 +37,10 @@ export const POST = spoken(async (req: Request) => {
   if (to.length && !roster?.ok) return fail(say(langOf(req), roster?.error ?? 'Not saved'));
   if (roster?.ok && to.some((id) => !roster.list.some((e) => e.id === id))) return fail(say(langOf(req), 'Employee is not active in Clover.'));
   const author = (roster?.ok ? roster.list.find((e) => e.id === me)?.name : undefined) ?? c.actor;
-  const r = await postMessage(c.merchantId, author, b.text, to, me ?? undefined);
+  const attached = readAttachment(b.file);
+  if (attached && !attached.ok) return fail(say(langOf(req), attached.error));
+  const r = await postMessage(c.merchantId, author, b.text, to, me ?? undefined, attached?.file);
+  if (r.ok && attached) await saveFile(c.merchantId, r.message.id, attached.data);
   return r.ok ? ok({ message: r.message }) : fail(say(langOf(req), r.error));
 });
 
@@ -48,5 +52,6 @@ export const DELETE = spoken(async (req: Request) => {
   const id = new URL(req.url).searchParams.get('id') ?? '';
   if (!(await removeMessage(c.merchantId, id))) return fail(say(langOf(req), 'Not found'), 404);
   await removeReads(c.merchantId, id);
+  await removeFile(c.merchantId, id);
   return ok();
 });
