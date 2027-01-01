@@ -9,10 +9,13 @@ import { dayLabel, goneName, num, roleName } from '@/lib/domain/format';
 import { listLeave } from '@/lib/domain/leave';
 import { listOnboarding, progress } from '@/lib/domain/onboarding';
 import { costOf, LATE_MINUTES, weekRows } from '@/lib/domain/report';
+import { chosen, placeOf, places } from '@/lib/domain/places';
+import { tierAtLeast } from '@/lib/app';
+import { PlaceTabs } from './PlaceTabs';
 import { employees, listPlanned, weekOf } from '@/lib/domain/staff';
-import { listPunches } from '@/lib/domain/timeclock';
+import { gap, listPunches } from '@/lib/domain/timeclock';
 
-export async function Report({ ctx, offset, who }: { ctx: PageCtx; offset: number; who: string }) {
+export async function Report({ ctx, offset, who, location }: { ctx: PageCtx; offset: number; who: string; location: string }) {
   const { lang, merchantId } = ctx;
   const mid = merchantId!;
   const w = weekOf(localDate(), offset);
@@ -21,10 +24,16 @@ export async function Report({ ctx, offset, who }: { ctx: PageCtx; offset: numbe
   const names = new Map(roster.list.map((e) => [e.id, e.name]));
   const roles = new Map(roster.list.map((e) => [e.id, e.role]));
   const name = (id: string) => names.get(id) ?? goneName(lang, id);
-  const all = weekRows(w, planned, punches, leave).sort((a, b) => name(a.employeeId).localeCompare(name(b.employeeId), 'fr'));
+  const where = tierAtLeast(ctx.tier, 'vip') ? await places(mid) : { list: [], home: {} };
+  const here = chosen(where, location)?.id ?? '';
+  // A punch counts where its planned shift is, else where the person belongs.
+  const inPlace = planned.filter((s) => !here || placeOf(where, s) === here);
+  const herePunches = punches.filter((p) => !here || placeOf(where, gap(p, planned)?.shift ?? { employeeId: p.employeeId }) === here);
+  const hereLeave = leave.filter((l) => !here || where.home[l.employeeId] === here);
+  const all = weekRows(w, inPlace, herePunches, hereLeave).sort((a, b) => name(a.employeeId).localeCompare(name(b.employeeId), 'fr'));
   const one = who && (names.has(who) || all.some((r) => r.employeeId === who)) ? who : '';
   const rows = one ? all.filter((r) => r.employeeId === one) : all;
-  const open = onboarding.filter((o) => !one || o.employeeId === one);
+  const open = onboarding.filter((o) => (!one || o.employeeId === one) && (!here || where.home[o.employeeId] === here));
   const sum = (f: (r: (typeof rows)[number]) => number) => rows.reduce((t, r) => t + f(r), 0);
   const wages = new Map(roster.list.map((e) => [e.id, e.wageCents]));
   const showCost = ctx.can('staff.wages');
@@ -32,7 +41,7 @@ export async function Report({ ctx, offset, who }: { ctx: PageCtx; offset: numbe
   const punchedCost = showCost ? costOf(rows, wages, 'punched') : null;
   const h = (n: number) => `${num(lang, n)} h`;
   const clocked = all.some((r) => r.punches > 0);
-  const link = (o: number, e = one) => `/app/report?week=${o}${e ? `&employee=${encodeURIComponent(e)}` : ''}`;
+  const link = (o: number, e = one) => `/app/report?week=${o}${e ? `&employee=${encodeURIComponent(e)}` : ''}${here ? `&location=${here}` : ''}`;
   const days = (list: string[]) => list.map((d) => dayLabel(lang, d)).join(', ');
   return (
     <>
@@ -41,13 +50,15 @@ export async function Report({ ctx, offset, who }: { ctx: PageCtx; offset: numbe
         <a className="btn ghost" href={link(offset + 1)}>{pick(lang, 'Semaine suivante', 'Next week')}</a>
         <PrintButton label={pick(lang, 'Imprimer le rapport', 'Print the report')} />
       </div>
+      <PlaceTabs lang={lang} list={where.list} current={here} path="/app/report" keep={{ week: String(offset), ...(one ? { employee: one } : {}) }} />
       <form method="get" action="/app/report" className="row no-print" style={{ marginBottom: 16, alignItems: 'end' }}>
         <input type="hidden" name="week" value={offset} />
+        {here && <input type="hidden" name="location" value={here} />}
         <div className="field"><label htmlFor="employee">{pick(lang, 'Employé', 'Employee')}</label>
           <select id="employee" name="employee" defaultValue={one}><option value="">{pick(lang, 'Toute l’équipe', 'Whole team')}</option>{roster.list.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></div>
         <button type="submit" className="ghost">{pick(lang, 'Afficher', 'Show')}</button>
       </form>
-      <Card title={`${one ? `${name(one)} · ` : ''}${dayLabel(lang, w.from)} → ${dayLabel(lang, w.to)}`} icon="chart" sub={pick(lang, 'D’après l’horaire et les pointages de ST4FF, au taux simple, sans rien déduire. Ce n’est pas la paie : les heures et le coût de Clover sont à l’écran « Semaine ».', 'From the ST4FF schedule and punches, at straight time, with nothing deducted. This is not payroll: Clover hours and cost are on the “Week” screen.')}>
+      <Card title={`${here ? `${chosen(where, here)!.name} · ` : ''}${one ? `${name(one)} · ` : ''}${dayLabel(lang, w.from)} → ${dayLabel(lang, w.to)}`} icon="chart" sub={pick(lang, 'D’après l’horaire et les pointages de ST4FF, au taux simple, sans rien déduire. Ce n’est pas la paie : les heures et le coût de Clover sont à l’écran « Semaine ».', 'From the ST4FF schedule and punches, at straight time, with nothing deducted. This is not payroll: Clover hours and cost are on the “Week” screen.')}>
         {!clocked && <Banner tone="warn">{pick(lang, 'Aucun pointage ST4FF cette semaine : les absences et le coût pointé ne sont pas calculés.', 'No ST4FF punch this week: absences and punched cost are not worked out.')}</Banner>}
         <div className="grid">
           <Stat label={pick(lang, 'Heures prévues', 'Planned hours')} value={h(sum((r) => r.planned))} />

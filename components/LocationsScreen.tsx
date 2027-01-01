@@ -4,6 +4,7 @@ import { ROLE_LABEL, ROLES } from '@/lib/core/roles';
 import { actions } from '@/lib/domain';
 import { listLocations } from '@/lib/domain/locations';
 import { ApiForm } from './ApiForm';
+import { PeopleByPlace } from './PlaceForms';
 import { Banner, Card, Empty } from './ui';
 
 export async function LocationsScreen({ merchantId, lang, stamp }: { merchantId: string; lang: Lang; stamp: string }) {
@@ -12,10 +13,11 @@ export async function LocationsScreen({ merchantId, lang, stamp }: { merchantId:
   const options = [{ value: 'general', label: t('Règle générale', 'General rule') }, ...ROLES.map((r) => ({ value: r, label: pick(lang, ROLE_LABEL[r][0], ROLE_LABEL[r][1]) }))];
   return (
     <>
-      <Banner tone="warn">{t('Configuration seulement : ces réglages ne sont pas encore appliqués. Les droits en vigueur restent ceux de Compte → Actions autorisées.', 'Configuration only: these settings are not applied yet. The rights in force stay those of Account → Authorized actions.')}</Banner>
+      <Banner tone="warn">{t('Les emplacements servent à classer les employés et les quarts. Les rôles souhaités ci-dessous ne sont pas appliqués : les droits restent ceux de Compte → Actions autorisées.', 'Locations sort people and shifts. The wished roles below are not applied: rights stay those in Account → Authorized actions.')}</Banner>
       <Card title={t('Ajouter un emplacement', 'Add a location')} icon="plus">
         <ApiForm action="/api/staff/locations" extra={{ forMerchant: stamp }} lang={lang} fields={[{ name: 'name', label: t('Nom', 'Name'), required: true }]} submit={t('Ajouter', 'Add')} done={t('Emplacement ajouté.', 'Location added.')} />
       </Card>
+      <PeopleByPlace merchantId={merchantId} lang={lang} stamp={stamp} />
       {list.length === 0 ? <Card title={t('Emplacements', 'Locations')} icon="store"><Empty icon="store">{t('Aucun emplacement saisi. Ajoutez le premier ci-dessus.', 'No location entered. Add the first one above.')}</Empty></Card> : list.map((l) => (
         <div key={l.id} style={{ overflowWrap: 'anywhere' }}><Card title={l.name} icon="store" right={<span style={{ whiteSpace: 'nowrap' }}><RemoveButton screen={stamp} lang={lang} done="emplacement" url={`/api/staff/locations?id=${l.id}`} label={t('Retirer', 'Remove')} confirm={t(`Retirer « ${l.name} » ?`, `Remove “${l.name}”?`)} /></span>} sub={t('Rôle minimal souhaité pour chaque action.', 'Lowest role wished for each action.')}>
           <ApiForm action={`/api/staff/locations?card=${l.id}`} method="PUT" lang={lang} extra={{ id: l.id }}

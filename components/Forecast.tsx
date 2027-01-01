@@ -5,12 +5,13 @@ import { num } from '@/lib/domain/format';
 import { project, usualSales } from '@/lib/domain/forecast';
 import { employees, type Planned } from '@/lib/domain/staff';
 
-export async function Forecast({ merchantId, lang, shifts }: { merchantId: string; lang: Lang; shifts: Planned[] }) {
+export async function Forecast({ merchantId, lang, shifts, place }: { merchantId: string; lang: Lang; shifts: Planned[]; place?: string }) {
   if (!shifts.length) return null;
   const roster = await employees(merchantId);
   if (!roster.ok) return null;
   const p = project(shifts, new Map(roster.list.map((e) => [e.id, e.wageCents])));
-  const sales = await usualSales(merchantId);
+  // Sales are those of the whole business: none is attributed to a location.
+  const sales = place ? null : await usualSales(merchantId);
   const share = sales && sales.cents > 0 ? (p.costCents / sales.cents) * 100 : null;
   return (
     <Card title={pick(lang, 'Coût projeté de la semaine', 'Projected cost of the week')} icon="money" sub={pick(lang, 'Heures prévues × taux, au taux simple. Sans temps supplémentaire, primes ni pauses déduites : ce n’est pas la paie.', 'Planned hours × wage, at straight time. No overtime, premium or break deduction: this is not payroll.')}>
@@ -32,7 +33,7 @@ export async function Forecast({ merchantId, lang, shifts }: { merchantId: strin
           })}</tbody>
         </table></div>
       )}
-      <p className="muted small">{sales === null ? pick(lang, 'Ventes illisibles dans Clover pour le moment : aucun pourcentage.', 'Sales cannot be read from Clover right now: no percentage.')
+      <p className="muted small">{place ? pick(lang, `Quarts de « ${place} » seulement. Les ventes Clover sont celles du commerce entier : aucun pourcentage par emplacement.`, `“${place}” shifts only. Clover sales are those of the whole business: no percentage per location.`) : sales === null ? pick(lang, 'Ventes illisibles dans Clover pour le moment : aucun pourcentage.', 'Sales cannot be read from Clover right now: no percentage.')
         : sales.weeks === 0 ? pick(lang, 'Aucune vente sur les 4 dernières semaines : aucun pourcentage.', 'No sales in the last 4 weeks: no percentage.')
           : pick(lang, `Ventes habituelles : moyenne avant taxes de ${sales.weeks} des 4 dernières semaines complètes avec ventes.`, `Usual sales: average before tax of ${sales.weeks} of the last 4 full weeks that had sales.`)}</p>
     </Card>

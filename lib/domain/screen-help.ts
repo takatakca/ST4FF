@@ -29,6 +29,6 @@ export const SCREEN_HELP: Record<string, Line[]> = {
   messages: [['Les messages se lisent ici et sur un appareil d’équipe (page /team). Gardés 90 jours.', 'Messages are read here and on a team device (page /team). Kept 90 days.']],
   alerts: [['« Vérifier maintenant » remplit le journal ; « Marquer vue » retire une alerte des « à voir ». Cherchez ou filtrez au besoin.', '“Check now” fills the log; “Mark seen” removes an alert from the new ones. Search or filter as needed.']],
   outbox: [['Aucun fournisseur de courriel ou de texto n’est branché : rien ne part, « Réessayer » échoue pour l’instant.', 'No e-mail or SMS provider is connected: nothing leaves, “Retry” fails for now.']],
-  locations: [['Saisie de vos emplacements et des rôles souhaités. Ces réglages ne sont pas encore appliqués.', 'Enter your locations and the roles you want. These settings are not applied yet.']],
+  locations: [['Saisissez vos emplacements et assignez vos employés ; les rôles souhaités ne sont pas appliqués.', 'Enter your locations and assign people; the wished roles are not applied.']],
   payroll: [['Choisissez 1, 2 ou 4 semaines, vérifiez l’aperçu, puis téléchargez CSV ou JSON. Rien n’est envoyé.', 'Choose 1, 2 or 4 weeks, check the preview, then download CSV or JSON. Nothing is sent.']],
 };
