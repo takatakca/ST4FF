@@ -1,3 +1,4 @@
+import { gone } from '@/lib/domain/still-here';
 import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { langOf, say } from '@/lib/domain/errors';
@@ -17,6 +18,8 @@ export const POST = spoken(async (req: Request) => {
   const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
   if (stale) return stale;
   const q = new URL(req.url).searchParams;
+  const left = q.get('take') === '1' ? await gone(c.merchantId, me) : null;
+  if (left) return fail(say(langOf(req), left), 403);
   const r = await claimShift(c.merchantId, me, q.get('id') ?? '', q.get('take') === '1');
   return r.ok ? ok() : fail(say(langOf(req), r.error));
 });

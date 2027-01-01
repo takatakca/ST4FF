@@ -1,3 +1,4 @@
+import { gone } from '@/lib/domain/still-here';
 import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { langOf, say } from '@/lib/domain/errors';
@@ -27,6 +28,8 @@ export const POST = spoken(async (req: Request) => {
   if (!b) return fail(say(langOf(req), 'JSON body required'));
   const other = staleScreen(req, b.forMerchant, c.merchantId);
   if (other) return other;
+  const left = await gone(c.merchantId, me);
+  if (left) return fail(say(langOf(req), left), 403);
   const r = b.days !== undefined ? await saveAvailability(c.merchantId, me, b.days) : await askLeave(c.merchantId, me, b);
   return r.ok ? ok() : fail(say(langOf(req), r.error));
 });

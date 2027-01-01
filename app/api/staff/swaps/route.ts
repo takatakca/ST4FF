@@ -1,3 +1,4 @@
+import { gone } from '@/lib/domain/still-here';
 import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { langOf, say } from '@/lib/domain/errors';
@@ -20,6 +21,8 @@ export const POST = spoken(async (req: Request) => {
   if (answer === 'accept' || answer === 'decline' || answer === 'cancel') {
     const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
     if (stale) return stale;
+    const left = answer === 'accept' ? await gone(c.merchantId, me) : null;
+    if (left) return fail(say(langOf(req), left), 403);
     const r = await answerSwap(c.merchantId, me, q.get('id') ?? '', answer);
     return r.ok ? ok({ swap: r.swap }) : fail(say(langOf(req), r.error));
   }
@@ -27,6 +30,8 @@ export const POST = spoken(async (req: Request) => {
   if (!b) return fail(say(langOf(req), 'JSON body required'));
   const other = staleScreen(req, b.forMerchant, c.merchantId);
   if (other) return other;
+  const left = await gone(c.merchantId, me);
+  if (left) return fail(say(langOf(req), left), 403);
   const r = await askSwap(c.merchantId, me, b);
   return r.ok ? ok({ swap: r.swap }) : fail(say(langOf(req), r.error));
 });
