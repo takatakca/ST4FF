@@ -19,12 +19,18 @@ export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { l
   const answer = useRef<HTMLParagraphElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   useEffect(() => { if (moving) list.current?.focus(); }, [moving]);
-  useEffect(() => { if (said) answer.current?.focus(); }, [said]);
+  // Where the person pressed « Déplacer »: the board can be long, and they stay there once the shift has moved. The
+  // answer is pinned under the top bar. Applied again when the moved table arrives.
+  const leftAt = useRef<number | null>(null);
+  useEffect(() => { if (said) answer.current?.focus({ preventScroll: true }); }, [said]);
+  useEffect(() => { if (said && leftAt.current !== null) window.scrollTo({ top: leftAt.current, behavior: 'instant' }); }, [said, shifts]);
   const close = () => { setMoving(null); requestAnimationFrame(() => opener.current?.focus()); };
   async function move(shiftId: string, date: string, employeeId: string) {
     if (busy) return;
     const s = shifts.find((x) => x.id === shiftId);
     if (!s || (s.date === date && s.employeeId === employeeId)) return close();
+    // Dropped by hand: the place is where the page is now.
+    if (!moving) leftAt.current = window.scrollY;
     setBusy(true); setSaid(null);
     const res = await fetch('/api/staff/schedule/move', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ shiftId, date, employeeId, forMerchant: screen }) }).catch(() => null);
     const j = res ? ((await res.json().catch(() => ({}))) as { error?: string; name?: string }) : {};
@@ -38,7 +44,7 @@ export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { l
   const cell = { border: '1px solid rgba(255,255,255,.12)', verticalAlign: 'top', padding: 6, minWidth: 96 } as const;
   return (
     <div>
-      {said && <p ref={answer} tabIndex={-1} className={said.ok ? 'form-ok' : 'form-error'} role={said.ok ? 'status' : 'alert'}>{said.text}</p>}
+      {said && <p ref={answer} tabIndex={-1} className={said.ok ? 'form-ok' : 'form-error'} role={said.ok ? 'status' : 'alert'} style={{ position: 'sticky', top: 76, zIndex: 15, background: 'var(--navy)', padding: 8 }}>{said.text}</p>}
       {moving && (
         <form className="row" style={{ alignItems: 'end', marginBottom: 10 }} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void move(moving.id, String(f.get('date')), String(f.get('employeeId'))); }}>
           <div className="field"><label htmlFor="mv-date">{t(`Déplacer ${moving.start} → ${moving.end} au`, `Move ${moving.start} → ${moving.end} to`)}</label><select ref={list} id="mv-date" name="date" defaultValue={moving.date}>{days.map((d) => <option key={d.date} value={d.date}>{d.label}</option>)}</select></div>
@@ -60,7 +66,7 @@ export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { l
                     {shifts.filter((s) => s.employeeId === p.id && s.date === d.date).map((s) => (
                       <div key={s.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', s.id)} className="card" style={{ padding: 6, marginBottom: 4, cursor: 'grab' }}>
                         <div className="small">{s.start} → {s.end}</div>
-                        <button type="button" className="ghost small" aria-label={t(`Déplacer le quart de ${p.name}, ${d.label}, ${s.start} → ${s.end}`, `Move ${p.name}’s shift, ${d.label}, ${s.start} → ${s.end}`)} onClick={(e) => { opener.current = e.currentTarget; setSaid(null); setMoving({ ...s }); }}>{t('Déplacer', 'Move')}</button>
+                        <button type="button" className="ghost small" aria-label={t(`Déplacer le quart de ${p.name}, ${d.label}, ${s.start} → ${s.end}`, `Move ${p.name}’s shift, ${d.label}, ${s.start} → ${s.end}`)} onClick={(e) => { opener.current = e.currentTarget; leftAt.current = window.scrollY; setSaid(null); setMoving({ ...s }); }}>{t('Déplacer', 'Move')}</button>
                       </div>
                     ))}
                     {marks[`${p.id}|${d.date}`] && <div className="muted small">{marks[`${p.id}|${d.date}`]}</div>}
