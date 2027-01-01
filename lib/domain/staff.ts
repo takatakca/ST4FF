@@ -20,7 +20,7 @@ export interface Employee { id: string; name: string; role: string | null; wageC
 export interface ShiftRow { employeeId: string; name: string; role: string | null; hours: number; shifts: number; open: boolean; longOpen: boolean; costCents: number | null; plannedHours: number; regularHours: number; overtimeHours: number; payCents: number | null }
 export interface DayRow { date: string; hours: number; costCents: number | null; salesCents: number | null; missingWages: number }
 export interface Alert { kind: 'open' | 'late' | 'break'; employeeId: string; name: string; date: string; minutes: number }
-export interface Planned { id: string; employeeId: string; date: string; start: string; end: string; note?: string; pause?: { from: string; minutes: number }; locationId?: string }
+export interface Planned { id: string; employeeId: string; date: string; start: string; end: string; note?: string; pause?: { from: string; minutes: number }; locationId?: string; draft?: boolean }
 export const WAGES = 'wages';
 export const PLANNED = 'planned';
 
@@ -196,6 +196,8 @@ export async function planShift(mid: string, p: { employeeId?: unknown; date?: u
   // Entered twice, the same shift would count its hours twice (week copy already skips identical ones).
   if ((await listPlanned(mid, date, date)).some((x) => x.employeeId === employeeId.toUpperCase() && x.date === date && x.start === start && x.end === end)) return { ok: false, error: 'This shift is already planned.' };
   const planned: Planned = { id: crypto.randomUUID(), employeeId, date, start, end };
+  // Read here and not through publish.ts, which imports this file.
+  if ((await getStore().getKv<boolean>(`m:${mid}:st4ff:manual-publish`)) === true) planned.draft = true;
   await getStore().put(PLANNED, planned.id, mid, planned, new Date(`${date}T12:00:00Z`).toISOString());
   return { ok: true, planned, name: active.name };
 }

@@ -1,11 +1,13 @@
 // Projected cost of the planned week, for those who may see wages.
 import { Banner, Card, Stat } from './ui';
+import { ApiForm } from './ApiForm';
+import { labourTarget } from '@/lib/domain/targets';
 import { money, pick, type Lang } from '@/lib/core/i18n';
 import { num } from '@/lib/domain/format';
 import { project, usualSales } from '@/lib/domain/forecast';
 import { employees, type Planned } from '@/lib/domain/staff';
 
-export async function Forecast({ merchantId, lang, shifts, place }: { merchantId: string; lang: Lang; shifts: Planned[]; place?: string }) {
+export async function Forecast({ merchantId, lang, shifts, place, stamp }: { merchantId: string; lang: Lang; shifts: Planned[]; place?: string; stamp: string }) {
   if (!shifts.length) return null;
   const roster = await employees(merchantId);
   if (!roster.ok) return null;
@@ -13,9 +15,11 @@ export async function Forecast({ merchantId, lang, shifts, place }: { merchantId
   // Sales are those of the whole business: none is attributed to a location.
   const sales = place ? null : await usualSales(merchantId);
   const share = sales && sales.cents > 0 ? (p.costCents / sales.cents) * 100 : null;
+  const target = await labourTarget(merchantId);
   return (
     <Card title={pick(lang, 'Coût projeté de la semaine', 'Projected cost of the week')} icon="money" sub={pick(lang, 'Heures prévues × taux, au taux simple. Sans temps supplémentaire, primes ni pauses déduites : ce n’est pas la paie.', 'Planned hours × wage, at straight time. No overtime, premium or break deduction: this is not payroll.')}>
       {p.missing.length > 0 && <Banner tone="warn">{pick(lang, `Coût partiel : ${p.missing.length} employé(s) prévu(s) sans taux.`, `Partial cost: ${p.missing.length} planned employee(s) without a wage.`)} <a href="/app/wages">{pick(lang, 'Entrer les taux', 'Enter the wages')}</a></Banner>}
+      {target > 0 && share !== null && <Banner tone={share > target ? 'warn' : 'info'}>{share > target ? pick(lang, `Au-dessus de votre cible de ${num(lang, target)} % : prévu ${num(lang, share)} %.`, `Over your ${num(lang, target)} % target: ${num(lang, share)} % projected.`) : pick(lang, `Sous votre cible de ${num(lang, target)} %.`, `Within your ${num(lang, target)} % target.`)}</Banner>}
       <div className="grid">
         <Stat label={pick(lang, 'Heures prévues', 'Planned hours')} value={`${num(lang, p.hours)} h`} />
         <Stat label={pick(lang, 'Coût projeté', 'Projected cost')} value={money(p.costCents, lang)} />
@@ -36,6 +40,9 @@ export async function Forecast({ merchantId, lang, shifts, place }: { merchantId
       <p className="muted small">{place ? pick(lang, `Quarts de « ${place} » seulement. Les ventes Clover sont celles du commerce entier : aucun pourcentage par emplacement.`, `“${place}” shifts only. Clover sales are those of the whole business: no percentage per location.`) : sales === null ? pick(lang, 'Ventes illisibles dans Clover pour le moment : aucun pourcentage.', 'Sales cannot be read from Clover right now: no percentage.')
         : sales.weeks === 0 ? pick(lang, 'Aucune vente sur les 4 dernières semaines : aucun pourcentage.', 'No sales in the last 4 weeks: no percentage.')
           : pick(lang, `Ventes habituelles : moyenne avant taxes de ${sales.weeks} des 4 dernières semaines complètes avec ventes.`, `Usual sales: average before tax of ${sales.weeks} of the last 4 full weeks that had sales.`)}</p>
+      <div className="no-print">
+        <ApiForm action="/api/staff/forecast/target" lang={lang} extra={{ forMerchant: stamp }} fields={[{ name: 'target', label: pick(lang, 'Cible main-d’œuvre (% des ventes, 0 : aucune)', 'Labour target (% of sales, 0: none)'), required: true, defaultValue: String(target) }]} submit={pick(lang, 'Enregistrer la cible', 'Save the target')} done={pick(lang, 'Cible enregistrée.', 'Target saved.')} />
+      </div>
     </Card>
   );
 }

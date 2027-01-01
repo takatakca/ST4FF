@@ -1,3 +1,9 @@
+import { PositionsCard } from './PositionsCard';
+import { PublishCard } from './PublishCard';
+import { ShiftNotify } from './ShiftNotify';
+import { Timesheets } from './Timesheets';
+import { positions } from '@/lib/domain/positions';
+import { manualPublish, published } from '@/lib/domain/publish';
 import { PlaceTabs } from './PlaceTabs';
 import { ShiftPlace } from './PlaceForms';
 import { chosen, placeOf, places } from '@/lib/domain/places';
@@ -90,6 +96,7 @@ const REMOVED: Record<string, [string, string]> = {
   etape: ['Liste mise à jour.', 'Checklist updated.'],
   document: ['État du document mis à jour.', 'Document status updated.'],
   integration: ['Intégration fermée.', 'Onboarding closed.'],
+  poste: ['Poste retiré.', 'Position removed.'],
   pris: ['Demande envoyée. Un gérant doit approuver.', 'Request sent. A manager has to approve.'],
   verifie: ['Vérification faite.', 'Check done.'],
   vue: ['Alerte marquée vue.', 'Alert marked as seen.'],
@@ -116,6 +123,7 @@ function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?
     case 'swaps': return <><OpenShifts ctx={ctx} /><Swaps ctx={ctx} /></>;
     case 'requests': return <Requests ctx={ctx} />;
     case 'onboarding': return <Onboarding ctx={ctx} />;
+    case 'timesheets': return <Timesheets ctx={ctx} offset={weekParam(query)} />;
     case 'jobs': return <Jobs ctx={ctx} />;
     case 'report': return <Report ctx={ctx} offset={weekParam(query, WEEKS_AHEAD)} who={param(query, 'employee')} location={param(query, 'location')} />;
     case 'clock': return <TimeClock ctx={ctx} day={query?.day} />;
@@ -184,10 +192,10 @@ async function NextShift({ ctx }: { ctx: PageCtx }) {
   const me = ctx.session?.employeeId;
   if (!me) return null;
   const today = localDate();
-  const next = soon((await listPlanned(ctx.merchantId!, today, weekOf(today, 1).to)).filter((s) => s.employeeId === me), await reminderHours(ctx.merchantId!))[0];
+  const next = soon(published(await listPlanned(ctx.merchantId!, today, weekOf(today, 1).to)).filter((s) => s.employeeId === me), await reminderHours(ctx.merchantId!))[0];
   if (!next) return null;
   const { lang } = ctx;
-  return <Banner tone="warn">{pick(lang, `Rappel : votre quart commence dans ${duration(lang, next.minutes)} (${dayLabel(lang, next.shift.date)}, ${next.shift.start}).`, `Reminder: your shift starts in ${duration(lang, next.minutes)} (${dayLabel(lang, next.shift.date)}, ${next.shift.start}).`)}</Banner>;
+  return <><Banner tone="warn">{pick(lang, `Rappel : votre quart commence dans ${duration(lang, next.minutes)} (${dayLabel(lang, next.shift.date)}, ${next.shift.start}).`, `Reminder: your shift starts in ${duration(lang, next.minutes)} (${dayLabel(lang, next.shift.date)}, ${next.shift.start}).`)}</Banner><ShiftNotify lang={lang} shiftId={next.shift.id} text={pick(lang, `Votre quart commence à ${next.shift.start}.`, `Your shift starts at ${next.shift.start}.`)} /></>;
 }
 
 /** While Clover is read again, the hours read a few minutes ago stay on screen, dated. */
@@ -278,6 +286,7 @@ async function Messages({ ctx, query }: { ctx: PageCtx; query?: Query }) {
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? goneName(lang, id);
   const where = tierAtLeast(ctx.tier, 'vip') ? await places(merchantId!) : { list: [], home: {} };
   const here = canPost ? chosen(where, param(query, 'location'))?.id ?? '' : '';
+  const jobs = await positions(merchantId!);
   const q = param(query, 'q');
   // For a location: what everyone got, and what was addressed to someone of that location.
   const found = all.filter((m) => matches(q, m.text, m.author) && (!here || !m.to?.length || m.to.some((id) => where.home[id] === here)));
@@ -286,7 +295,7 @@ async function Messages({ ctx, query }: { ctx: PageCtx; query?: Query }) {
     <>
       {canPost && (
         <Card title={pick(lang, 'Écrire à l’équipe', 'Write to the team')} icon="chat" sub={pick(lang, 'Gardé 90 jours. N’y mettez aucun renseignement personnel sensible.', 'Kept 90 days. Do not put sensitive personal information here.')}>
-          <MessageForm lang={lang} screen={screenStamp(ctx.session)} people={people.map((p) => ({ id: p.id, name: p.name, roleLabel: p.role ? roleName(lang, p.role) : '', placeLabel: chosen(where, where.home[p.id] ?? '')?.name ?? '' }))} />
+          <MessageForm lang={lang} screen={screenStamp(ctx.session)} people={people.map((p) => ({ id: p.id, name: p.name, roleLabel: p.role ? roleName(lang, p.role) : '', placeLabel: chosen(where, where.home[p.id] ?? '')?.name ?? '', jobLabel: jobs.list.find((x) => x.id === jobs.of[p.id])?.name ?? '' }))} />
         </Card>
       )}
       {ctx.can('account.devices') && <p className="muted small">{pick(lang, 'Sur un appareil du commerce : ouvrez ', 'On a store device: open ')}<a href="/team">/team</a>{pick(lang, ' et collez une clé créée dans ', ' and paste a key made in ')}<a href="/app/account/devices">{pick(lang, 'Compte → Appareils', 'Account → Devices')}</a>.</p>}
@@ -516,6 +525,7 @@ async function Employees({ ctx, query }: { ctx: PageCtx; query?: Query }) {
         </li>)}</ul></details>}</>
       )}
     </Card>
+    {tierAtLeast(ctx.tier, 'premium') && ctx.can('staff.schedule') && <PositionsCard merchantId={merchantId!} lang={lang} stamp={screenStamp(ctx.session)} people={e.list.map((x) => ({ id: x.id, name: x.name }))} />}
     </>
   );
 }
@@ -570,10 +580,10 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       {week.length > 0 && <ListTools lang={lang} path="/app/schedule" keep={offset ? { week: String(offset) } : {}} q={q} placeholder={pick(lang, 'Nom de l’employé', 'Employee name')} found={found.length} total={week.length} />}
       {week.length > 0 && <PrintButton label={pick(lang, 'Imprimer l’horaire', 'Print the schedule')} />}
       <Card title={pick(lang, 'Quarts prévus', 'Planned shifts')} icon="calendar" right={<Badge>{num(lang, found.reduce((s, p) => s + plannedLength(p), 0))} h</Badge>} sub={`${dayLabel(lang, w.from)} → ${dayLabel(lang, w.to)}`}>
-        {week.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine. Ajoutez-en un ci-dessous, ou copiez la semaine précédente.', 'No shift planned this week. Add one below, or copy the previous week.')}</Empty> : found.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : found.length <= LONG ? <div className="table-wrap"><table><tbody>{found.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? goneName(lang, p.employeeId)}{p.note && <div className="muted small">{pick(lang, 'Note : ', 'Note: ')}{p.note}</div>}{outside(availability.get(p.employeeId), p) && <> <Badge tone="warn">{pick(lang, 'Hors disponibilité', 'Outside availability')}</Badge></>}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div> : (
+        {week.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine. Ajoutez-en un ci-dessous, ou copiez la semaine précédente.', 'No shift planned this week. Add one below, or copy the previous week.')}</Empty> : found.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : found.length <= LONG ? <div className="table-wrap"><table><tbody>{found.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? goneName(lang, p.employeeId)}{p.draft && <> <Badge tone="warn">{pick(lang, 'Brouillon', 'Draft')}</Badge></>}{p.note && <div className="muted small">{pick(lang, 'Note : ', 'Note: ')}{p.note}</div>}{outside(availability.get(p.employeeId), p) && <> <Badge tone="warn">{pick(lang, 'Hors disponibilité', 'Outside availability')}</Badge></>}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div> : (
           <>{[...new Set(found.map((p) => p.date))].map((date) => { const day = found.filter((p) => p.date === date); return (
             <details key={date}><summary style={{ padding: '12px 0', cursor: 'pointer' }}>{pick(lang, `${dayLabel(lang, date)} : ${day.length} quart(s), ${num(lang, day.reduce((t, p) => t + plannedLength(p), 0))} h`, `${dayLabel(lang, date)}: ${day.length} shift(s), ${num(lang, day.reduce((t, p) => t + plannedLength(p), 0))} h`)}</summary>
-              <div className="table-wrap"><table><tbody>{day.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? goneName(lang, p.employeeId)}{p.note && <div className="muted small">{pick(lang, 'Note : ', 'Note: ')}{p.note}</div>}{outside(availability.get(p.employeeId), p) && <> <Badge tone="warn">{pick(lang, 'Hors disponibilité', 'Outside availability')}</Badge></>}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
+              <div className="table-wrap"><table><tbody>{day.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? goneName(lang, p.employeeId)}{p.draft && <> <Badge tone="warn">{pick(lang, 'Brouillon', 'Draft')}</Badge></>}{p.note && <div className="muted small">{pick(lang, 'Note : ', 'Note: ')}{p.note}</div>}{outside(availability.get(p.employeeId), p) && <> <Badge tone="warn">{pick(lang, 'Hors disponibilité', 'Outside availability')}</Badge></>}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
             </details>); })}</>
         )}
       </Card>
@@ -587,9 +597,10 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       <Card title={pick(lang, 'Tableau de la semaine', 'Week board')} icon="calendar" sub={pick(lang, 'Glissez un quart vers un autre jour ou une autre personne, ou touchez « Déplacer ».', 'Drag a shift to another day or person, or tap “Move”.')}>
         <ScheduleBoard lang={lang} screen={screenStamp(ctx.session)} days={weekDays.map((d) => ({ date: d, label: dayLabel(lang, d) }))} people={team.map((x) => ({ id: x.id, name: x.name }))} shifts={week.map((p) => ({ id: p.id, employeeId: p.employeeId, date: p.date, start: p.start, end: p.end }))} marks={marks} />
       </Card>
-      {ctx.can('staff.wages') && <Forecast merchantId={merchantId!} lang={lang} shifts={week} place={chosen(where, here)?.name} />}
+      {ctx.can('staff.wages') && <Forecast merchantId={merchantId!} lang={lang} shifts={week} place={chosen(where, here)?.name} stamp={screenStamp(ctx.session)} />}
+      <PublishCard lang={lang} stamp={screenStamp(ctx.session)} manual={await manualPublish(merchantId!)} week={w.from} drafts={all.filter((p) => p.draft).length} />
       <ShiftPlace lang={lang} stamp={screenStamp(ctx.session)} list={where.list} shifts={all.map((p) => ({ id: p.id, label: `${names.get(p.employeeId) ?? goneName(lang, p.employeeId)} · ${dayLabel(lang, p.date)} ${p.start}${chosen(where, placeOf(where, p)) ? ` · ${chosen(where, placeOf(where, p))!.name}` : ''}` }))} />
-      <WeekTemplates ctx={ctx} offset={offset} places={where.list} roles={[...new Set(team.map((x) => x.role ?? '').filter(Boolean))].map((r): [string, string] => [r, roleName(lang, r)])} />
+      <WeekTemplates ctx={ctx} offset={offset} positions={(await positions(merchantId!)).list} places={where.list} roles={[...new Set(team.map((x) => x.role ?? '').filter(Boolean))].map((r): [string, string] => [r, roleName(lang, r)])} />
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
         {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" extra={{ forMerchant: screenStamp(ctx.session) }} fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...(e.ok ? e.list : []).map((s) => ({ value: s.id, label: s.name }))] },

@@ -3,6 +3,7 @@
 import { localDate } from '../core/time';
 import { listLeave } from './leave';
 import { employees, listPlanned, weekOf } from './staff';
+import { published } from './publish';
 
 export interface TeamDay { date: string; shifts: Array<{ name: string; start: string; end: string; off: boolean }>; off: string[] }
 
@@ -23,7 +24,7 @@ export async function teamWeek(mid: string, offset = 0): Promise<{ ok: true; fro
   if (!roster.ok) return { ok: false, error: roster.error };
   const names = shortNames(roster.list);
   const w = weekOf(localDate(), offset);
-  const planned = await listPlanned(mid, w.from, w.to);
+  const planned = published(await listPlanned(mid, w.from, w.to));
   const leave = await listLeave(mid);
   const days: TeamDay[] = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(`${w.from}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i);
