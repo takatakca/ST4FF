@@ -71,7 +71,7 @@ const overlaps = (a: Pick<Planned, 'date' | 'start' | 'end'>, b: Pick<Planned, '
 };
 
 /** The manager decides: approving moves the planned shift to the colleague. */
-async function decideSwap_(mid: string, id: string, approve: boolean, dry = false): Promise<Result> {
+async function decideSwap_(mid: string, id: string, approve: boolean, dry = false, pre?: Awaited<ReturnType<typeof employees>>): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const s = await find(mid, id);
   if (!s) return no('Not found');
@@ -79,7 +79,7 @@ async function decideSwap_(mid: string, id: string, approve: boolean, dry = fals
   if (!approve) return { ok: true, swap: await put(mid, { ...s, state: 'refused' }) };
   const shift = await stillPlanned(mid, s);
   if (!shift) return no('The shift has changed since this request: ask again.');
-  const roster = await employees(mid);
+  const roster = pre ?? await employees(mid);
   if (!roster.ok) return no(roster.error);
   if (!roster.list.some((e) => e.id === s.to)) return no('Employee is not active in Clover.');
   const day = Date.parse(`${s.date}T12:00:00Z`); const near = (k: number) => new Date(day + k * 86400_000).toISOString().slice(0, 10);
@@ -105,7 +105,7 @@ export const askSwap = queued('swaps', askSwap_);
 export const answerSwap = queued('swaps', answerSwap_);
 export const decideSwap = queued('swaps', decideSwap_);
 export const checkAccept = (mid: string, me: string, id: string) => answerSwap_(mid, me, id, 'accept', true);
-export const checkSwapApproval = (mid: string, id: string) => decideSwap_(mid, id, true, true);
+export const checkSwapApproval = (mid: string, id: string, pre?: Awaited<ReturnType<typeof employees>>) => decideSwap_(mid, id, true, true, pre);
 
 /** Accepting is allowed with a shift at that time, but the manager could not approve it: said before « Accepter ». */
 export async function busyAt(mid: string, s: Swap): Promise<boolean> {

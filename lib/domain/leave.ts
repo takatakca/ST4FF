@@ -23,7 +23,7 @@ export async function listLeave(mid: string): Promise<Leave[]> {
 
 export const onLeave = (list: Leave[], employeeId: string, date: string) => list.some((l) => l.employeeId === employeeId && l.from <= date && date <= l.to);
 
-export async function addLeave(mid: string, input: { employeeId?: unknown; from?: unknown; to?: unknown }, dry = false): Promise<{ ok: true; leave: Leave } | { ok: false; error: string }> {
+export async function addLeave(mid: string, input: { employeeId?: unknown; from?: unknown; to?: unknown }, dry = false, pre?: Awaited<ReturnType<typeof employees>>): Promise<{ ok: true; leave: Leave } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const employeeId = String(input.employeeId ?? '').trim().toUpperCase();
   const from = String(input.from ?? ''); const to = String(input.to || input.from || '');
@@ -31,7 +31,7 @@ export async function addLeave(mid: string, input: { employeeId?: unknown; from?
   if (a === null || b === null || b < a) return { ok: false, error: 'Dates are not valid (the end cannot be before the start).' };
   if ((b - a) / 86400_000 >= MAX_DAYS) return { ok: false, error: `One entry covers at most ${MAX_DAYS} days.` };
   if (!employeeId) return { ok: false, error: 'Choose an employee.' };
-  const roster = await employees(mid);
+  const roster = pre ?? await employees(mid);
   if (!roster.ok) return { ok: false, error: roster.error };
   if (!roster.list.some((e) => e.id === employeeId)) return { ok: false, error: 'Employee is not active in Clover.' };
   if ((await listLeave(mid)).some((l) => l.employeeId === employeeId && l.from <= to && from <= l.to)) return { ok: false, error: 'This employee already has time off on some of these days.' };

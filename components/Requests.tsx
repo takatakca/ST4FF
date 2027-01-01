@@ -46,7 +46,7 @@ export async function Requests({ ctx }: { ctx: PageCtx }) {
   const mine = requests.filter((r) => r.employeeId === me && r.to >= today);
   const waiting = manager ? requests.filter((r) => r.state === 'asked' && r.to >= today) : [];
   // Said on the card, before « Approuver » is pressed.
-  const refused = new Map(await Promise.all(waiting.map(async (r) => { const a = await checkLeaveApproval(mid, r.id); return [r.id, a.ok ? '' : a.error] as const; })));
+  const refused = new Map(await Promise.all((roster?.ok ? waiting : []).map(async (r) => { const a = await checkLeaveApproval(mid, r.id, roster!); return [r.id, a.ok ? '' : a.error] as const; })));
   return (
     <>
       {manager && (
@@ -99,7 +99,7 @@ export async function OpenShifts({ ctx }: { ctx: PageCtx }) {
   const names = new Map((roster?.ok ? roster.list : []).map((e) => [e.id, e.name]));
   const where = tierAtLeast(ctx.tier, 'vip') ? await places(mid) : NO_PLACES;
   // Said on the card, before « Approuver » is pressed: why the shift could not be given to who asked.
-  const refused = new Map(manager ? await Promise.all(list.filter((s) => s.claimedBy).map(async (s) => { const r = await checkApproval(mid, s.id); return [s.id, r.ok ? '' : r.error] as const; })) : []);
+  const refused = new Map(roster?.ok ? await Promise.all(list.filter((s) => s.claimedBy).map(async (s) => { const r = await checkApproval(mid, s.id, roster); return [s.id, r.ok ? '' : r.error] as const; })) : []);
   return (
     <Card title={pick(lang, 'Quarts ouverts', 'Open shifts')} icon="plus" right={<Badge>{plain(lang, list.length)}</Badge>} sub={pick(lang, 'Offerts à l’équipe : une personne le demande, un gérant approuve.', 'Offered to the team: one person asks, a manager approves.')}>
       {list.length === 0 && <Empty icon="calendar">{pick(lang, 'Aucun quart ouvert.', 'No open shift.')}</Empty>}

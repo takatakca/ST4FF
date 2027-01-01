@@ -57,13 +57,13 @@ const span = (p: { date: string; start: string; end: string }) => {
 };
 
 /** Approve: the hours become a planned shift of the person who asked. Refuse: the shift is open again. */
-async function decideShift_(mid: string, id: string, approve: boolean, dry = false): Promise<Result> {
+async function decideShift_(mid: string, id: string, approve: boolean, dry = false, pre?: Awaited<ReturnType<typeof employees>>): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const s = await find(mid, id);
   if (!s) return no('Not found');
   if (!s.claimedBy) return no('Nobody has asked for this shift yet.');
   if (!approve) return { ok: true, shift: await put(mid, { ...s, claimedBy: null }) };
-  const roster = await employees(mid);
+  const roster = pre ?? await employees(mid);
   if (!roster.ok) return no(roster.error);
   if (!roster.list.some((e) => e.id === s.claimedBy)) return no('Employee is not active in Clover.');
   const day = Date.parse(`${s.date}T12:00:00Z`); const near = (k: number) => new Date(day + k * 86400_000).toISOString().slice(0, 10);
@@ -86,5 +86,5 @@ async function removeOpenShift_(mid: string, id: string): Promise<boolean> {
 export const claimShift = queued('open', claimShift_);
 export const checkClaim = (mid: string, me: string, id: string) => claimShift_(mid, me, id, true, true);
 export const decideShift = queued('open', decideShift_);
-export const checkApproval = (mid: string, id: string) => decideShift_(mid, id, true, true);
+export const checkApproval = (mid: string, id: string, pre?: Awaited<ReturnType<typeof employees>>) => decideShift_(mid, id, true, true, pre);
 export const removeOpenShift = queued('open', removeOpenShift_);
