@@ -108,7 +108,8 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
   const e = pre?.roster ?? await employees(mid);
   if (!e.ok) return e;
   const start = localDayRange(from)[0]; const end = localDayRange(to)[1];
-  const planned = (await listPlanned(mid, from, to)).filter((p) => p.date >= from && p.date <= to);
+  // Drafts are left out: planned-against-worked and « late » only concern shifts the team was shown.
+  const planned = (await listPlanned(mid, from, to)).filter((p) => !p.draft && p.date >= from && p.date <= to);
   const rows: ShiftRow[] = [];
   const alerts: Alert[] = [];
   const rules = await getRules(mid);
