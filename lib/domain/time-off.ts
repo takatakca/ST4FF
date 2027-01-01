@@ -47,12 +47,13 @@ async function cancelLeaveRequest_(mid: string, me: string, id: string): Promise
   return { ok: true, request: await put(mid, { ...r, state: 'cancelled' }) };
 }
 
-async function decideLeave_(mid: string, id: string, approve: boolean): Promise<Result> {
+async function decideLeave_(mid: string, id: string, approve: boolean, dry = false): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const r = await find(mid, id);
   if (!r) return no('Not found');
   if (r.state !== 'asked') return no('This request has already been answered.');
-  if (approve) { const added = await addLeave(mid, r); if (!added.ok) return no(added.error); }
+  if (approve) { const added = await addLeave(mid, r, dry); if (!added.ok) return no(added.error); }
+  if (dry) return { ok: true, request: r };
   return { ok: true, request: await put(mid, { ...r, state: approve ? 'approved' : 'refused' }) };
 }
 
@@ -68,3 +69,4 @@ export async function sweepRequests(now = Date.now()): Promise<number> {
 export const askLeave = queued('leave', askLeave_);
 export const cancelLeaveRequest = queued('leave', cancelLeaveRequest_);
 export const decideLeave = queued('leave', decideLeave_);
+export const checkLeaveApproval = (mid: string, id: string) => decideLeave_(mid, id, true, true);

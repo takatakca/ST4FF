@@ -4,7 +4,7 @@ import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
 import { sessionFromRequest } from '@/lib/core/session';
-import { answerSwap, askSwap } from '@/lib/domain/swaps';
+import { answerSwap, checkAccept, askSwap } from '@/lib/domain/swaps';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,4 +29,17 @@ export const POST = spoken(async (req: Request) => {
   if (other) return other;
   const r = await askSwap(c.merchantId, me, b);
   return r.ok ? ok({ swap: r.swap }) : fail(say(langOf(req), r.error));
+});
+
+// Asked before the button acts: would it still be accepted? Nothing is written.
+export const GET = spoken(async (req: Request) => {
+  const c = await requireMerchant(req, 'premium', { action: 'staff.team_week' });
+  if (!isCtx(c)) return c;
+  const me = sessionFromRequest(req)?.employeeId;
+  if (!me) return fail(say(langOf(req), 'Clover did not say which employee you are: open the app from Clover.'), 403);
+  const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
+  if (stale) return stale;
+  const id = new URL(req.url).searchParams.get('id') ?? '';
+  const r = await checkAccept(c.merchantId, me, id);
+  return r.ok ? ok() : fail(say(langOf(req), r.error), r.error === 'The shift has changed since this request: ask again.' ? 409 : 400);
 });
