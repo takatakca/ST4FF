@@ -1,6 +1,7 @@
 // VIP — locations typed by the manager (name only) and, per location, the lowest role wished for each ST4FF action.
 // CONFIGURATION ONLY: nothing reads it to allow or refuse anything. How people and shifts belong to a location is not
 // decided, so the screen says so. The rules in force stay Account → Authorized actions.
+import { queued } from './queued';
 import crypto from 'node:crypto';
 import { actions } from './index';
 import { readOnlyMerchants } from '../app';
@@ -13,7 +14,7 @@ const key = (mid: string) => `m:${mid}:st4ff:locations`;
 
 export const listLocations = async (mid: string): Promise<Location[]> => (await getStore().getKv<Location[]>(key(mid))) ?? [];
 
-export async function addLocation(mid: string, name: unknown): Promise<{ ok: true; location: Location } | { ok: false; error: string }> {
+async function addLocation_(mid: string, name: unknown): Promise<{ ok: true; location: Location } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const n = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : '';
   if (!n || n.length > 40) return { ok: false, error: 'Name: 1 to 40 characters.' };
@@ -25,7 +26,7 @@ export async function addLocation(mid: string, name: unknown): Promise<{ ok: tru
   return { ok: true, location };
 }
 
-export async function removeLocation(mid: string, id: string): Promise<boolean> {
+async function removeLocation_(mid: string, id: string): Promise<boolean> {
   const list = await listLocations(mid);
   const next = list.filter((l) => l.id !== id);
   if (next.length === list.length) return false;
@@ -34,7 +35,7 @@ export async function removeLocation(mid: string, id: string): Promise<boolean> 
 }
 
 /** `input`: { <action key>: role }. Unknown actions and roles are ignored; an empty value goes back to the general rule. */
-export async function setLocationRoles(mid: string, id: string, input: Record<string, unknown>): Promise<Location | null> {
+async function setLocationRoles_(mid: string, id: string, input: Record<string, unknown>): Promise<Location | null> {
   if (readOnlyMerchants().has(mid)) return null;
   const list = await listLocations(mid);
   const found = list.find((l) => l.id === id);
@@ -46,3 +47,7 @@ export async function setLocationRoles(mid: string, id: string, input: Record<st
   await getStore().setKv(key(mid), list);
   return found;
 }
+
+export const addLocation = queued('locations', addLocation_);
+export const removeLocation = queued('locations', removeLocation_);
+export const setLocationRoles = queued('locations', setLocationRoles_);

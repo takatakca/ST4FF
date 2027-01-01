@@ -1,4 +1,5 @@
 // Premium — open shifts: a manager offers hours to the team, one person asks for them, the manager approves.
+import { queued } from './queued';
 import crypto from 'node:crypto';
 import { readOnlyMerchants } from '../app';
 import { getStore } from '../core/store';
@@ -32,7 +33,7 @@ export async function publishShift(mid: string, input: { date?: unknown; start?:
   return { ok: true, shift: await put(mid, { id: crypto.randomUUID(), date, start, end, claimedBy: null }) };
 }
 
-export async function claimShift(mid: string, me: string, id: string, take: boolean): Promise<Result> {
+async function claimShift_(mid: string, me: string, id: string, take: boolean): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const s = await find(mid, id);
   if (!s || s.date < localDate()) return no('Not found');
@@ -48,7 +49,7 @@ const span = (p: { date: string; start: string; end: string }) => {
 };
 
 /** Approve: the hours become a planned shift of the person who asked. Refuse: the shift is open again. */
-export async function decideShift(mid: string, id: string, approve: boolean): Promise<Result> {
+async function decideShift_(mid: string, id: string, approve: boolean): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const s = await find(mid, id);
   if (!s) return no('Not found');
@@ -66,8 +67,12 @@ export async function decideShift(mid: string, id: string, approve: boolean): Pr
   return { ok: true, shift: s };
 }
 
-export async function removeOpenShift(mid: string, id: string): Promise<boolean> {
+async function removeOpenShift_(mid: string, id: string): Promise<boolean> {
   if (readOnlyMerchants().has(mid) || !(await find(mid, id))) return false;
   await getStore().remove(OPEN_SHIFTS, id);
   return true;
 }
+
+export const claimShift = queued('open', claimShift_);
+export const decideShift = queued('open', decideShift_);
+export const removeOpenShift = queued('open', removeOpenShift_);
