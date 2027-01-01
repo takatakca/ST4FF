@@ -1,3 +1,4 @@
+import { weekOffset } from '@/lib/domain/week-offset';
 import { listAvailability, outside } from '@/lib/domain/availability';
 import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
@@ -21,7 +22,9 @@ export const POST = spoken(async (req: Request) => {
   if (other) return other;
   // { copyWeek: 0 } copies the previous week into this one (1 = into next week).
   if (b.copyWeek !== undefined) {
-    const offset = Math.max(-52, Math.min(53, Math.trunc(Number(b.copyWeek)) || 0));
+    const asked = weekOffset(b.copyWeek);
+    if (asked === null) return fail(say(langOf(req), 'This value cannot be read.'));
+    const offset = Math.max(-52, Math.min(53, asked));
     const copied = await copyWeek(c.merchantId, weekOf(localDate(), offset).from);
     return copied.ok ? ok({ added: copied.added, skipped: copied.skipped, onLeave: copied.onLeave }) : fail(say(langOf(req), copied.error));
   }

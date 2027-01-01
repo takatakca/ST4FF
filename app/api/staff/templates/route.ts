@@ -1,3 +1,4 @@
+import { weekOffset } from '@/lib/domain/week-offset';
 import { unreadable } from '@/lib/domain/plain-values';
 import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
@@ -10,7 +11,7 @@ import { applyTemplate, removeTemplate, saveTemplate } from '@/lib/domain/templa
 
 export const dynamic = 'force-dynamic';
 
-const monday = (week: unknown) => weekOf(localDate(), Math.max(-4, Math.min(53, Math.trunc(Number(week)) || 0))).from;
+const monday = (week: number) => weekOf(localDate(), Math.max(-4, Math.min(53, week))).from;
 
 // Premium: POST { name, week } keeps that week as a template; POST { apply: id, week } fills that week from one.
 export const POST = spoken(async (req: Request) => {
@@ -22,12 +23,15 @@ export const POST = spoken(async (req: Request) => {
   if (unreadable(b, ['name'])) return fail(say(langOf(req), 'This value cannot be read.'));
   const other = staleScreen(req, b.forMerchant, c.merchantId);
   if (other) return other;
+  // No week sent means this one; a week that cannot be read is refused.
+  const week = b.week === undefined ? 0 : weekOffset(b.week);
+  if (week === null) return fail(say(langOf(req), 'This value cannot be read.'));
   // The shared form leaves an untouched list out of the body: the form says that it applies a template.
   if (b.apply !== undefined || b.act === 'apply') {
-    const r = await applyTemplate(c.merchantId, String(b.apply ?? ''), monday(b.week), String(b.role ?? ''), String(b.location ?? ''), String(b.position ?? ''));
+    const r = await applyTemplate(c.merchantId, String(b.apply ?? ''), monday(week), String(b.role ?? ''), String(b.location ?? ''), String(b.position ?? ''));
     return r.ok ? ok({ added: r.added, skipped: r.skipped, gone: r.gone, onLeave: r.onLeave }) : fail(say(langOf(req), r.error));
   }
-  const r = await saveTemplate(c.merchantId, b.name, monday(b.week));
+  const r = await saveTemplate(c.merchantId, b.name, monday(week));
   return r.ok ? ok({ name: r.template.name, count: r.template.shifts.length }) : fail(say(langOf(req), r.error));
 });
 
