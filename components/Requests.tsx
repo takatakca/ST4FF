@@ -13,7 +13,8 @@ import { localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';
 import { listAvailability, type Day } from '@/lib/domain/availability';
 import { dayLabel, goneName, plain } from '@/lib/domain/format';
-import { listOpenShifts } from '@/lib/domain/open-shifts';
+import { checkApproval, listOpenShifts } from '@/lib/domain/open-shifts';
+import { say } from '@/lib/domain/errors';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees } from '@/lib/domain/staff';
 import { listRequests, type RequestState } from '@/lib/domain/time-off';
@@ -94,6 +95,8 @@ export async function OpenShifts({ ctx }: { ctx: PageCtx }) {
   const [list, roster] = await Promise.all([listOpenShifts(mid), manager ? employees(mid) : null]);
   const names = new Map((roster?.ok ? roster.list : []).map((e) => [e.id, e.name]));
   const where = tierAtLeast(ctx.tier, 'vip') ? await places(mid) : NO_PLACES;
+  // Said on the card, before « Approuver » is pressed: why the shift could not be given to who asked.
+  const refused = new Map(manager ? await Promise.all(list.filter((s) => s.claimedBy).map(async (s) => { const r = await checkApproval(mid, s.id); return [s.id, r.ok ? '' : r.error] as const; })) : []);
   return (
     <Card title={pick(lang, 'Quarts ouverts', 'Open shifts')} icon="plus" right={<Badge>{plain(lang, list.length)}</Badge>} sub={pick(lang, 'Offerts à l’équipe : une personne le demande, un gérant approuve.', 'Offered to the team: one person asks, a manager approves.')}>
       {list.length === 0 && <Empty icon="calendar">{pick(lang, 'Aucun quart ouvert.', 'No open shift.')}</Empty>}
@@ -108,10 +111,11 @@ export async function OpenShifts({ ctx }: { ctx: PageCtx }) {
             <div className="row">
               {!s.claimedBy && <RemoveButton screen={stamp} lang={lang} method="POST" done="pris" check={{ url: `/api/staff/open-shifts/claim?id=${s.id}`, gone: 'dejaPris' }} url={`/api/staff/open-shifts/claim?id=${s.id}&take=1`} label={pick(lang, 'Je le prends', 'I’ll take it')} confirm={pick(lang, `Demander le quart du ${when} ?`, `Ask for the ${when} shift?`)} />}
               {s.claimedBy === me && <RemoveButton screen={stamp} lang={lang} method="POST" done="annule" url={`/api/staff/open-shifts/claim?id=${s.id}&take=0`} label={pick(lang, 'Me retirer', 'Withdraw')} confirm={pick(lang, 'Retirer votre demande ?', 'Withdraw your request?')} />}
-              {manager && s.claimedBy && <RemoveButton screen={stamp} lang={lang} method="POST" done="donne" url={`${url}&approve=1`} label={pick(lang, 'Approuver', 'Approve')} confirm={pick(lang, `Donner le quart du ${when} à ${by} ?`, `Give the ${when} shift to ${by}?`)} />}
+              {manager && s.claimedBy && <RemoveButton screen={stamp} lang={lang} method="POST" done="donne" check={{ url, gone: 'prisAlors' }} url={`${url}&approve=1`} label={pick(lang, 'Approuver', 'Approve')} confirm={pick(lang, `Donner le quart du ${when} à ${by} ?`, `Give the ${when} shift to ${by}?`)} />}
               {manager && s.claimedBy && <RemoveButton screen={stamp} lang={lang} method="POST" done="libre" url={`${url}&approve=0`} label={pick(lang, 'Refuser', 'Refuse')} confirm={pick(lang, `Refuser la demande de ${by} ? Le quart redevient libre.`, `Refuse ${by}’s request? The shift is free again.`)} />}
               {manager && <RemoveButton screen={stamp} lang={lang} done="quart" url={url} label={pick(lang, 'Retirer', 'Remove')} confirm={`${pick(lang, `Retirer le quart ouvert du ${when} ?`, `Remove the ${when} open shift?`)}${by ? pick(lang, ` La demande faite par ${by} sera aussi retirée.`, ` ${by}’s request will be removed too.`) : ''}`} />}
             </div>
+            {refused.get(s.id) && <p className="banner banner-warn" role="status" style={{ width: '100%', margin: 0 }}>{pick(lang, 'Avant d’approuver : ', 'Before approving: ')}{say(lang, refused.get(s.id)!)}</p>}
           </div>
         );
       })}
