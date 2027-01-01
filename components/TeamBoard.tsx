@@ -6,7 +6,7 @@ import { dayLabel } from '@/lib/domain/format';
 import { useCallback, useEffect, useState, type FormEvent, useRef } from 'react';
 
 interface Msg { id: string; text: string; author: string; at: string; file?: { name: string } }
-interface Day { date: string; shifts: Array<{ name: string; start: string; end: string; off: boolean }>; off: string[] }
+interface Day { date: string; shifts: Array<{ name: string; start: string; end: string; off: boolean; place?: string }>; off: string[] }
 const STORE = 'st4ff-device-key';
 const read = () => { try { return localStorage.getItem(STORE) ?? ''; } catch { return ''; } };
 const write = (v: string) => { try { if (v) localStorage.setItem(STORE, v); else localStorage.removeItem(STORE); } catch { /* kept for this visit only */ } };
@@ -95,7 +95,7 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
                 <article key={d.date} className="card" style={{ marginBottom: 12, padding: 16 , overflowWrap: 'anywhere' }}>
                   <h3 style={{ margin: '0 0 8px' }}>{dayLabel(lang, d.date, true)}</h3>
                   {(() => {
-                    const rows = d.shifts.map((s, i) => <p key={i} style={{ fontSize: 20, margin: '4px 0' }}>{s.name}{t(' : ', ': ')}{s.start} → {s.end}{s.off && <strong> · {t('En congé', 'Time off')}</strong>}</p>);
+                    const rows = d.shifts.map((s, i) => <p key={i} style={{ fontSize: 20, margin: '4px 0' }}>{s.name}{t(' : ', ': ')}{s.start} → {s.end}{s.place && ` · ${s.place}`}{s.off && <strong> · {t('En congé', 'Time off')}</strong>}</p>);
                     // A long day other than today is folded: the board stays readable from across the room.
                     return d.shifts.length <= 30 || d.date === new Date().toLocaleDateString('en-CA') ? rows : <details><summary style={{ padding: '10px 0', fontSize: 20, cursor: 'pointer' }}>{t(`${d.shifts.length} quarts`, `${d.shifts.length} shifts`)}</summary>{rows}</details>;
                   })()}

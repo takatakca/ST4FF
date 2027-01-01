@@ -1,5 +1,6 @@
 // The time clock: one's own arrival, break and departure; for a manager, who is there, the gap with the plan and
 // corrections.
+import { tierAtLeast } from '@/lib/app';
 import { ApiForm } from './ApiForm';
 import { RemoveButton } from './RemoveButton';
 import { Badge, Banner, Card, Empty } from './ui';
@@ -10,6 +11,7 @@ import { dayLabel, duration, goneName } from '@/lib/domain/format';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees, listPlanned, weekOf, type Planned } from '@/lib/domain/staff';
 import { published } from '@/lib/domain/publish';
+import { NO_PLACES, placeName, places } from '@/lib/domain/places';
 import { nearThreshold } from '@/lib/domain/targets';
 import { getRules } from '@/lib/domain/rules';
 import { ShiftNotify } from './ShiftNotify';
@@ -29,6 +31,8 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const mid = merchantId!;
   const me = ctx.session?.employeeId ?? '';
   const stamp = screenStamp(ctx.session);
+  // Locations are a VIP function: the person is told where each shift is.
+  const where = tierAtLeast(ctx.tier, 'vip') ? await places(mid) : NO_PLACES;
   const manager = ctx.can('staff.schedule');
   const now = Date.now();
   const today = localDate(now);
@@ -121,7 +125,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
         ) : <p className="muted">{pick(lang, 'Clover n’a pas dit quel employé vous êtes : ouvrez l’application depuis Clover.', 'Clover did not say which employee you are: open the app from Clover.')}</p>}
         {mine.map((p) => <div key={p.id} style={{ padding: '10px 0' }}>{line(p)}</div>)}
         {coming.length > 0 && <><h3 style={{ marginBottom: 4 }}>{pick(lang, 'Mes prochains quarts', 'My next shifts')}</h3>
-          {coming.map((s) => <div key={s.id} style={{ padding: '6px 0' }}>{dayLabel(lang, s.date)} · {s.start} → {s.end}{pauseLine(s, undefined)}{s.note && <div className="banner banner-info" style={{ marginTop: 4 }}>{pick(lang, 'Note : ', 'Note: ')}{s.note}</div>}</div>)}</>}
+          {coming.map((s) => <div key={s.id} style={{ padding: '6px 0' }}>{dayLabel(lang, s.date)} · {s.start} → {s.end}{placeName(where, s) && ` · ${placeName(where, s)}`}{pauseLine(s, undefined)}{s.note && <div className="banner banner-info" style={{ marginTop: 4 }}>{pick(lang, 'Note : ', 'Note: ')}{s.note}</div>}</div>)}</>}
       </Card>
       {manager && waiting.length > 0 && (
         <Card title={pick(lang, 'Arrivées hâtives à approuver', 'Early arrivals to approve')} icon="check" right={<Badge>{waiting.length}</Badge>}>

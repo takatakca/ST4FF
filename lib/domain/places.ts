@@ -22,6 +22,9 @@ export function placeOf(p: Places, shift: { employeeId: string; locationId?: str
   return shift.locationId && p.list.some((l) => l.id === shift.locationId) ? shift.locationId : p.home[shift.employeeId] ?? '';
 }
 export const chosen = (p: Places, id: string) => p.list.find((l) => l.id === id);
+export const NO_PLACES: Places = { list: [], home: {} };
+/** The name to show next to a shift; '' when no location applies. */
+export const placeName = (p: Places, shift: { employeeId: string; locationId?: string }) => chosen(p, placeOf(p, shift))?.name ?? '';
 
 // One assignment at a time, so that two made together both stay.
 let writing: Promise<unknown> = Promise.resolve();
