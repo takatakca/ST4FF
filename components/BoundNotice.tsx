@@ -17,6 +17,7 @@ export function BoundNotice({ lang, rules, children }: { lang: 'fr' | 'en'; rule
       case 'tooLong': return t(`une entrée couvre au plus ${p.days} jours.`, `one entry covers at most ${p.days} days.`);
       case 'same': return t('la fin doit différer du début.', 'the end must differ from the start.');
       case 'hours': return t(`un quart dure au plus ${p.max} heures.`, `a shift is ${p.max} hours at most.`);
+      case 'outside': return t('la pause doit tenir dans le quart.', 'the break must be inside the shift.');
       case 'pair': return t('donnez les deux, ou aucun.', 'give both, or neither.');
       case 'https': return p.host ? t(`une adresse https sur ${p.host}.`, `an https address on ${p.host}.`) : t('une adresse qui commence par https://', 'an address that starts with https://');
     }

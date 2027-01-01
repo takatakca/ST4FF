@@ -10,12 +10,14 @@ export type Check =
   | { kind: 'shiftEnd'; start: string; maxHours: number }
   /** A field that goes with another one: both or neither. */
   | { kind: 'with'; other: string }
+  /** A break (this field is its length) that starts at `from` and ends before the shift does. */
+  | { kind: 'inside'; start: string; end: string; from: string }
   | { kind: 'https'; host?: string };
 
 export type Problem =
   | { code: 'number' } | { code: 'range'; min: number; max: number; int: boolean; oneDecimal: boolean } | { code: 'time' }
   | { code: 'tooOld'; days: number } | { code: 'before' } | { code: 'tooLong'; days: number } | { code: 'same' } | { code: 'hours'; max: number }
-  | { code: 'pair' } | { code: 'https'; host?: string };
+  | { code: 'pair' } | { code: 'outside' } | { code: 'https'; host?: string };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
@@ -46,6 +48,12 @@ export function problem(check: Check, values: Record<string, string>, name: stri
       if (!TIME.test(start)) return null;
       if (start === value) return { code: 'same' };
       return (minutes(value) - minutes(start) + 1440) % 1440 > check.maxHours * 60 ? { code: 'hours', max: check.maxHours } : null;
+    }
+    case 'inside': {
+      const [start, end, from] = [check.start, check.end, check.from].map((k) => (values[k] ?? '').trim());
+      if (![start, end, from].every((t) => TIME.test(t)) || !/^\d{1,3}$/.test(value)) return null;
+      const length = (minutes(end) - minutes(start) + 1440) % 1440;
+      return ((minutes(from) - minutes(start) + 1440) % 1440) + Number(value) > length ? { code: 'outside' } : null;
     }
     case 'https': {
       try {
