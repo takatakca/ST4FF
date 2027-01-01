@@ -12,6 +12,7 @@ import { costOf, LATE_MINUTES, weekRows } from '@/lib/domain/report';
 import { chosen, placeOf, places } from '@/lib/domain/places';
 import { tierAtLeast } from '@/lib/app';
 import { PlaceTabs } from './PlaceTabs';
+import { WeekBound, WEEKS_BACK } from './WeekBound';
 import { positions } from '@/lib/domain/positions';
 import { published } from '@/lib/domain/publish';
 import { employees, listPlanned, weekOf } from '@/lib/domain/staff';
@@ -50,7 +51,8 @@ export async function Report({ ctx, offset, who, location }: { ctx: PageCtx; off
   return (
     <>
       <div className="row no-print" style={{ marginBottom: 12 }}>
-        <a className="btn ghost" href={link(offset - 1)}>{pick(lang, 'Semaine précédente', 'Previous week')}</a>
+        {offset > -WEEKS_BACK && <a className="btn ghost" href={link(offset - 1)}>{pick(lang, 'Semaine précédente', 'Previous week')}</a>}
+        <WeekBound lang={lang} offset={offset} />
         <a className="btn ghost" href={link(offset + 1)}>{pick(lang, 'Semaine suivante', 'Next week')}</a>
         <PrintButton label={pick(lang, 'Imprimer le rapport', 'Print the report')} />
       </div>

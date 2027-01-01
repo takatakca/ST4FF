@@ -1,3 +1,4 @@
+import { WeekBound, WEEKS_BACK } from './WeekBound';
 import { PositionsCard } from './PositionsCard';
 import { PublishCard } from './PublishCard';
 import { ShiftNotify } from './ShiftNotify';
@@ -60,7 +61,7 @@ import { Badge, Banner, Bars, Card, Empty, Stat } from './ui';
 // ST4FF screens (lib/domain `sections`): the week (hours, cost, labour %), employees, wages, planned schedule.
 // The week comes from the address (?week=0 this week, -1 last week…).
 // Worked hours only exist for past weeks; planned schedules also go forward (`ahead`).
-const weekParam = (q?: Record<string, string>, ahead = 0) => Math.max(-52, Math.min(ahead, Math.trunc(Number(q?.week ?? 0)) || 0));
+const weekParam = (q?: Record<string, string>, ahead = 0) => Math.max(-WEEKS_BACK, Math.min(ahead, Math.trunc(Number(q?.week ?? 0)) || 0));
 const WEEKS_AHEAD = 53; // every date planShift accepts can be shown
 
 /** What was just removed, said after the row is gone. */
@@ -139,10 +140,11 @@ function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?
 function WeekNav({ lang, offset, from, to, path, ahead = 0 }: { lang: 'fr' | 'en'; offset: number; from: string; to: string; path: string; ahead?: number }) {
   return (
     <div className="row week-nav">
-      <a className="btn ghost" href={`${path}?week=${offset - 1}`} aria-label={pick(lang, 'Semaine précédente', 'Previous week')}><Icon name="chevron" size={16} className="flip" /></a>
+      {offset > -WEEKS_BACK && <a className="btn ghost" href={`${path}?week=${offset - 1}`} aria-label={pick(lang, 'Semaine précédente', 'Previous week')}><Icon name="chevron" size={16} className="flip" /></a>}
       <strong>{dayLabel(lang, from)} → {dayLabel(lang, to)}</strong>
       {offset < ahead && <a className="btn ghost" href={`${path}?week=${offset + 1}`} aria-label={pick(lang, 'Semaine suivante', 'Next week')}><Icon name="chevron" size={16} /></a>}
       {offset === 0 && <span className="muted small">{pick(lang, 'cette semaine', 'this week')}</span>}
+      <WeekBound lang={lang} offset={offset} />
     </div>
   );
 }
