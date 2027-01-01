@@ -10,7 +10,7 @@ import { pick, type Lang } from '@/lib/core/i18n';
 import { localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';
 import { listAvailability, type Day } from '@/lib/domain/availability';
-import { dayLabel, goneName } from '@/lib/domain/format';
+import { dayLabel, goneName, plain } from '@/lib/domain/format';
 import { listOpenShifts } from '@/lib/domain/open-shifts';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees } from '@/lib/domain/staff';
@@ -45,7 +45,7 @@ export async function Requests({ ctx }: { ctx: PageCtx }) {
   return (
     <>
       {manager && (
-        <Card title={pick(lang, 'Congés à approuver', 'Time off to approve')} icon="check" right={<Badge>{waiting.length}</Badge>}>
+        <Card title={pick(lang, 'Congés à approuver', 'Time off to approve')} icon="check" right={<Badge>{plain(lang, waiting.length)}</Badge>}>
           {waiting.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune demande.', 'No request.')}</Empty> : waiting.map((r) => (
             <div key={r.id} style={row}>
               <div><strong>{name(r.employeeId)}</strong><div className="muted small">{range(lang, r)}</div></div>
@@ -93,7 +93,7 @@ export async function OpenShifts({ ctx }: { ctx: PageCtx }) {
   const names = new Map((roster?.ok ? roster.list : []).map((e) => [e.id, e.name]));
   const where = tierAtLeast(ctx.tier, 'vip') ? await places(mid) : NO_PLACES;
   return (
-    <Card title={pick(lang, 'Quarts ouverts', 'Open shifts')} icon="plus" right={<Badge>{list.length}</Badge>} sub={pick(lang, 'Offerts à l’équipe : une personne le demande, un gérant approuve.', 'Offered to the team: one person asks, a manager approves.')}>
+    <Card title={pick(lang, 'Quarts ouverts', 'Open shifts')} icon="plus" right={<Badge>{plain(lang, list.length)}</Badge>} sub={pick(lang, 'Offerts à l’équipe : une personne le demande, un gérant approuve.', 'Offered to the team: one person asks, a manager approves.')}>
       {list.length === 0 && <Empty icon="calendar">{pick(lang, 'Aucun quart ouvert.', 'No open shift.')}</Empty>}
       {list.map((s) => {
         const place = chosen(where, s.locationId ?? '')?.name;

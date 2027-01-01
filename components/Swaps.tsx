@@ -10,7 +10,7 @@ import { pick, type Lang } from '@/lib/core/i18n';
 import { localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';
 import { say } from '@/lib/domain/errors';
-import { dayLabel, goneName } from '@/lib/domain/format';
+import { dayLabel, goneName, plain } from '@/lib/domain/format';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees, listPlanned, weekOf } from '@/lib/domain/staff';
 import { published } from '@/lib/domain/publish';
@@ -56,7 +56,7 @@ export async function Swaps({ ctx }: { ctx: PageCtx }) {
   return (
     <>
       {manager && (
-        <Card title={pick(lang, 'À approuver', 'To approve')} icon="check" right={<Badge>{toDecide.length}</Badge>} sub={pick(lang, 'L’horaire change seulement quand vous approuvez.', 'The schedule changes only when you approve.')}>
+        <Card title={pick(lang, 'À approuver', 'To approve')} icon="check" right={<Badge>{plain(lang, toDecide.length)}</Badge>} sub={pick(lang, 'L’horaire change seulement quand vous approuvez.', 'The schedule changes only when you approve.')}>
           {toDecide.length === 0 ? <Empty icon="check">{pick(lang, 'Aucun échange à approuver.', 'No swap to approve.')}</Empty> : toDecide.map((s) => (
             <div key={s.id} style={row}>
               <div><strong>{name(s.from)} → {name(s.to)}</strong><div className="muted small">{when(s)}</div></div>
@@ -68,7 +68,7 @@ export async function Swaps({ ctx }: { ctx: PageCtx }) {
           ))}
         </Card>
       )}
-      <Card title={pick(lang, 'Demandes pour moi', 'Requests for me')} icon="users" right={<Badge>{forMe.length}</Badge>}>
+      <Card title={pick(lang, 'Demandes pour moi', 'Requests for me')} icon="users" right={<Badge>{plain(lang, forMe.length)}</Badge>}>
         {forMe.length === 0 ? <Empty icon="users">{pick(lang, 'Aucune demande.', 'No request.')}</Empty> : forMe.map((s) => (
           <div key={s.id} style={row}>
             <div><strong>{name(s.from)}</strong><div className="muted small">{when(s)}</div></div>
@@ -108,7 +108,7 @@ export async function WeekTemplates({ ctx, offset, positions, places, roles }: {
   return (
     <Card title={pick(lang, 'Modèles de semaine', 'Week templates')} icon="template" sub={pick(lang, 'Gardez une semaine type, puis remplissez la semaine affichée en une fois. Les quarts identiques ne sont pas doublés.', 'Keep a typical week, then fill the week on screen in one step. Identical shifts are not doubled.')}>
       {list.length > 0 && <ApiForm action="/api/staff/templates" lang={lang} extra={{ forMerchant: stamp, week: offset, act: 'apply' }} fields={[
-        { name: 'apply', label: pick(lang, 'Modèle', 'Template'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un modèle…', 'Choose a template…') }, ...list.map((t) => ({ value: t.id, label: `${t.name} (${t.shifts.length})` }))] },
+        { name: 'apply', label: pick(lang, 'Modèle', 'Template'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un modèle…', 'Choose a template…') }, ...list.map((t) => ({ value: t.id, label: `${t.name} (${plain(lang, t.shifts.length)})` }))] },
         { name: 'role', label: pick(lang, 'Pour quel rôle', 'For which role'), type: 'select', options: [{ value: '', label: pick(lang, 'Tous les rôles', 'Every role') }, ...roles.map(([value, label]) => ({ value, label }))] },
         ...(positions.length ? [{ name: 'position', label: pick(lang, 'Pour quel poste', 'For which position'), type: 'select' as const, options: [{ value: '', label: pick(lang, 'Tous les postes', 'All positions') }, ...positions.map((x) => ({ value: x.id, label: x.name }))] }] : []),
         ...(places.length ? [{ name: 'location', label: pick(lang, 'Pour quel emplacement', 'For which location'), type: 'select' as const, options: [{ value: '', label: pick(lang, 'Tous les emplacements', 'All locations') }, ...places.map((l) => ({ value: l.id, label: l.name }))] }] : []),
@@ -117,7 +117,7 @@ export async function WeekTemplates({ ctx, offset, positions, places, roles }: {
         submit={pick(lang, 'Garder comme modèle', 'Keep as template')} result={pick(lang, 'Modèle « {name} » gardé : {count} quart(s).', 'Template “{name}” kept: {count} shift(s).')} />
       {list.map((t) => (
         <div key={t.id} style={row}>
-          <div style={{ overflowWrap: 'anywhere' }}>{t.name}<div className="muted small">{pick(lang, `${t.shifts.length} quart(s)`, `${t.shifts.length} shift(s)`)}</div></div>
+          <div style={{ overflowWrap: 'anywhere' }}>{t.name}<div className="muted small">{pick(lang, `${plain(lang, t.shifts.length)} quart(s)`, `${plain(lang, t.shifts.length)} shift(s)`)}</div></div>
           <RemoveButton screen={stamp} lang={lang} done="modele" url={`/api/staff/templates?id=${encodeURIComponent(t.id)}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le modèle « ${t.name} » ? Les horaires déjà faits restent.`, `Remove the “${t.name}” template? Schedules already made stay.`)} />
         </div>
       ))}

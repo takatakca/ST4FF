@@ -11,7 +11,7 @@ import { tierAtLeast } from '@/lib/app';
 import { listAvailability } from '@/lib/domain/availability';
 import { dueness, KINDS, listCertificates } from '@/lib/domain/certificates';
 import { say } from '@/lib/domain/errors';
-import { dayLabel, duration, roleName } from '@/lib/domain/format';
+import { dayLabel, duration, roleName, plain } from '@/lib/domain/format';
 import { listLeave } from '@/lib/domain/leave';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees, listPlanned, weekOf } from '@/lib/domain/staff';
@@ -60,16 +60,16 @@ export async function EmployeeFile({ ctx, id }: { ctx: PageCtx; id: string }) {
           <Card title={pick(lang, 'Disponibilités', 'Availability')} icon="clock">
             <p style={line}>{days ? limits(lang, days) : pick(lang, 'Rien d’indiqué.', 'Nothing given.')}</p>
           </Card>
-          <Card title={pick(lang, 'Congés', 'Time off')} icon="calendar" right={<Badge>{myLeave.length}</Badge>}>
+          <Card title={pick(lang, 'Congés', 'Time off')} icon="calendar" right={<Badge>{plain(lang, myLeave.length)}</Badge>}>
             {myLeave.length === 0 && waiting.length === 0 && <p className="muted">{pick(lang, 'Aucun congé à venir.', 'No upcoming time off.')}</p>}
             {myLeave.map((l) => <div key={l.id} style={line}>{range(lang, l)} <Badge tone="ok">{pick(lang, 'Approuvé', 'Approved')}</Badge></div>)}
             {waiting.map((r) => <div key={r.id} style={line}>{range(lang, r)} <Badge tone="warn">{pick(lang, 'En attente', 'Waiting')}</Badge> <a href="/app/requests">{pick(lang, 'Répondre', 'Answer')}</a></div>)}
           </Card>
-          <Card title={pick(lang, 'Prochains quarts et notes', 'Next shifts and notes')} icon="list" right={<Badge>{shifts.length}</Badge>}>
+          <Card title={pick(lang, 'Prochains quarts et notes', 'Next shifts and notes')} icon="list" right={<Badge>{plain(lang, shifts.length)}</Badge>}>
             {shifts.length === 0 && <p className="muted">{pick(lang, 'Aucun quart prévu.', 'No shift planned.')}</p>}
             {shifts.map((s) => <div key={s.id} style={line}>{dayLabel(lang, s.date)} · {s.start} → {s.end}{s.pause && <span className="muted small"> · {pick(lang, 'pause', 'break')} {s.pause.from} ({s.pause.minutes} min)</span>}{s.note && <div className="muted small">{pick(lang, 'Note : ', 'Note: ')}{s.note}</div>}</div>)}
           </Card>
-          <Card title={pick(lang, 'Pointages des 14 derniers jours', 'Punches of the last 14 days')} icon="clock" right={<Badge>{recent.length}</Badge>} sub={pick(lang, 'Pointages de ST4FF ; la paie reste calculée avec Clover.', 'ST4FF punches; payroll is still worked out from Clover.')}>
+          <Card title={pick(lang, 'Pointages des 14 derniers jours', 'Punches of the last 14 days')} icon="clock" right={<Badge>{plain(lang, recent.length)}</Badge>} sub={pick(lang, 'Pointages de ST4FF ; la paie reste calculée avec Clover.', 'ST4FF punches; payroll is still worked out from Clover.')}>
             {recent.length === 0 && <p className="muted">{pick(lang, 'Aucun pointage.', 'No punch.')}</p>}
             {recent.map((p) => <div key={p.id} style={line}>{dayLabel(lang, p.date)} · {time(p.in)} → {p.out === null ? <Badge tone="ok">{pick(lang, 'Présent', 'In')}</Badge> : time(p.out)} <span className="muted small">{duration(lang, presentMinutes(p))}{breakMinutes(p) > 0 ? ` · ${pick(lang, 'dont pause', 'including break')} ${duration(lang, breakMinutes(p))}` : ''}</span>{p.auto && <> <Badge tone="stop">{pick(lang, 'Départ automatique', 'Automatic clock-out')}</Badge></>}</div>)}
           </Card>

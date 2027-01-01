@@ -1,4 +1,5 @@
 // Search and filters for a long list (a plain GET form: it works without script and the address can be kept).
+import { plain } from '@/lib/domain/format';
 import { pick, type Lang } from '@/lib/core/i18n';
 
 export interface Choice { name: string; label: string; value: string; options: Array<[string, string]> }
@@ -21,7 +22,7 @@ export function ListTools({ lang, path, q, placeholder, choices = [], keep = {},
         </div>
       </form>
       {active && (
-        <p className="muted small" role="status">{pick(lang, `${found} résultat${found > 1 ? 's' : ''} sur ${total}`, `${found} of ${total} ${total === 1 ? 'result' : 'results'}`)} · <a href={rest ? `${path}?${rest}` : path}>{pick(lang, 'Tout afficher', 'Show all')}</a></p>
+        <p className="muted small" role="status">{pick(lang, `${plain(lang, found)} résultat${found > 1 ? 's' : ''} sur ${plain(lang, total)}`, `${plain(lang, found)} of ${plain(lang, total)} ${total === 1 ? 'result' : 'results'}`)} · <a href={rest ? `${path}?${rest}` : path}>{pick(lang, 'Tout afficher', 'Show all')}</a></p>
       )}
     </div>
   );

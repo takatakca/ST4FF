@@ -2,7 +2,7 @@ import { RemoveButton } from './RemoveButton';
 import { pick, type Lang } from '@/lib/core/i18n';
 import { matches, param, type Query } from '@/lib/domain/search';
 import { ListTools } from './ListTools';
-import { dayLabel, goneName } from '@/lib/domain/format';
+import { dayLabel, goneName, plain } from '@/lib/domain/format';
 import { listOutbox, type State } from '@/lib/domain/outbox';
 import { kindLabel } from './AlertCenter';
 import { Badge, Banner, Card, Empty, Stat } from './ui';
@@ -25,7 +25,7 @@ export async function OutboxScreen({ merchantId, lang, names, query, stamp }: { 
             <div style={{ flex: '1 1 160px', minWidth: 0 , overflowWrap: 'anywhere' }}>{kindLabel(lang, i.kind)}<div className="muted small">{dayLabel(lang, i.date)} · {names.get(i.employeeId) ?? goneName(lang, i.employeeId)}</div></div>
             <div style={{ flex: '0 1 auto' }}><Badge tone={label[i.state][1]}>{label[i.state][0]}</Badge>{i.reason === 'not_connected' && <div className="muted small">{pick(lang, 'Aucune voie branchée', 'No channel connected')}</div>}{i.attempts > 0 && <div className="muted small">{pick(lang, 'Essais : ', 'Tries: ')}{i.attempts}</div>}</div>
             {(i.state === 'pending' || i.state === 'failed') && <div className="row" style={{ marginLeft: 'auto' }}><RemoveButton screen={stamp} lang={lang} done="essai" who={i.employeeId} url={`/api/staff/outbox?do=retry&id=${encodeURIComponent(i.id)}`} method="POST" label={pick(lang, 'Réessayer', 'Retry')} /><RemoveButton screen={stamp} lang={lang} done="envoi" who={i.employeeId} confirm={pick(lang, `Annuler l’envoi « ${kindLabel(lang, i.kind)} » de ${names.get(i.employeeId) ?? goneName(lang, i.employeeId)}, ${dayLabel(lang, i.date)} ?`, `Cancel the “${kindLabel(lang, i.kind)}” send for ${names.get(i.employeeId) ?? goneName(lang, i.employeeId)}, ${dayLabel(lang, i.date)}?`)} url={`/api/staff/outbox?do=cancel&id=${encodeURIComponent(i.id)}`} method="POST" label={pick(lang, 'Annuler', 'Cancel')} /></div>}
-          </li>)}</ul>{found.length > SHOWN && <p className="muted small">{pick(lang, `Les ${SHOWN} plus récentes sur ${found.length} sont affichées ; les totaux les comptent toutes.`, `Showing the ${SHOWN} most recent of ${found.length}; the totals count them all.`)}</p>}</>
+          </li>)}</ul>{found.length > SHOWN && <p className="muted small">{pick(lang, `Les ${SHOWN} plus récentes sur ${plain(lang, found.length)} sont affichées ; les totaux les comptent toutes.`, `Showing the ${SHOWN} most recent of ${plain(lang, found.length)}; the totals count them all.`)}</p>}</>
         )}
       </Card>
     </>
