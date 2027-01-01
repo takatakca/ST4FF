@@ -14,7 +14,14 @@ import { nextDay, wallTime } from './wall';
 
 export const PUNCHES = 'punches';
 export interface Break { from: number; to: number | null }
-export interface Punch { id: string; employeeId: string; date: string; in: number; out: number | null; breaks: Break[]; auto?: boolean; history: Array<{ by: string; at: string; before: { in: number; out: number | null; breaks: Break[] } | null }> }
+export interface Punch { id: string; employeeId: string; date: string; in: number; out: number | null; breaks: Break[]; auto?: boolean; device?: Device; history: Array<{ by: string; at: string; before: { in: number; out: number | null; breaks: Break[] } | null }> }
+/** The kind of device used to clock in, never its name or address. */
+export type Device = 'phone' | 'tablet' | 'computer';
+export function deviceOf(agent: string | null): Device | undefined {
+  if (!agent) return undefined;
+  if (/iPad|Tablet|Android(?!.*Mobile)/i.test(agent)) return 'tablet';
+  return /Mobi|iPhone|Android/i.test(agent) ? 'phone' : 'computer';
+}
 export type Action = 'in' | 'break' | 'resume' | 'out';
 type Result = { ok: true; punch: Punch } | { ok: false; error: string };
 const no = (error: string): Result => ({ ok: false, error });
@@ -31,7 +38,7 @@ export const presentMinutes = (p: Punch, now = Date.now()) => Math.round(((p.out
 // One step at a time for a person: two taps that cross must not open two punches.
 const busy = new Set<string>();
 
-export async function clock(mid: string, me: string, action: Action, now = Date.now()): Promise<Result> {
+export async function clock(mid: string, me: string, action: Action, now = Date.now(), device?: Device): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const key = `${mid}:${me}`;
   if (busy.has(key)) return no('Already being recorded.');
@@ -43,7 +50,7 @@ export async function clock(mid: string, me: string, action: Action, now = Date.
       if (open) return no('You are already clocked in.');
       const early = await tooEarly(mid, me, now);
       if (early?.blocked) return no(`Too early: your shift starts at ${early.start}. Ask a manager to record your arrival if you are already working.`);
-      return { ok: true, punch: await put(mid, { id: crypto.randomUUID(), employeeId: me, date: localDate(now), in: now, out: null, breaks: [], history: [] }) };
+      return { ok: true, punch: await put(mid, { ...(device ? { device } : {}), id: crypto.randomUUID(), employeeId: me, date: localDate(now), in: now, out: null, breaks: [], history: [] }) };
     }
     if (!open) return no('You are not clocked in.');
     if (action === 'break') return onBreak(open) ? no('You are already on a break.') : { ok: true, punch: await put(mid, { ...open, breaks: [...open.breaks, { from: now, to: null }] }) };
@@ -114,7 +121,7 @@ export async function tooEarly(mid: string, me: string, now = Date.now()): Promi
 /** Close forgotten punches at the moment the chosen rule gives, flagged so that a manager checks the time. */
 export async function closeForgotten(mid: string, now = Date.now()): Promise<number> {
   const rules = await clockRules(mid);
-  if ((!rules.maxHours && !rules.afterEnd) || readOnlyMerchants().has(mid)) return 0;
+  if ((!rules.maxHours && !rules.afterEnd && !rules.closeAt) || readOnlyMerchants().has(mid)) return 0;
   const open = (await listPunches(mid)).filter((p) => p.out === null);
   if (!open.length) return 0;
   const planned = rules.afterEnd ? await listPlanned(mid, open[0].date, localDate(now)) : [];
@@ -124,6 +131,11 @@ export async function closeForgotten(mid: string, now = Date.now()): Promise<num
     if (rules.maxHours) limits.push(p.in + rules.maxHours * 3_600_000);
     const shift = rules.afterEnd ? gap(p, planned)?.shift : undefined;
     if (shift) limits.push((shift.end <= shift.start ? at(nextDay(shift.date), shift.end) : at(shift.date, shift.end)) + rules.afterEnd * 60_000);
+    if (rules.closeAt) {
+      // The first closing time after the arrival: the same day, or the next for a business open past midnight.
+      const sameDay = at(p.date, rules.closeAt);
+      limits.push((sameDay > p.in ? sameDay : at(nextDay(p.date), rules.closeAt)) + rules.closeMargin * 60_000);
+    }
     // Never before the arrival or the last break touched: a punch cannot end before something it contains.
     const floor = Math.max(p.in, ...p.breaks.map((b) => b.to ?? b.from));
     if (!limits.length) continue;

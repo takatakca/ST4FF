@@ -60,6 +60,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const rulesText = [
     rules.early === 'block' ? pick(lang, `Arrivée permise au plus tôt ${rules.tolerance} min avant le quart.`, `You can clock in ${rules.tolerance} min before the shift at the earliest.`) : rules.early === 'warn' ? pick(lang, `Un avertissement s’affiche plus de ${rules.tolerance} min avant le quart.`, `A warning shows more than ${rules.tolerance} min before the shift.`) : '',
     rules.maxHours ? pick(lang, `Un pointage oublié est fermé après ${rules.maxHours} h.`, `A forgotten punch is closed after ${rules.maxHours} h.`) : '',
+    rules.closeAt ? pick(lang, `Il est fermé au plus tard ${rules.closeMargin} min après la fermeture (${rules.closeAt}).`, `It is closed at the latest ${rules.closeMargin} min after closing time (${rules.closeAt}).`) : '',
     rules.afterEnd ? pick(lang, `Il est aussi fermé ${rules.afterEnd} min après la fin du quart prévu.`, `It is also closed ${rules.afterEnd} min after the planned shift ends.`) : '',
   ].filter(Boolean).join(' ');
 
@@ -72,6 +73,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const line = (p: Punch) => (
     <>
       <div>{time(p.in)} → {p.out === null ? <Badge tone={onBreak(p) ? 'warn' : 'ok'}>{onBreak(p) ? pick(lang, 'En pause', 'On break') : pick(lang, 'Présent', 'In')}</Badge> : time(p.out)}</div>
+      {manager && p.device && <div className="muted small">{pick(lang, 'Pointé avec : ', 'Clocked in with: ')}{p.device === 'phone' ? pick(lang, 'téléphone', 'phone') : p.device === 'tablet' ? pick(lang, 'tablette', 'tablet') : pick(lang, 'ordinateur', 'computer')}</div>}
       <div className="muted small">{pick(lang, 'Présence', 'Present')} {duration(lang, presentMinutes(p, now))}{breakMinutes(p, now) > 0 ? ` · ${pick(lang, 'dont pause', 'including break')} ${duration(lang, breakMinutes(p, now))}` : ''}</div>
       <div className="muted small">{gapText(p)}</div>
       {shiftOf(p) && pauseLine(shiftOf(p)!, p)}
@@ -128,6 +130,8 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
             { name: 'early', label: pick(lang, 'Arrivées hâtives', 'Early arrivals'), type: 'select', defaultValue: rules.early, options: [{ value: 'off', label: pick(lang, 'Ne rien faire', 'Do nothing') }, { value: 'warn', label: pick(lang, 'Avertir', 'Warn') }, { value: 'block', label: pick(lang, 'Bloquer', 'Block') }] },
             { name: 'tolerance', label: pick(lang, 'Tolérance (minutes)', 'Tolerance (minutes)'), defaultValue: String(rules.tolerance) },
             { name: 'maxHours', label: pick(lang, 'Fermer après (heures, 0 : jamais)', 'Close after (hours, 0: never)'), defaultValue: String(rules.maxHours) },
+            { name: 'closeAt', label: pick(lang, 'Heure de fermeture (HH:MM, vide : non)', 'Closing time (HH:MM, empty: none)'), placeholder: '23:00', defaultValue: rules.closeAt },
+            { name: 'closeMargin', label: pick(lang, 'Marge après la fermeture (minutes)', 'Margin after closing (minutes)'), defaultValue: String(rules.closeMargin) },
             { name: 'afterEnd', label: pick(lang, 'Ou après la fin du quart (minutes, 0 : non)', 'Or after the shift ends (minutes, 0: no)'), defaultValue: String(rules.afterEnd) },
           ]} submit={pick(lang, 'Enregistrer les règles', 'Save the rules')} done={pick(lang, 'Règles enregistrées.', 'Rules saved.')} />
         </Card>
