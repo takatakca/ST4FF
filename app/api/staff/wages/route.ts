@@ -1,4 +1,4 @@
-import { otherBusiness } from '@/lib/domain/same-business';
+import { staleScreen } from '@/lib/domain/same-business';
 import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
@@ -12,7 +12,7 @@ export async function PUT(req: Request) {
   if (!isCtx(c)) return c;
   const b = await readJson(req);
   if (!b) return fail(say(langOf(req), 'JSON body required'));
-  const other = otherBusiness(req, b.forMerchant, c.merchantId);
+  const other = staleScreen(req, b.forMerchant, c.merchantId);
   if (other) return other;
   // The form sends null for text that is not a number ("20 $", "abc"): refuse it, Number(null) would save 0 $.
   if (typeof b.wageCents !== 'number') return fail(say(langOf(req), 'Enter the wage as a number, for example 17.50.'));
