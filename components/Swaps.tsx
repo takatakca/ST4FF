@@ -96,7 +96,7 @@ export async function WeekTemplates({ ctx, offset, positions, places, roles }: {
   const stamp = screenStamp(ctx.session);
   return (
     <Card title={pick(lang, 'Modèles de semaine', 'Week templates')} icon="template" sub={pick(lang, 'Gardez une semaine type, puis remplissez la semaine affichée en une fois. Les quarts identiques ne sont pas doublés.', 'Keep a typical week, then fill the week on screen in one step. Identical shifts are not doubled.')}>
-      {list.length > 0 && <ApiForm action="/api/staff/templates" lang={lang} extra={{ forMerchant: stamp, week: offset }} fields={[
+      {list.length > 0 && <ApiForm action="/api/staff/templates" lang={lang} extra={{ forMerchant: stamp, week: offset, act: 'apply' }} fields={[
         { name: 'apply', label: pick(lang, 'Modèle', 'Template'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un modèle…', 'Choose a template…') }, ...list.map((t) => ({ value: t.id, label: `${t.name} (${t.shifts.length})` }))] },
         { name: 'role', label: pick(lang, 'Pour quel rôle', 'For which role'), type: 'select', options: [{ value: '', label: pick(lang, 'Tous les rôles', 'Every role') }, ...roles.map(([value, label]) => ({ value, label }))] },
         ...(positions.length ? [{ name: 'position', label: pick(lang, 'Pour quel poste', 'For which position'), type: 'select' as const, options: [{ value: '', label: pick(lang, 'Tous les postes', 'All positions') }, ...positions.map((x) => ({ value: x.id, label: x.name }))] }] : []),

@@ -19,8 +19,9 @@ export const POST = spoken(async (req: Request) => {
   if (!b) return fail(say(langOf(req), 'JSON body required'));
   const other = staleScreen(req, b.forMerchant, c.merchantId);
   if (other) return other;
-  if (b.apply !== undefined) {
-    const r = await applyTemplate(c.merchantId, String(b.apply), monday(b.week), String(b.role ?? ''), String(b.location ?? ''), String(b.position ?? ''));
+  // The shared form leaves an untouched list out of the body: the form says that it applies a template.
+  if (b.apply !== undefined || b.act === 'apply') {
+    const r = await applyTemplate(c.merchantId, String(b.apply ?? ''), monday(b.week), String(b.role ?? ''), String(b.location ?? ''), String(b.position ?? ''));
     return r.ok ? ok({ added: r.added, skipped: r.skipped, gone: r.gone, onLeave: r.onLeave }) : fail(say(langOf(req), r.error));
   }
   const r = await saveTemplate(c.merchantId, b.name, monday(b.week));
