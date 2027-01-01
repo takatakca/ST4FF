@@ -28,6 +28,7 @@
 - 2027-01-01 | PERSO (Claude cloud) | claude/decimales-seuils-20270101 → PR brouillon | code écrit ; tests à Taktak | seuils en heures avec la virgule en français | aucune règle de paie changée
 - 2027-01-01 | PERSO (Claude cloud) | claude/deplacement-garde-place-20270101 → PR brouillon | code écrit ; tests à Taktak | tableau : après « Déplacer », on reste à sa place, réponse collée sous la barre
 - 2027-01-01 | PERSO (Claude cloud) | claude/rien-coupe-en-silence-20270101 → PR brouillon | code écrit ; tests à Taktak | message trop long annoncé avant l'envoi ; plus de destinataires retirés en silence au-delà de 200
+- 2027-01-01 | PERSO (Claude cloud) | claude/nom-fichier-annonce-20270101 → PR brouillon | code écrit ; tests à Taktak | le nom gardé d'une pièce jointe est annoncé avant l'envoi
 - 2026-12-31 | PERSO (Claude cloud) | claude/brouillons-visibles-20261231 → PR brouillon | code écrit ; tests à Taktak | correctif #63 : un brouillon n’est plus montré à l’employé ni compté comme absence ou retard | Taktak : essai
 - 2026-12-31 | PERSO (Claude cloud) | claude/absents-du-package-20261231 → PR brouillon | code écrit ; tests à Taktak | porte 2 : absents codables de PACKAGE.md | reste : fournisseur, appareil, paie, Loi 25
 - 2026-12-31 | PERSO (Claude cloud) | claude/absents-du-package-20261231 → PR brouillon | code écrit ; tests à Taktak | porte 2 : publication (manuelle désactivée par défaut), postes, cible de main-d’œuvre, alerte avant heures supplémentaires, feuilles de temps, notification du navigateur | export/effacement (kit)

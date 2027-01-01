@@ -1,6 +1,7 @@
 'use client';
 
 // A message to the whole team, or to the people ticked.
+import { keptFileName } from '@/lib/domain/field-limits';
 import { CutNotice } from './CutNotice';
 import { plain } from '@/lib/domain/format';
 import { useRef, useState } from 'react';
@@ -15,7 +16,7 @@ export function MessageForm({ lang, screen, people }: { lang: Lang; screen: stri
   const [text, setText] = useState('');
   const [to, setTo] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [file, setFile] = useState<{ name: string; data: string } | null>(null);
+  const [file, setFile] = useState<{ name: string; type: string; data: string } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const tooBig = t('Pièce jointe : PNG, JPEG ou PDF, 300 Ko au plus.', 'Attachment: PNG, JPEG or PDF, 300 KB at most.');
   function pickFile(f: File | undefined) {
@@ -23,7 +24,7 @@ export function MessageForm({ lang, screen, people }: { lang: Lang; screen: stri
     if (!f) return;
     if (f.size > 300 * 1024 || !['image/png', 'image/jpeg', 'application/pdf'].includes(f.type)) { if (picker.current) picker.current.value = ''; return setSaid({ ok: false, text: tooBig }); }
     const reader = new FileReader();
-    reader.onload = () => setFile({ name: f.name, data: String(reader.result) });
+    reader.onload = () => setFile({ name: f.name, type: f.type, data: String(reader.result) });
     reader.readAsDataURL(f);
   }
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
@@ -66,6 +67,7 @@ export function MessageForm({ lang, screen, people }: { lang: Lang; screen: stri
       <div className="field" style={{ width: '100%' }}>
         <label htmlFor="file">{t('Pièce jointe (image ou PDF, 300 Ko au plus, sans renseignement sensible)', 'Attachment (image or PDF, 300 KB at most, nothing sensitive)')}</label>
         <input ref={picker} id="file" type="file" accept="image/png,image/jpeg,application/pdf" onChange={(e) => pickFile(e.target.files?.[0])} />
+        {file && keptFileName(file.name, file.type) !== file.name && <p className="banner banner-warn" role="status" style={{ overflowWrap: 'anywhere' }}>{t(`Ce fichier sera joint sous le nom « ${keptFileName(file.name, file.type)} » : 60 caractères au plus avant l’extension, certains signes retirés.`, `This file will be attached as “${keptFileName(file.name, file.type)}”: 60 characters at most before the extension, some signs removed.`)}</p>}
       </div>
       <button type="submit" disabled={busy}>{busy ? '…' : t('Publier', 'Post')}</button>
       {said && <p className={said.ok ? 'form-ok' : 'form-error'} role={said.ok ? 'status' : 'alert'}>{said.text}</p>}
