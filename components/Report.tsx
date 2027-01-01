@@ -13,6 +13,7 @@ import { chosen, placeOf, places } from '@/lib/domain/places';
 import { tierAtLeast } from '@/lib/app';
 import { PlaceTabs } from './PlaceTabs';
 import { positions } from '@/lib/domain/positions';
+import { published } from '@/lib/domain/publish';
 import { employees, listPlanned, weekOf } from '@/lib/domain/staff';
 import { gap, listPunches } from '@/lib/domain/timeclock';
 
@@ -29,8 +30,8 @@ export async function Report({ ctx, offset, who, location }: { ctx: PageCtx; off
   const where = tierAtLeast(ctx.tier, 'vip') ? await places(mid) : { list: [], home: {} };
   const here = chosen(where, location)?.id ?? '';
   // A punch counts where its planned shift is, else where the person belongs.
-  const inPlace = planned.filter((s) => !here || placeOf(where, s) === here);
-  const herePunches = punches.filter((p) => !here || placeOf(where, gap(p, planned)?.shift ?? { employeeId: p.employeeId }) === here);
+  const inPlace = published(planned).filter((s) => !here || placeOf(where, s) === here);
+  const herePunches = punches.filter((p) => !here || placeOf(where, gap(p, published(planned))?.shift ?? { employeeId: p.employeeId }) === here);
   const hereLeave = leave.filter((l) => !here || where.home[l.employeeId] === here);
   const all = weekRows(w, inPlace, herePunches, hereLeave).sort((a, b) => name(a.employeeId).localeCompare(name(b.employeeId), 'fr'));
   const one = who && (names.has(who) || all.some((r) => r.employeeId === who)) ? who : '';

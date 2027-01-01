@@ -49,3 +49,19 @@ describe('publication, positions and targets', () => {
     return saveLabourTarget('T', '120').then((r) => expect(r.ok).toBe(false));
   });
 });
+
+describe('a draft is not a commitment', () => {
+  it('is left out of the Clover week report, so it makes nobody late', async () => {
+    fakeClover([(url) => (url.pathname.endsWith('/employees') ? { elements: [{ id: 'EMPLOYEE0001', name: 'Ana', role: 'EMPLOYEE' }] } : url.pathname.includes('/employees/EMPLOYEE0001') && !url.pathname.endsWith('/shifts') ? { id: 'EMPLOYEE0001', name: 'Ana', role: 'EMPLOYEE' } : undefined)]);
+    await connect('PUBMERCHANT2');
+    await setManualPublish('PUBMERCHANT2', true);
+    const today = localDate();
+    await staff.planShift('PUBMERCHANT2', { employeeId: 'EMPLOYEE0001', date: today, start: '00:01', end: '00:30' });
+    const week = staff.weekOf(today);
+    const before = await staff.weekReport('PUBMERCHANT2', week.from, week.to);
+    await publishWeek('PUBMERCHANT2', today);
+    const after = await staff.weekReport('PUBMERCHANT2', week.from, week.to);
+    expect(before.ok && before.rows.length).toBe(0);
+    expect(after.ok && after.rows.length).toBe(1);
+  });
+});

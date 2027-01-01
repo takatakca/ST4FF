@@ -58,10 +58,12 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const threshold = manager ? (await getRules(mid)).weekHours : 0;
   const week = weekOf(today);
   const near = manager ? nearThreshold(week, await listPlanned(mid, week.from, week.to), punches, threshold, now) : [];
-  const shiftOf = (p: Punch) => gap(p, planned)?.shift;
+  // A draft is not a commitment: no punch is compared with it, and nobody is « missing » from it.
+  const shown_ = published(planned);
+  const shiftOf = (p: Punch) => gap(p, shown_)?.shift;
   const coming = published(planned).filter((s) => s.employeeId === me && s.date >= today).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`)).slice(0, 3);
   const dayPunches = punches.filter((p) => p.date === shown);
-  const absent = planned.filter((s) => s.date === shown && startsAt(s) < now && !dayPunches.some((p) => p.employeeId === s.employeeId));
+  const absent = published(planned).filter((s) => s.date === shown && startsAt(s) < now && !dayPunches.some((p) => p.employeeId === s.employeeId));
   const press = (what: 'in' | 'break' | 'resume' | 'out', label: string, confirm?: string) =>
     <RemoveButton screen={stamp} lang={lang} method="POST" done={`clock_${what}`} url={`/api/staff/clock?do=${what}`} label={label} confirm={confirm} />;
   const ask = <RemoveButton screen={stamp} lang={lang} method="POST" done="demandeHative" url="/api/staff/clock/approval" label={pick(lang, 'Demander l’approbation', 'Ask for approval')} />;
@@ -74,7 +76,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   ].filter(Boolean).join(' ');
 
   const gapText = (p: Punch) => {
-    const g = gap(p, planned);
+    const g = gap(p, shown_);
     if (!g) return pick(lang, 'Aucun quart prévu ce jour-là.', 'No shift planned that day.');
     const side = (m: number, fr: string, en: string) => (m === 0 ? pick(lang, `${fr} à l’heure prévue`, `${en} on time`) : pick(lang, `${fr} ${duration(lang, Math.abs(m))} ${m > 0 ? 'après' : 'avant'} l’heure prévue`, `${en} ${duration(lang, Math.abs(m))} ${m > 0 ? 'after' : 'before'} the planned time`));
     return `${pick(lang, 'Prévu', 'Planned')} ${g.shift.start} → ${g.shift.end} · ${side(g.start, 'arrivée', 'arrived')}${g.end === null ? '' : ` · ${side(g.end, 'départ', 'left')}`}`;

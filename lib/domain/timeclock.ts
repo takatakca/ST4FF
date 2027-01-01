@@ -125,7 +125,7 @@ export async function closeForgotten(mid: string, now = Date.now()): Promise<num
   if ((!rules.maxHours && !rules.afterEnd && !rules.closeAt) || readOnlyMerchants().has(mid)) return 0;
   const open = (await listPunches(mid)).filter((p) => p.out === null);
   if (!open.length) return 0;
-  const planned = rules.afterEnd ? await listPlanned(mid, open[0].date, localDate(now)) : [];
+  const planned = rules.afterEnd ? published(await listPlanned(mid, open[0].date, localDate(now))) : [];
   let closed = 0;
   for (const p of open) {
     const limits: number[] = [];
