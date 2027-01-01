@@ -6,7 +6,7 @@ import { staleScreen } from '@/lib/domain/same-business';
 import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
-import { decideShift, publishShift, removeOpenShift } from '@/lib/domain/open-shifts';
+import { checkApproval, decideShift, publishShift, removeOpenShift } from '@/lib/domain/open-shifts';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,4 +38,15 @@ export const DELETE = spoken(async (req: Request) => {
   const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
   if (stale) return stale;
   return (await removeOpenShift(c.merchantId, new URL(req.url).searchParams.get('id') ?? '')) ? ok() : fail(say(langOf(req), 'Not found'), 404);
+});
+
+// Asked before « Approuver »: would the shift still be given? Nothing is written.
+export const GET = spoken(async (req: Request) => {
+  const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
+  if (!isCtx(c)) return c;
+  const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
+  if (stale) return stale;
+  const r = await checkApproval(c.merchantId, new URL(req.url).searchParams.get('id') ?? '');
+  // 409: the person who asked now has a shift then; the card is read again and says so.
+  return r.ok ? ok() : fail(say(langOf(req), r.error), r.error === 'The colleague already has a shift at that time.' ? 409 : 400);
 });

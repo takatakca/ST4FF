@@ -104,6 +104,7 @@ const REMOVED: Record<string, [string, string]> = {
   integration: ['Intégration fermée.', 'Onboarding closed.'],
   poste: ['Poste retiré.', 'Position removed.'],
   pris: ['Demande envoyée. Un gérant doit approuver.', 'Request sent. A manager has to approve.'],
+  prisAlors: ['Le collègue a déjà un quart à cette heure. Rien n’a été approuvé.', 'The colleague already has a shift at that time. Nothing was approved.'],
   dejaPris: ['Quelqu’un d’autre a déjà demandé ce quart. Rien n’a été envoyé.', 'Someone else has already asked for this shift. Nothing was sent.'],
   verifie: ['Vérification faite.', 'Check done.'],
   vue: ['Alerte marquée vue.', 'Alert marked as seen.'],

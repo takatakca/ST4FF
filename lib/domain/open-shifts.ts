@@ -57,7 +57,7 @@ const span = (p: { date: string; start: string; end: string }) => {
 };
 
 /** Approve: the hours become a planned shift of the person who asked. Refuse: the shift is open again. */
-async function decideShift_(mid: string, id: string, approve: boolean): Promise<Result> {
+async function decideShift_(mid: string, id: string, approve: boolean, dry = false): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const s = await find(mid, id);
   if (!s) return no('Not found');
@@ -69,6 +69,8 @@ async function decideShift_(mid: string, id: string, approve: boolean): Promise<
   const day = Date.parse(`${s.date}T12:00:00Z`); const near = (k: number) => new Date(day + k * 86400_000).toISOString().slice(0, 10);
   const [a, b] = span(s);
   if ((await listPlanned(mid, near(-1), near(1))).some((p) => { const [x, y] = span(p); return p.employeeId === s.claimedBy && x < b && a < y; })) return no('The colleague already has a shift at that time.');
+  // A check only: every refusal above is the one the approval would get.
+  if (dry) return { ok: true, shift: s };
   const planned: Planned = { id: s.id, employeeId: s.claimedBy, date: s.date, start: s.start, end: s.end, ...(s.locationId ? { locationId: s.locationId } : {}), ...(s.pause ? { pause: s.pause } : {}) };
   await getStore().put(PLANNED, planned.id, mid, planned, new Date(day).toISOString());
   await getStore().remove(OPEN_SHIFTS, s.id);
@@ -84,4 +86,5 @@ async function removeOpenShift_(mid: string, id: string): Promise<boolean> {
 export const claimShift = queued('open', claimShift_);
 export const checkClaim = (mid: string, me: string, id: string) => claimShift_(mid, me, id, true, true);
 export const decideShift = queued('open', decideShift_);
+export const checkApproval = (mid: string, id: string) => decideShift_(mid, id, true, true);
 export const removeOpenShift = queued('open', removeOpenShift_);
