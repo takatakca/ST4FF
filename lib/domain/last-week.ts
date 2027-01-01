@@ -17,3 +17,7 @@ export function lastWeek(merchantId: string, from: string, now = Date.now()): Kn
   const k = store.get(`${merchantId}:${from}`);
   return k && now - k.at <= KEEP_MS ? k : null;
 }
+
+/** The same for a payroll period (hours per person), kept apart from the weeks. */
+export const rememberPay = (merchantId: string, period: string, rows: Known['rows'], totalHours: number) => rememberWeek(merchantId, `pay:${period}`, rows, totalHours);
+export const lastPay = (merchantId: string, period: string) => lastWeek(merchantId, `pay:${period}`);
