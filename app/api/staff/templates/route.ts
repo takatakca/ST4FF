@@ -1,0 +1,36 @@
+import { spoken } from '@/lib/domain/spoken';
+import { staleScreen } from '@/lib/domain/same-business';
+import { langOf, say } from '@/lib/domain/errors';
+import { isCtx, requireMerchant } from '@/lib/core/guard';
+import { fail, ok, readJson } from '@/lib/core/http';
+import { localDate } from '@/lib/core/time';
+import { weekOf } from '@/lib/domain/staff';
+import { applyTemplate, removeTemplate, saveTemplate } from '@/lib/domain/templates';
+
+export const dynamic = 'force-dynamic';
+
+const monday = (week: unknown) => weekOf(localDate(), Math.max(-4, Math.min(53, Math.trunc(Number(week)) || 0))).from;
+
+// Premium: POST { name, week } keeps that week as a template; POST { apply: id, week } fills that week from one.
+export const POST = spoken(async (req: Request) => {
+  const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
+  if (!isCtx(c)) return c;
+  const b = await readJson(req);
+  if (!b) return fail(say(langOf(req), 'JSON body required'));
+  const other = staleScreen(req, b.forMerchant, c.merchantId);
+  if (other) return other;
+  if (b.apply !== undefined) {
+    const r = await applyTemplate(c.merchantId, String(b.apply), monday(b.week));
+    return r.ok ? ok({ added: r.added, skipped: r.skipped, gone: r.gone, onLeave: r.onLeave }) : fail(say(langOf(req), r.error));
+  }
+  const r = await saveTemplate(c.merchantId, b.name, monday(b.week));
+  return r.ok ? ok({ name: r.template.name, count: r.template.shifts.length }) : fail(say(langOf(req), r.error));
+});
+
+export const DELETE = spoken(async (req: Request) => {
+  const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
+  if (!isCtx(c)) return c;
+  const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
+  if (stale) return stale;
+  return (await removeTemplate(c.merchantId, new URL(req.url).searchParams.get('id') ?? '')) ? ok() : fail(say(langOf(req), 'Not found'), 404);
+});

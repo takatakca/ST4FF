@@ -1,0 +1,32 @@
+import { spoken } from '@/lib/domain/spoken';
+import { staleScreen } from '@/lib/domain/same-business';
+import { langOf, say } from '@/lib/domain/errors';
+import { isCtx, requireMerchant } from '@/lib/core/guard';
+import { fail, ok, readJson } from '@/lib/core/http';
+import { sessionFromRequest } from '@/lib/core/session';
+import { answerSwap, askSwap } from '@/lib/domain/swaps';
+
+export const dynamic = 'force-dynamic';
+
+// Premium, for oneself only: the person is the one Clover signed in, never a value sent by the browser.
+// POST { shiftId, to } → ask; POST ?do=accept|decline|cancel&id=<id> → answer.
+export const POST = spoken(async (req: Request) => {
+  const c = await requireMerchant(req, 'premium', { action: 'staff.team_week' });
+  if (!isCtx(c)) return c;
+  const me = sessionFromRequest(req)?.employeeId;
+  if (!me) return fail(say(langOf(req), 'Clover did not say which employee you are: open the app from Clover.'), 403);
+  const q = new URL(req.url).searchParams;
+  const answer = q.get('do');
+  if (answer === 'accept' || answer === 'decline' || answer === 'cancel') {
+    const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
+    if (stale) return stale;
+    const r = await answerSwap(c.merchantId, me, q.get('id') ?? '', answer);
+    return r.ok ? ok({ swap: r.swap }) : fail(say(langOf(req), r.error));
+  }
+  const b = await readJson(req);
+  if (!b) return fail(say(langOf(req), 'JSON body required'));
+  const other = staleScreen(req, b.forMerchant, c.merchantId);
+  if (other) return other;
+  const r = await askSwap(c.merchantId, me, b);
+  return r.ok ? ok({ swap: r.swap }) : fail(say(langOf(req), r.error));
+});
