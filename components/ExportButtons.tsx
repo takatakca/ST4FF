@@ -7,7 +7,7 @@ import type { Lang } from '@/lib/core/i18n';
 
 const GIVE_UP_MS = 180_000;
 
-export function ExportButtons({ lang, csv, json }: { lang: Lang; csv: string; json: string }) {
+export function ExportButtons({ lang, business, csv, json }: { lang: Lang; business: string; csv: string; json: string }) {
   const t = (fr: string, en: string) => (lang === 'en' ? en : fr);
   const [busy, setBusy] = useState(false);
   const [seconds, setSeconds] = useState(0);
@@ -31,7 +31,7 @@ export function ExportButtons({ lang, csv, json }: { lang: Lang; csv: string; js
     setBusy(true); setSeconds(0); setMessage(''); setFile(null);
     const timer = setTimeout(() => { why.current = 'slow'; control.abort(); }, GIVE_UP_MS);
     try {
-      const res = await fetch(url, { cache: 'no-store', signal: control.signal });
+      const res = await fetch(url, { cache: 'no-store', signal: control.signal, headers: { 'x-for-merchant': business } });
       if (!res.ok) {
         const j = await res.json().catch(() => ({})) as { error?: string };
         setMessage(j.error ?? t('Le fichier n’a pas pu être préparé. Réessayez.', 'The file could not be prepared. Try again.'));

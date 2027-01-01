@@ -144,12 +144,13 @@ function KnownHours({ lang, known }: { lang: 'fr' | 'en'; known: Known }) {
 async function WeekRead({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   const { lang, merchantId, tier } = ctx;
   const w = weekOf(localDate(), offset);
+  const asked = Date.now();
   const r = await weekReport(merchantId!, w.from, w.to);
   if (!r.ok) {
     const known = lastWeek(merchantId!, w.from);
     return <><Retry lang={ctx.lang} at={nowAt(ctx.lang)} text={say(ctx.lang, r.error)} wait={pause(r.error)} />{known && <KnownHours lang={lang} known={known} />}</>;
   }
-  rememberWeek(merchantId!, w.from, r.rows, r.totalHours);
+  rememberWeek(merchantId!, w.from, r.rows, r.totalHours, asked);
   const premium = tierAtLeast(tier, 'premium');
   // No wage entered for anyone yet: the cost is unknown, not zero.
   const costKnown = r.rows.some((x) => x.costCents !== null);
@@ -207,7 +208,7 @@ async function Messages({ ctx, query }: { ctx: PageCtx; query?: Query }) {
     <>
       {canPost && (
         <Card title={pick(lang, 'Écrire à l’équipe', 'Write to the team')} icon="chat" sub={pick(lang, 'Gardé 90 jours. N’y mettez aucun renseignement personnel sensible.', 'Kept 90 days. Do not put sensitive personal information here.')}>
-          <ApiForm action="/api/staff/messages" fields={[{ name: 'text', label: pick(lang, 'Message', 'Message'), type: 'textarea', required: true }]} submit={pick(lang, 'Envoyer', 'Send')} done={pick(lang, 'Message publié.', 'Message posted.')} />
+          <ApiForm action="/api/staff/messages" extra={{ forMerchant: ctx.merchantId! }} fields={[{ name: 'text', label: pick(lang, 'Message', 'Message'), type: 'textarea', required: true }]} submit={pick(lang, 'Envoyer', 'Send')} done={pick(lang, 'Message publié.', 'Message posted.')} />
         </Card>
       )}
       {ctx.can('account.devices') && <p className="muted small">{pick(lang, 'Sur un appareil du commerce : ouvrez ', 'On a store device: open ')}<a href="/team">/team</a>{pick(lang, ' et collez une clé créée dans ', ' and paste a key made in ')}<a href="/app/account/devices">{pick(lang, 'Compte → Appareils', 'Account → Devices')}</a>.</p>}
@@ -236,7 +237,7 @@ async function TimeOff({ ctx }: { ctx: PageCtx }) {
         )}
       </Card>
       <Card title={pick(lang, 'Noter un congé', 'Note time off')} icon="plus" sub={pick(lang, 'Aucun motif à inscrire. Pour une seule journée, laissez la fin vide.', 'No reason to enter. For a single day, leave the end empty.')}>
-        {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/leave" lang={lang} fields={[
+        {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/leave" extra={{ forMerchant: ctx.merchantId! }} lang={lang} fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...e.list.map((s) => ({ value: s.id, label: s.name }))] },
           { name: 'from', label: pick(lang, 'Début', 'Start'), type: 'date', required: true },
           { name: 'to', label: pick(lang, 'Fin', 'End'), type: 'date' },
@@ -261,7 +262,7 @@ async function Alerts({ ctx, query }: { ctx: PageCtx; query?: Query }) {
       {ctx.can('staff.wages') && <AlertSettings merchantId={merchantId!} lang={lang} />}
       {ctx.can('staff.wages') && (
         <Card title={pick(lang, 'Règles', 'Rules')} icon="shield" sub={pick(lang, 'Valeurs de départ tirées des normes générales du Québec ; des exceptions existent. À vérifier pour votre commerce.', 'Starting values from Québec general standards; exceptions exist. Check them for your business.')}>
-          <ApiForm action="/api/staff/rules" method="PUT" fields={[
+          <ApiForm action="/api/staff/rules" extra={{ forMerchant: ctx.merchantId! }} method="PUT" fields={[
             { name: 'weekHours', label: pick(lang, 'Semaine normale (h)', 'Normal week (h)'), type: 'number', required: true, defaultValue: String(rules.weekHours) },
             { name: 'multiplier', label: pick(lang, 'Taux des heures sup.', 'Overtime rate'), type: 'number', required: true, defaultValue: String(rules.multiplier) },
             { name: 'breakAfterHours', label: pick(lang, 'Pause après (h)', 'Break after (h)'), type: 'number', required: true, defaultValue: String(rules.breakAfterHours) },
@@ -293,12 +294,13 @@ async function AlertWeek({ ctx, rules }: { ctx: PageCtx; rules: Awaited<ReturnTy
   const { lang, merchantId } = ctx;
   const w = weekOf(localDate(), 0);
   const label = { open: pick(lang, 'Quart non fermé', 'Shift left open'), late: pick(lang, 'Retard', 'Late'), break: pick(lang, 'Pause à vérifier', 'Break to check') };
+  const asked = Date.now();
   const r = await weekReport(merchantId!, w.from, w.to);
   if (!r.ok) {
     const known = lastAlerts(merchantId!, w.from);
     return <><Retry lang={lang} at={nowAt(lang)} text={say(lang, r.error)} wait={pause(r.error)} />{known && <KnownAlerts lang={lang} known={known} />}</>;
   }
-  rememberAlerts(merchantId!, w.from, r.alerts.map((a) => ({ label: label[a.kind], name: a.name, date: a.date, minutes: a.minutes })));
+  rememberAlerts(merchantId!, w.from, r.alerts.map((a) => ({ label: label[a.kind], name: a.name, date: a.date, minutes: a.minutes })), asked);
   return (
       <Card title={pick(lang, 'Cette semaine', 'This week')} icon="megaphone" right={<Badge>{r.alerts.length}</Badge>} sub={pick(lang, `Retard : plus de ${rules.lateGraceMinutes} min. Pause : bloc de plus de ${rules.breakAfterHours} h sans coupure dans Clover.`, `Late: more than ${rules.lateGraceMinutes} min. Break: a block longer than ${rules.breakAfterHours} h with no split in Clover.`)}>
         {r.alerts.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune alerte.', 'No alert.')}</Empty> : (
@@ -346,6 +348,7 @@ function KnownPay({ lang, known }: { lang: 'fr' | 'en'; known: Known }) {
 
 async function PayPreview({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; weeks: number }) {
   const { lang, merchantId } = ctx;
+  const asked = Date.now();
   const r = await payroll(merchantId!, offset, weeks);
   if (!r.ok) {
     const known = lastPay(merchantId!, `${weekOf(localDate(), offset - (weeks - 1)).from}:${weekOf(localDate(), offset).to}`);
@@ -355,10 +358,10 @@ async function PayPreview({ ctx, offset, weeks }: { ctx: PageCtx; offset: number
   const file = (format: string) => `/api/staff/export?week=${offset}&weeks=${weeks}&format=${format}`;
   const byPerson = new Map<string, { name: string; hours: number }>();
   for (const l of lines) { const x = byPerson.get(l.employeeId) ?? { name: l.name, hours: 0 }; x.hours += l.regularHours + l.overtimeHours; byPerson.set(l.employeeId, x); }
-  rememberPay(merchantId!, `${from}:${to}`, [...byPerson.values()], [...byPerson.values()].reduce((t, x) => t + x.hours, 0));
+  rememberPay(merchantId!, `${from}:${to}`, [...byPerson.values()], [...byPerson.values()].reduce((t, x) => t + x.hours, 0), asked);
   return (
       <Card title={pick(lang, 'Aperçu', 'Preview')} icon="money" sub={pick(lang, 'Une ligne par employé et par semaine. Montants avant déductions, à vérifier. Rien n’est envoyé automatiquement.', 'One line per employee per week. Gross amounts, to check. Nothing is sent automatically.')}>
-        <ExportButtons lang={lang} csv={file('csv')} json={file('json')} />
+        <ExportButtons lang={lang} business={merchantId!} csv={file('csv')} json={file('json')} />
         {lines.length === 0 ? <Empty icon="money">{pick(lang, 'Aucune heure sur la période. Choisissez « Période précédente ».', 'No hours in the period. Choose “Previous period”.')}</Empty> : (
           <><p className="muted small">{pick(lang, `${lines.length} ligne(s), ${byPerson.size} employé(s) : ${num(lang, lines.reduce((t, l) => t + l.regularHours, 0), 2)} h régulières et ${num(lang, lines.reduce((t, l) => t + l.overtimeHours, 0), 2)} h supplémentaires. Les fichiers contiennent toutes les lignes.`, `${lines.length} line(s), ${byPerson.size} employee(s): ${num(lang, lines.reduce((t, l) => t + l.regularHours, 0), 2)} regular h and ${num(lang, lines.reduce((t, l) => t + l.overtimeHours, 0), 2)} overtime h. The files contain every line.`)}</p><div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Rég.', 'Reg.')}</th><th className="right">{pick(lang, 'Sup.', 'OT')}</th><th className="right">{pick(lang, 'Brut', 'Gross')}</th></tr></thead>
             <tbody>{lines.slice(0, LONG).map((l) => <tr key={`${l.weekFrom}-${l.employeeId}`}><td style={{ overflowWrap: 'anywhere' }}>{l.name}<div className="muted small">{pick(lang, 'Semaine du', 'Week of')} {dayLabel(lang, l.weekFrom)}</div></td><td className="right">{num(lang, l.regularHours, 2)}</td><td className="right">{num(lang, l.overtimeHours, 2)}</td><td className="right">{l.grossPayCad === null ? '—' : money(Math.round(l.grossPayCad * 100), lang)}</td></tr>)}</tbody></table></div>{lines.length > LONG && <details><summary>{pick(lang, `Voir les ${lines.length - LONG} autres lignes`, `Show the other ${lines.length - LONG} lines`)}</summary><div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Rég.', 'Reg.')}</th><th className="right">{pick(lang, 'Sup.', 'OT')}</th><th className="right">{pick(lang, 'Brut', 'Gross')}</th></tr></thead>
@@ -447,7 +450,7 @@ async function Wages({ ctx }: { ctx: PageCtx }) {
     <>
       {missing > 0 && <Banner tone="warn">{pick(lang, `${missing} employé(s) sans taux : leur coût ne compte pas encore.`, `${missing} employee(s) without a wage: their cost does not count yet.`)}</Banner>}
       <Card title={pick(lang, 'Changer un taux', 'Change a wage')} icon="money" sub={pick(lang, 'Gardé dans ST4FF seulement ; vu par les rôles autorisés.', 'Kept in ST4FF only; seen by the allowed roles.')}>
-        {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/wages" method="PUT" fields={[
+        {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/wages" extra={{ forMerchant: ctx.merchantId! }} method="PUT" fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...e.list.map((s) => ({ value: s.id, label: `${s.name}${s.wageCents !== null ? ` (${money(s.wageCents, lang)})` : ''}` }))] },
           { name: 'wageCents', label: pick(lang, 'Taux ($/h)', 'Wage ($/h)'), type: 'money', required: true },
         ]} submit={pick(lang, 'Enregistrer', 'Save')}  lang={lang} result={pick(lang, 'Taux enregistré pour {name} : {wageCents|money} l’heure.', 'Wage saved for {name}: {wageCents|money} an hour.')} />}
@@ -479,10 +482,10 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       </Card>
       <div className="no-print">
       <Card title={pick(lang, 'Copier la semaine précédente', 'Copy the previous week')} icon="repeat" sub={pick(lang, `Semaine visée : ${dayLabel(lang, w.from)} · les quarts identiques ne sont pas doublés.`, `Target week: ${dayLabel(lang, w.from)} · identical shifts are not doubled.`)}>
-        <ApiForm action="/api/staff/schedule" fields={[]} extra={{ copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s), {onLeave} pendant un congé.', '{added} shift(s) copied, {skipped} skipped, {onLeave} during time off.')} lang={lang} />
+        <ApiForm action="/api/staff/schedule" fields={[]} extra={{ forMerchant: ctx.merchantId!, copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s), {onLeave} pendant un congé.', '{added} shift(s) copied, {skipped} skipped, {onLeave} during time off.')} lang={lang} />
       </Card>
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
-        {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" fields={[
+        {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" extra={{ forMerchant: ctx.merchantId! }} fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...(e.ok ? e.list : []).map((s) => ({ value: s.id, label: s.name }))] },
           { name: 'date', label: 'Date', type: 'date', required: true },
           { name: 'start', label: pick(lang, 'Début (HH:MM)', 'Start (HH:MM)'), required: true, placeholder: '11:00' },

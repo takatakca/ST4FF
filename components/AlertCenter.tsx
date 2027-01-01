@@ -50,7 +50,7 @@ export async function AlertSettings({ merchantId, lang }: { merchantId: string; 
   return (
     <>
       <Card title={pick(lang, 'Quoi surveiller', 'What to watch')} icon="target">
-        <ApiForm action="/api/staff/alerts" method="PUT" fields={(Object.keys(watch) as Kind[]).map((k) => ({ name: k, label: kindLabel(lang, k), type: 'select' as const, options: yesNo, defaultValue: watch[k] ? '1' : '0' }))}
+        <ApiForm action="/api/staff/alerts" extra={{ forMerchant: merchantId! }} method="PUT" fields={(Object.keys(watch) as Kind[]).map((k) => ({ name: k, label: kindLabel(lang, k), type: 'select' as const, options: yesNo, defaultValue: watch[k] ? '1' : '0' }))}
           submit={pick(lang, 'Enregistrer', 'Save')} done={pick(lang, 'Réglages enregistrés.', 'Settings saved.')} />
       </Card>
       <Card title={pick(lang, 'Où vont les alertes', 'Where alerts go')} icon="megaphone" sub={pick(lang, 'Aucun fournisseur de courriel ou de texto n’est branché : rien n’est envoyé par ces voies.', 'No e-mail or SMS provider is connected: nothing is sent that way.')}>

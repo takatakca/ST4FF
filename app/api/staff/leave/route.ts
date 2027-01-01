@@ -1,3 +1,4 @@
+import { otherBusiness } from '@/lib/domain/same-business';
 import { employees } from '@/lib/domain/staff';
 import { oddDate } from '@/lib/domain/date-check';
 import { langOf, say } from '@/lib/domain/errors';
@@ -13,6 +14,8 @@ export async function POST(req: Request) {
   if (!isCtx(c)) return c;
   const b = await readJson(req);
   if (!b) return fail(say(langOf(req), 'JSON body required'));
+  const other = otherBusiness(req, b.forMerchant, c.merchantId);
+  if (other) return other;
   const r = await addLeave(c.merchantId, b);
   return r.ok ? ok({ name: (await employees(c.merchantId).then((e) => (e.ok ? e.list : []))).find((x) => x.id === r.leave.employeeId)?.name ?? '', leave: r.leave, past: oddDate(r.leave.to) === 'past', far: oddDate(r.leave.from) === 'far' }) : fail(say(langOf(req), r.error));
 }

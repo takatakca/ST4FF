@@ -1,3 +1,4 @@
+import { otherBusiness } from '@/lib/domain/same-business';
 import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
@@ -32,5 +33,6 @@ export async function PUT(req: Request) {
   const c = await requireMerchant(req, 'vip', { action: 'staff.wages' });
   if (!isCtx(c)) return c;
   const b = await readJson(req);
-  return b ? ok({ watch: await saveWatch(c.merchantId, b) }) : fail(say(langOf(req), 'JSON body required'));
+  if (!b) return fail(say(langOf(req), 'JSON body required'));
+  return otherBusiness(req, b.forMerchant, c.merchantId) ?? ok({ watch: await saveWatch(c.merchantId, b) });
 }

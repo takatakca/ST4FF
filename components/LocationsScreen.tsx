@@ -14,7 +14,7 @@ export async function LocationsScreen({ merchantId, lang }: { merchantId: string
     <>
       <Banner tone="warn">{t('Configuration seulement : ces réglages ne sont pas encore appliqués. Les droits en vigueur restent ceux de Compte → Actions autorisées.', 'Configuration only: these settings are not applied yet. The rights in force stay those of Account → Authorized actions.')}</Banner>
       <Card title={t('Ajouter un emplacement', 'Add a location')} icon="plus">
-        <ApiForm action="/api/staff/locations" lang={lang} fields={[{ name: 'name', label: t('Nom', 'Name'), required: true }]} submit={t('Ajouter', 'Add')} done={t('Emplacement ajouté.', 'Location added.')} />
+        <ApiForm action="/api/staff/locations" extra={{ forMerchant: merchantId! }} lang={lang} fields={[{ name: 'name', label: t('Nom', 'Name'), required: true }]} submit={t('Ajouter', 'Add')} done={t('Emplacement ajouté.', 'Location added.')} />
       </Card>
       {list.length === 0 ? <Card title={t('Emplacements', 'Locations')} icon="store"><Empty icon="store">{t('Aucun emplacement saisi. Ajoutez le premier ci-dessus.', 'No location entered. Add the first one above.')}</Empty></Card> : list.map((l) => (
         <div key={l.id} style={{ overflowWrap: 'anywhere' }}><Card title={l.name} icon="store" right={<span style={{ whiteSpace: 'nowrap' }}><RemoveButton lang={lang} done="emplacement" url={`/api/staff/locations?id=${l.id}`} label={t('Retirer', 'Remove')} confirm={t(`Retirer « ${l.name} » ?`, `Remove “${l.name}”?`)} /></span>} sub={t('Rôle minimal souhaité pour chaque action.', 'Lowest role wished for each action.')}>

@@ -1,3 +1,4 @@
+import { otherBusiness } from '@/lib/domain/same-business';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
 import { langOf, say } from '@/lib/domain/errors';
@@ -13,6 +14,8 @@ export async function POST(req: Request) {
   if (!isCtx(c)) return c;
   const b = await readJson(req);
   if (!b) return fail(say(langOf(req), 'JSON body required'));
+  const other = otherBusiness(req, b.forMerchant, c.merchantId);
+  if (other) return other;
   const r = await addLocation(c.merchantId, b.name);
   return r.ok ? ok({ location: r.location }) : fail(say(langOf(req), r.error));
 }
@@ -22,6 +25,8 @@ export async function PUT(req: Request) {
   if (!isCtx(c)) return c;
   const b = await readJson(req);
   if (!b) return fail(say(langOf(req), 'JSON body required'));
+  const other = otherBusiness(req, b.forMerchant, c.merchantId);
+  if (other) return other;
   const location = await setLocationRoles(c.merchantId, String(b.id ?? ''), b);
   return location ? ok({ location }) : fail(say(langOf(req), 'Not found'), 404);
 }
