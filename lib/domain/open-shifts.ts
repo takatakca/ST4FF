@@ -40,12 +40,13 @@ export async function publishShift(mid: string, input: { date?: unknown; start?:
   return { ok: true, shift: await put(mid, { id: crypto.randomUUID(), date, start, end, claimedBy: null, ...(locationId ? { locationId } : {}), ...(planned.pause ? { pause: planned.pause } : {}) }) };
 }
 
-async function claimShift_(mid: string, me: string, id: string, take: boolean): Promise<Result> {
+async function claimShift_(mid: string, me: string, id: string, take: boolean, dry = false): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const s = await find(mid, id);
   if (!s || s.date < localDate()) return no('Not found');
   if (take && s.claimedBy && s.claimedBy !== me) return no('Someone else has already asked for this shift.');
   if (!take && s.claimedBy !== me) return no('Not found');
+  if (dry) return { ok: true, shift: s };
   return { ok: true, shift: await put(mid, { ...s, claimedBy: take ? me : null }) };
 }
 
@@ -81,5 +82,6 @@ async function removeOpenShift_(mid: string, id: string): Promise<boolean> {
 }
 
 export const claimShift = queued('open', claimShift_);
+export const checkClaim = (mid: string, me: string, id: string) => claimShift_(mid, me, id, true, true);
 export const decideShift = queued('open', decideShift_);
 export const removeOpenShift = queued('open', removeOpenShift_);

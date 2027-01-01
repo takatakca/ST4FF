@@ -25,6 +25,18 @@ export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { l
   const leftAt = useRef<number | null>(null);
   useEffect(() => { if (said) answer.current?.focus({ preventScroll: true }); }, [said]);
   useEffect(() => { if (said && leftAt.current !== null) window.scrollTo({ top: leftAt.current, behavior: 'instant' }); }, [said, shifts]);
+  // Said before « Confirmer »: the server is asked about the chosen day and person, and writes nothing.
+  const [warn, setWarn] = useState('');
+  const turn = useRef(0);
+  async function ask(shiftId: string, form: HTMLFormElement) {
+    const mine = ++turn.current;
+    setWarn('');
+    const f = new FormData(form);
+    const check = { shiftId, date: String(f.get('date')), employeeId: String(f.get('employeeId')), forMerchant: screen };
+    const res = await fetch('/api/staff/schedule/move', { headers: { 'x-check': encodeURIComponent(JSON.stringify(check)) }, cache: 'no-store' }).catch(() => null);
+    const j = res && !res.ok ? ((await res.json().catch(() => ({}))) as { error?: string }) : {};
+    if (turn.current === mine) setWarn(j.error ?? '');
+  }
   const close = () => { setMoving(null); requestAnimationFrame(() => opener.current?.focus()); };
   async function move(shiftId: string, date: string, employeeId: string) {
     if (busy) return;
@@ -47,9 +59,10 @@ export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { l
     <div>
       {said && <p ref={answer} tabIndex={-1} className={said.ok ? 'form-ok' : 'form-error'} role={said.ok ? 'status' : 'alert'} style={{ position: 'sticky', top: 76, zIndex: 15, background: 'var(--navy)', padding: 8 }}>{said.text}</p>}
       {moving && (
-        <form className="row" style={{ alignItems: 'end', marginBottom: 10 }} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void move(moving.id, String(f.get('date')), String(f.get('employeeId'))); }}>
+        <form className="row" style={{ alignItems: 'end', marginBottom: 10 }} onChange={(e) => void ask(moving.id, e.currentTarget)} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void move(moving.id, String(f.get('date')), String(f.get('employeeId'))); }}>
           <div className="field"><label htmlFor="mv-date">{t(`Déplacer ${moving.start} → ${moving.end} au`, `Move ${moving.start} → ${moving.end} to`)}</label><select ref={list} id="mv-date" name="date" defaultValue={moving.date}>{days.map((d) => <option key={d.date} value={d.date}>{d.label}</option>)}</select></div>
           <div className="field"><label htmlFor="mv-who">{t('Pour', 'For')}</label><select id="mv-who" name="employeeId" defaultValue={moving.employeeId}>{people.map((p) => <option key={p.id} value={p.id}>{optionNames(people.map((x) => x.name)).name(p.name)}</option>)}</select></div>
+          {warn && <p className="banner banner-warn" role="status" style={{ width: '100%', margin: 0 }}>{t('Avant de confirmer : ', 'Before confirming: ')}{warn}</p>}
           <button type="submit" disabled={busy}>{t('Confirmer', 'Confirm')}</button>
           <button type="button" className="ghost" onClick={close}>{t('Laisser là', 'Leave it')}</button>
         </form>
@@ -67,7 +80,7 @@ export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { l
                     {shifts.filter((s) => s.employeeId === p.id && s.date === d.date).map((s) => (
                       <div key={s.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', s.id)} className="card" style={{ padding: 6, marginBottom: 4, cursor: 'grab' }}>
                         <div className="small">{s.start} → {s.end}</div>
-                        <button type="button" className="ghost small" aria-label={t(`Déplacer le quart de ${p.name}, ${d.label}, ${s.start} → ${s.end}`, `Move ${p.name}’s shift, ${d.label}, ${s.start} → ${s.end}`)} onClick={(e) => { opener.current = e.currentTarget; leftAt.current = window.scrollY; setSaid(null); setMoving({ ...s }); }}>{t('Déplacer', 'Move')}</button>
+                        <button type="button" className="ghost small" aria-label={t(`Déplacer le quart de ${p.name}, ${d.label}, ${s.start} → ${s.end}`, `Move ${p.name}’s shift, ${d.label}, ${s.start} → ${s.end}`)} onClick={(e) => { opener.current = e.currentTarget; leftAt.current = window.scrollY; setSaid(null); turn.current++; setWarn(''); setMoving({ ...s }); }}>{t('Déplacer', 'Move')}</button>
                       </div>
                     ))}
                     {marks[`${p.id}|${d.date}`] && <div className="muted small">{marks[`${p.id}|${d.date}`]}</div>}
