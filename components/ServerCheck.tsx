@@ -20,7 +20,8 @@ export function ServerCheck({ lang, url, need, times, extra, children }: { lang:
     // A half-typed time says nothing yet; the field's own notice covers a badly written one.
     if (need.some((name) => !values[name]) || times.some((name) => values[name] && !TIME.test(values[name]))) return;
     timer.current = setTimeout(async () => {
-      const res = await fetch(`${url}?${new URLSearchParams({ ...extra, ...values })}`).catch(() => null);
+      // In a header, not in the address: who and at what hours does not belong in a server's list of addresses.
+      const res = await fetch(url, { headers: { 'x-check': encodeURIComponent(JSON.stringify({ ...extra, ...values })) }, cache: 'no-store' }).catch(() => null);
       const j = res && !res.ok ? ((await res.json().catch(() => ({}))) as { error?: string }) : {};
       if (turn.current === mine) setSaid(j.error ?? '');
     }, 500);

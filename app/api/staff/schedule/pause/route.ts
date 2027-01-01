@@ -1,4 +1,5 @@
 import { unreadable } from '@/lib/domain/plain-values';
+import { readCheck } from '@/lib/domain/check-header';
 import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { langOf, say } from '@/lib/domain/errors';
@@ -26,7 +27,8 @@ export const POST = spoken(async (req: Request) => {
 export const GET = spoken(async (req: Request) => {
   const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
   if (!isCtx(c)) return c;
-  const q = Object.fromEntries(new URL(req.url).searchParams);
+  const q = readCheck(req);
+  if (!q) return fail(say(langOf(req), 'This value cannot be read.'));
   const other = staleScreen(req, q.forMerchant, c.merchantId);
   if (other) return other;
   const r = await setPause(c.merchantId, q.shiftId, q.from, q.minutes, true);
