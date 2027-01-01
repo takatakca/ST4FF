@@ -30,7 +30,8 @@ export const SAFETY = {
   report: ['Je sais à qui signaler un danger ou un accident.', 'I know whom to tell about a hazard or an accident.'],
   products: ['On m’a montré comment manipuler les produits nettoyants.', 'I was shown how to handle cleaning products.'],
 } as const;
-export type DocState = 'asked' | 'received';
+/** 'handed': the person says they gave it in; only a manager marks it received. No file is kept either way. */
+export type DocState = 'asked' | 'handed' | 'received';
 export interface Onboarding { employeeId: string; startedAt: string; steps: Record<string, string>; docs: Record<string, DocState>; safety: Record<string, string> }
 type Result = { ok: true } | { ok: false; error: string };
 const no = (error: string): Result => ({ ok: false, error });
@@ -92,6 +93,16 @@ export function confirmSafety(mid: string, me: string, key: string): Promise<Res
     if (!o || !(key in SAFETY)) return no('Not found');
     o.safety[key] = o.safety[key] ?? new Date().toISOString();
     await put(mid, o);
+    return { ok: true };
+  });
+}
+
+export function handIn(mid: string, me: string, key: string): Promise<Result> {
+  return oneAtATime(async () => {
+    if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
+    const o = await onboardingOf(mid, me);
+    if (!o || !o.docs[key]) return no('Not found');
+    if (o.docs[key] === 'asked') { o.docs[key] = 'handed'; await put(mid, o); }
     return { ok: true };
   });
 }

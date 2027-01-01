@@ -4,7 +4,7 @@ import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
 import { sessionFromRequest } from '@/lib/core/session';
-import { closeOnboarding, confirmSafety, managerMark, startOnboarding } from '@/lib/domain/onboarding';
+import { closeOnboarding, confirmSafety, handIn, managerMark, startOnboarding } from '@/lib/domain/onboarding';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,16 +13,17 @@ export const dynamic = 'force-dynamic';
 export const POST = spoken(async (req: Request) => {
   const q = new URL(req.url).searchParams;
   const safety = q.get('safety');
-  const c = await requireMerchant(req, 'premium', { action: safety ? 'staff.team_week' : 'staff.schedule' });
+  const handed = q.get('handed');
+  const c = await requireMerchant(req, 'premium', { action: safety || handed ? 'staff.team_week' : 'staff.schedule' });
   if (!isCtx(c)) return c;
-  if (safety || q.get('employee')) {
+  if (safety || handed || q.get('employee')) {
     const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
     if (stale) return stale;
     let r;
-    if (safety) {
+    if (safety || handed) {
       const me = sessionFromRequest(req)?.employeeId;
       if (!me) return fail(say(langOf(req), 'Clover did not say which employee you are: open the app from Clover.'), 403);
-      r = await confirmSafety(c.merchantId, me, safety);
+      r = safety ? await confirmSafety(c.merchantId, me, safety) : await handIn(c.merchantId, me, handed!);
     } else r = await managerMark(c.merchantId, q.get('employee')!, q.get('kind') ?? '', q.get('key') ?? '', q.get('value') ?? '');
     return r.ok ? ok() : fail(say(langOf(req), r.error));
   }

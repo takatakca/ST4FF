@@ -16,6 +16,8 @@ import { listLeave } from '@/lib/domain/leave';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees, listPlanned, weekOf } from '@/lib/domain/staff';
 import { listRequests } from '@/lib/domain/time-off';
+import { DocBadge } from './Onboarding';
+import { DOCS, onboardingOf } from '@/lib/domain/onboarding';
 import { breakMinutes, listPunches, presentMinutes } from '@/lib/domain/timeclock';
 
 const line = { padding: '8px 0' } as const;
@@ -37,6 +39,7 @@ export async function EmployeeFile({ ctx, id }: { ctx: PageCtx; id: string }) {
   const [availability, leave, requests, planned, punches, certificates] = premium
     ? await Promise.all([listAvailability(mid), listLeave(mid), listRequests(mid), listPlanned(mid, today, weekOf(today, 2).to), listPunches(mid), listCertificates(mid)])
     : [new Map(), [], [], [], [], []] as const;
+  const onboarding = premium && ctx.can('staff.schedule') ? await onboardingOf(mid, id) : null;
   const time = (ms: number) => new Date(ms).toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA', { hour: '2-digit', minute: '2-digit', timeZone: appTimeZone() });
   const days = availability.get(id);
   const myLeave = leave.filter((l) => l.employeeId === id && l.to >= today);
@@ -70,6 +73,12 @@ export async function EmployeeFile({ ctx, id }: { ctx: PageCtx; id: string }) {
             {recent.length === 0 && <p className="muted">{pick(lang, 'Aucun pointage.', 'No punch.')}</p>}
             {recent.map((p) => <div key={p.id} style={line}>{dayLabel(lang, p.date)} · {time(p.in)} → {p.out === null ? <Badge tone="ok">{pick(lang, 'Présent', 'In')}</Badge> : time(p.out)} <span className="muted small">{duration(lang, presentMinutes(p))}{breakMinutes(p) > 0 ? ` · ${pick(lang, 'dont pause', 'including break')} ${duration(lang, breakMinutes(p))}` : ''}</span>{p.auto && <> <Badge tone="stop">{pick(lang, 'Départ automatique', 'Automatic clock-out')}</Badge></>}</div>)}
           </Card>
+          {onboarding && (
+            <Card title={pick(lang, 'Documents', 'Documents')} icon="book" sub={pick(lang, 'L’état seulement : aucun fichier n’est gardé.', 'Status only: no file is kept.')}>
+              {Object.entries(DOCS).map(([k, v]) => <div key={k} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', ...line }}><span>{pick(lang, v[0], v[1])}</span><DocBadge lang={lang} state={onboarding.docs[k]} /></div>)}
+              <a href="/app/onboarding">{pick(lang, 'Gérer dans Intégration', 'Manage in Onboarding')}</a>
+            </Card>
+          )}
           <Card title={pick(lang, 'Formations et permis', 'Trainings and permits')} icon="shield" sub={pick(lang, 'Le type et la date d’échéance seulement. Signalé 60 jours avant ; aucun envoi.', 'Kind and expiry date only. Flagged 60 days ahead; nothing is sent.')}>
             {mine.length === 0 && <p className="muted">{pick(lang, 'Aucune échéance notée.', 'No deadline recorded.')}</p>}
             {mine.map((c) => { const due = dueness(c.expires, today); return (
