@@ -1,3 +1,5 @@
+import { unreadable } from '@/lib/domain/plain-values';
+import { tierAtLeast } from '@/lib/app';
 import { once } from '@/lib/domain/once';
 import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
@@ -24,6 +26,8 @@ export const POST = spoken(async (req: Request) => {
   if (!b) return fail(say(langOf(req), 'JSON body required'));
   const other = staleScreen(req, b.forMerchant, c.merchantId);
   if (other) return other;
+  // A location belongs to the VIP plan, like the locations themselves.
+  if (unreadable(b, ['locationId']) || (b.locationId && !tierAtLeast(c.tier, 'vip'))) return fail(say(langOf(req), 'Choose a location.'));
   const r = await once(c.merchantId, b, () => publishShift(c.merchantId, b));
   return r.ok ? ok() : fail(say(langOf(req), r.error));
 });

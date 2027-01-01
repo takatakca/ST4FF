@@ -1,3 +1,4 @@
+import { listOpenShifts } from '@/lib/domain/open-shifts';
 import { RemoveButton } from './RemoveButton';
 import { pick, type Lang } from '@/lib/core/i18n';
 import { ROLE_LABEL, ROLES } from '@/lib/core/roles';
@@ -15,10 +16,12 @@ export async function LocationsScreen({ merchantId, lang, stamp }: { merchantId:
   // What a removal would take with it, said before it happens.
   const { home } = await places(merchantId);
   const coming = await listPlanned(merchantId, localDate(), localDate(Date.now() + 372 * 86400_000));
+  const open = await listOpenShifts(merchantId);
   const removal = (id: string, name: string) => {
     const people = Object.values(home).filter((l) => l === id).length;
     const shifts = coming.filter((p) => p.locationId === id).length;
-    return `${pick(lang, `Retirer « ${name} » ?`, `Remove “${name}”?`)}${people || shifts ? pick(lang, ` ${people} personne(s) et ${shifts} quart(s) à venir n’auront plus cet emplacement.`, ` ${people} person(s) and ${shifts} coming shift(s) will no longer have this location.`) : ''}`;
+    const offered = open.filter((p) => p.locationId === id).length;
+    return `${pick(lang, `Retirer « ${name} » ?`, `Remove “${name}”?`)}${people || shifts || offered ? pick(lang, ` ${people} personne(s), ${shifts} quart(s) à venir et ${offered} quart(s) ouvert(s) n’auront plus cet emplacement.`, ` ${people} person(s), ${shifts} coming shift(s) and ${offered} open shift(s) will no longer have this location.`) : ''}`;
   };
   const t = (fr: string, en: string) => pick(lang, fr, en);
   const options = [{ value: 'general', label: t('Règle générale', 'General rule') }, ...ROLES.map((r) => ({ value: r, label: pick(lang, ROLE_LABEL[r][0], ROLE_LABEL[r][1]) }))];
