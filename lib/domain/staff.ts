@@ -53,7 +53,11 @@ export async function employees(mid: string): Promise<{ ok: true; list: Employee
 async function requireActiveEmployee(mid: string, employeeId: string): Promise<{ ok: true; name: string } | { ok: false; error: string }> {
   const roster = await employees(mid);
   if (!roster.ok) return { ok: false, error: roster.error };
-  const found = roster.list.find((employee) => employee.id === employeeId);
+  return activeIn(roster.list, employeeId);
+}
+
+function activeIn(list: Employee[], employeeId: string): { ok: true; name: string } | { ok: false; error: string } {
+  const found = list.find((employee) => employee.id === employeeId);
   return found
     ? { ok: true, name: found.name }
     : { ok: false, error: 'Employee is not active in Clover.' };
@@ -182,7 +186,7 @@ export const plannedLength = (p: Pick<Planned, 'start' | 'end'> & { date?: strin
   return (wallTime(over ? nextDay(p.date) : p.date, b) - wallTime(p.date, a)) / 3_600_000;
 };
 
-async function planShift_(mid: string, p: { employeeId?: unknown; date?: unknown; start?: unknown; end?: unknown }): Promise<{ ok: true; planned: Planned; name: string } | { ok: false; error: string }> {
+async function planShift_(mid: string, p: { employeeId?: unknown; date?: unknown; start?: unknown; end?: unknown }, pre?: Extract<Awaited<ReturnType<typeof employees>>, { ok: true }>): Promise<{ ok: true; planned: Planned; name: string } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const employeeId = String(p.employeeId ?? '').trim().toUpperCase(); const date = String(p.date ?? ''); const start = String(p.start ?? ''); const end = String(p.end ?? '');
   if (!/^[A-Z0-9]{8,20}$/i.test(employeeId)) return { ok: false, error: 'Choose an employee.' };
@@ -193,7 +197,7 @@ async function planShift_(mid: string, p: { employeeId?: unknown; date?: unknown
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(start) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(end)) return { ok: false, error: 'Times must be HH:MM.' };
   if (start === end) return { ok: false, error: 'The end time must differ from the start time.' };
   if (plannedLength({ start, end }) > 16) return { ok: false, error: 'A shift cannot be longer than 16 hours.' };
-  const active = await requireActiveEmployee(mid, employeeId);
+  const active = pre ? activeIn(pre.list, employeeId) : await requireActiveEmployee(mid, employeeId);
   if (!active.ok) return active;
   // Entered twice, the same shift would count its hours twice (week copy already skips identical ones).
   if ((await listPlanned(mid, date, date)).some((x) => x.employeeId === employeeId.toUpperCase() && x.date === date && x.start === start && x.end === end)) return { ok: false, error: 'This shift is already planned.' };
@@ -221,12 +225,16 @@ async function copyWeek_(mid: string, from: string): Promise<{ ok: true; added: 
   const existing = new Set(all.filter((p) => p.date >= target.from && p.date <= target.to).map(same));
   let added = 0; let skipped = 0; let warned = 0;
   const leave = await listLeave(mid);
+  // Read once, before anything is written: if Clover cannot be read nothing is copied and the reason is said. A read
+  // per shift could fail halfway and count a shift that was never tried as « skipped ».
+  const roster = await employees(mid);
+  if (!roster.ok) return { ok: false, error: roster.error };
   for (const p of all.filter((x) => x.date >= prev.from && x.date <= prev.to)) {
     const d = new Date(`${p.date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 7);
     const next = { ...p, date: d.toISOString().slice(0, 10) };
     // The break travels with the shift; the note is about that day only.
     if (existing.has(same(next))) { skipped++; continue; }
-    const r = await planShift(mid, next); // same checks as a shift typed by hand (active employee, length)
+    const r = await planShift(mid, next, roster); // same checks as a shift typed by hand (active employee, length)
     if (r.ok && (p.pause || p.locationId)) await getStore().put(PLANNED, r.planned.id, mid, { ...r.planned, pause: p.pause, locationId: p.locationId }, new Date(`${r.planned.date}T12:00:00Z`).toISOString());
     if (r.ok) { added++; if (onLeave(leave, r.planned.employeeId, r.planned.date)) warned++; } else skipped++;
   }

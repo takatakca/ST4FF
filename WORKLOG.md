@@ -1,3 +1,4 @@
+- 2027-01-01 | PERSO (Claude cloud) | claude/copie-semaine-entiere-20270101 → PR brouillon | code écrit ; tests à Taktak | « Copier la semaine » : la liste des employés est lue une fois ; un raté de Clover ne fait plus « ignorer » des quarts
 - 2027-01-01 | PERSO (Claude cloud) | claude/verifications-une-lecture-20270101 → PR brouillon | code écrit ; tests à Taktak | faux avertissements sur les cartes (défaut de #101 et #102) : la liste des employés n'est lue qu'une fois par page
 - 2027-01-01 | PERSO (Claude cloud) | claude/accepter-avertit-20270101 → PR brouillon | code écrit ; tests à Taktak | « Accepter » : un conflit apparu après l'affichage est dit dans la question ; acceptation toujours permise
 - 2027-01-01 | PERSO (Claude cloud) | claude/noms-proches-20270101 → PR brouillon | code écrit ; tests à Taktak | listes : repère court pour les noms qui commencent pareil ; numéro des employés retirés remis (perdu en #92)
