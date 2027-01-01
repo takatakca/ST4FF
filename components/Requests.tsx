@@ -1,4 +1,5 @@
 // Own availability and time off requests, the manager's decisions, and open shifts.
+import { pauseLabel } from '@/lib/domain/pause-label';
 import { tierAtLeast } from '@/lib/app';
 import { NO_PLACES, chosen, places } from '@/lib/domain/places';
 import { ApiForm } from './ApiForm';
@@ -96,7 +97,7 @@ export async function OpenShifts({ ctx }: { ctx: PageCtx }) {
       {list.length === 0 && <Empty icon="calendar">{pick(lang, 'Aucun quart ouvert.', 'No open shift.')}</Empty>}
       {list.map((s) => {
         const place = chosen(where, s.locationId ?? '')?.name;
-        const when = `${dayLabel(lang, s.date)}, ${s.start} → ${s.end}${place ? ` · ${place}` : ''}`;
+        const when = `${dayLabel(lang, s.date)}, ${s.start} → ${s.end}${place ? ` · ${place}` : ''}${s.pause ? ` · ${pauseLabel(lang, s.pause)}` : ''}`;
         const by = s.claimedBy ? names.get(s.claimedBy) ?? goneName(lang, s.claimedBy) : null;
         const url = `/api/staff/open-shifts?id=${s.id}`;
         return (
@@ -116,6 +117,8 @@ export async function OpenShifts({ ctx }: { ctx: PageCtx }) {
         { name: 'date', label: 'Date', type: 'date', required: true },
         { name: 'start', label: pick(lang, 'Début (HH:MM)', 'Start (HH:MM)'), required: true, placeholder: '11:00' },
         { name: 'end', label: pick(lang, 'Fin (HH:MM)', 'End (HH:MM)'), required: true, placeholder: '19:00' },
+        { name: 'pauseFrom', label: pick(lang, 'Pause prévue à (HH:MM, facultatif)', 'Planned break at (HH:MM, optional)'), placeholder: '15:00' },
+        { name: 'pauseMinutes', label: pick(lang, 'Durée de la pause (minutes)', 'Break length (minutes)'), placeholder: '30' },
         ...(where.list.length ? [{ name: 'locationId', label: pick(lang, 'Emplacement', 'Location'), type: 'select' as const, options: [{ value: '', label: pick(lang, 'Celui de la personne', 'The person’s own') }, ...where.list.map((l) => ({ value: l.id, label: l.name }))] }] : []),
       ]} submit={pick(lang, 'Offrir ce quart', 'Offer this shift')} done={pick(lang, 'Quart offert à l’équipe.', 'Shift offered to the team.')} />}
     </Card>

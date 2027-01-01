@@ -6,7 +6,7 @@ import { employees, listPlanned, weekOf } from './staff';
 import { published } from './publish';
 import { NO_PLACES, placeName, places } from './places';
 
-export interface TeamDay { date: string; shifts: Array<{ name: string; start: string; end: string; off: boolean; place?: string; note?: string }>; off: string[] }
+export interface TeamDay { date: string; shifts: Array<{ name: string; start: string; end: string; off: boolean; place?: string; note?: string; pause?: { from: string; minutes: number } }>; off: string[] }
 
 /** First name; with the initial of the last name when two people share it; the full name when that still collides. */
 export function shortNames(list: Array<{ id: string; name: string }>): Map<string, string> {
@@ -38,7 +38,8 @@ export async function teamWeek(mid: string, offset = 0, withPlaces = false, me =
       date,
       shifts: shifts.map((p) => ({ name: names.get(p.employeeId)!, start: p.start, end: p.end, off: away.has(p.employeeId), ...(placeName(where, p) ? { place: placeName(where, p) } : {}),
         // A shift note is for the person it is written to: never on the team device, never to a colleague.
-        ...(me && p.employeeId === me && p.note ? { note: p.note } : {}) })),
+        ...(me && p.employeeId === me && p.note ? { note: p.note } : {}),
+        ...(me && p.employeeId === me && p.pause ? { pause: p.pause } : {}) })),
       off: [...away].filter((id) => !shifts.some((p) => p.employeeId === id)).map((id) => names.get(id)!).sort(),
     };
   });
