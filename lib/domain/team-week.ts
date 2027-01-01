@@ -4,8 +4,9 @@ import { localDate } from '../core/time';
 import { listLeave } from './leave';
 import { employees, listPlanned, weekOf } from './staff';
 import { published } from './publish';
+import { NO_PLACES, placeName, places } from './places';
 
-export interface TeamDay { date: string; shifts: Array<{ name: string; start: string; end: string; off: boolean }>; off: string[] }
+export interface TeamDay { date: string; shifts: Array<{ name: string; start: string; end: string; off: boolean; place?: string }>; off: string[] }
 
 /** First name; with the initial of the last name when two people share it; the full name when that still collides. */
 export function shortNames(list: Array<{ id: string; name: string }>): Map<string, string> {
@@ -19,13 +20,14 @@ export function shortNames(list: Array<{ id: string; name: string }>): Map<strin
   return new Map(short.map((p) => [p.id, (again.get(p.name.toLowerCase()) ?? 0) > 1 ? `${p.words.join(' ')}${p.mark}` : p.name]));
 }
 
-export async function teamWeek(mid: string, offset = 0): Promise<{ ok: true; from: string; to: string; days: TeamDay[] } | { ok: false; error: string }> {
+export async function teamWeek(mid: string, offset = 0, withPlaces = false): Promise<{ ok: true; from: string; to: string; days: TeamDay[] } | { ok: false; error: string }> {
   const roster = await employees(mid);
   if (!roster.ok) return { ok: false, error: roster.error };
   const names = shortNames(roster.list);
   const w = weekOf(localDate(), offset);
   const planned = published(await listPlanned(mid, w.from, w.to));
   const leave = await listLeave(mid);
+  const where = withPlaces ? await places(mid) : NO_PLACES;
   const days: TeamDay[] = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(`${w.from}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + i);
     const date = d.toISOString().slice(0, 10);
@@ -34,7 +36,7 @@ export async function teamWeek(mid: string, offset = 0): Promise<{ ok: true; fro
     const shifts = planned.filter((p) => p.date === date && names.has(p.employeeId)).sort((a, b) => a.start.localeCompare(b.start));
     return {
       date,
-      shifts: shifts.map((p) => ({ name: names.get(p.employeeId)!, start: p.start, end: p.end, off: away.has(p.employeeId) })),
+      shifts: shifts.map((p) => ({ name: names.get(p.employeeId)!, start: p.start, end: p.end, off: away.has(p.employeeId), ...(placeName(where, p) ? { place: placeName(where, p) } : {}) })),
       off: [...away].filter((id) => !shifts.some((p) => p.employeeId === id)).map((id) => names.get(id)!).sort(),
     };
   });

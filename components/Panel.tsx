@@ -7,7 +7,7 @@ import { positions } from '@/lib/domain/positions';
 import { manualPublish, published } from '@/lib/domain/publish';
 import { PlaceTabs } from './PlaceTabs';
 import { ShiftPlace } from './PlaceForms';
-import { chosen, placeOf, places } from '@/lib/domain/places';
+import { chosen, placeName, placeOf, places } from '@/lib/domain/places';
 import { ScheduleBoard } from './ScheduleBoard';
 import { Jobs } from './Jobs';
 import { Onboarding } from './Onboarding';
@@ -167,7 +167,7 @@ async function MyWeek({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   if (!tierAtLeast(tier, 'premium') || !ctx.can('staff.team_week')) {
     return <Card title={pick(lang, 'Votre semaine', 'Your week')} icon="calendar"><Empty icon="calendar">{pick(lang, 'Les heures et les coûts de l’équipe sont réservés à votre gérant.', 'The team’s hours and costs are for your manager.')}</Empty></Card>;
   }
-  const r = await teamWeek(merchantId!, offset);
+  const r = await teamWeek(merchantId!, offset, tierAtLeast(tier, 'vip'));
   if (!r.ok) return <Retry lang={lang} at={nowAt(lang)} text={say(lang, r.error)} wait={pause(r.error)} />;
   const busy = r.days.filter((d) => d.shifts.length || d.off.length);
   return (
@@ -177,7 +177,7 @@ async function MyWeek({ ctx, offset }: { ctx: PageCtx; offset: number }) {
       <Card title={offset === 0 ? pick(lang, 'Horaire de la semaine', 'This week’s schedule') : pick(lang, 'Horaire', 'Schedule')} icon="calendar" sub={`${dayLabel(lang, r.from)} → ${dayLabel(lang, r.to)}`}>
         {busy.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine.', 'No shift planned this week.')}</Empty> : (
           <div className="table-wrap"><table><tbody>{busy.map((d) => <tr key={d.date}><td><strong>{dayLabel(lang, d.date, true)}</strong>
-            {d.shifts.map((s, i) => <div key={i}>{s.name}{pick(lang, ' : ', ': ')}{s.start} → {s.end}{s.off && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}</div>)}
+            {d.shifts.map((s, i) => <div key={i}>{s.name}{pick(lang, ' : ', ': ')}{s.start} → {s.end}{s.place && ` · ${s.place}`}{s.off && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}</div>)}
             {d.off.length > 0 && <div className="muted small">{pick(lang, 'En congé : ', 'Time off: ')}{d.off.join(', ')}</div>}</td></tr>)}</tbody></table></div>
         )}
       </Card>
@@ -197,7 +197,9 @@ async function NextShift({ ctx }: { ctx: PageCtx }) {
   const next = soon(published(await listPlanned(ctx.merchantId!, today, weekOf(today, 1).to)).filter((s) => s.employeeId === me), await reminderHours(ctx.merchantId!))[0];
   if (!next) return null;
   const { lang } = ctx;
-  return <><Banner tone="warn">{pick(lang, `Rappel : votre quart commence dans ${duration(lang, next.minutes)} (${dayLabel(lang, next.shift.date)}, ${next.shift.start}).`, `Reminder: your shift starts in ${duration(lang, next.minutes)} (${dayLabel(lang, next.shift.date)}, ${next.shift.start}).`)}</Banner><ShiftNotify lang={lang} shiftId={next.shift.id} text={pick(lang, `Votre quart commence à ${next.shift.start}.`, `Your shift starts at ${next.shift.start}.`)} /></>;
+  const place = tierAtLeast(ctx.tier, 'vip') ? placeName(await places(ctx.merchantId!), next.shift) : '';
+  const at = place ? ` · ${place}` : '';
+  return <><Banner tone="warn">{pick(lang, `Rappel : votre quart commence dans ${duration(lang, next.minutes)} (${dayLabel(lang, next.shift.date)}, ${next.shift.start}${at}).`, `Reminder: your shift starts in ${duration(lang, next.minutes)} (${dayLabel(lang, next.shift.date)}, ${next.shift.start}${at}).`)}</Banner><ShiftNotify lang={lang} shiftId={next.shift.id} text={pick(lang, `Votre quart commence à ${next.shift.start}.`, `Your shift starts at ${next.shift.start}.`)} /></>;
 }
 
 /** While Clover is read again, the hours read a few minutes ago stay on screen, dated. */
