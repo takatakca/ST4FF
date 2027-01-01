@@ -75,6 +75,7 @@ const FR: Record<string, string> = {
   'This position already exists.': 'Ce poste existe déjà.',
   'Choose a position.': 'Choisissez un poste.',
   'Target: 0 to 99 %.': 'Cible : de 0 à 99 %.',
+  'This value cannot be read.': 'Cette valeur n’est pas lisible.',
   'Choose a location.': 'Choisissez un emplacement.',
   'Too many locations (20).': 'Trop d’emplacements (20).',
   'This location already exists.': 'Cet emplacement existe déjà.',
