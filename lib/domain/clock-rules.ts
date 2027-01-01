@@ -11,6 +11,10 @@ export const clockRules = async (mid: string): Promise<ClockRules> => ({ ...DEFA
 
 export async function saveClockRules(mid: string, input: Record<string, unknown>): Promise<{ ok: true; rules: ClockRules } | { ok: false; error: string }> {
   const old = await clockRules(mid);
+  // The screen's form leaves an emptied field out of what it sends: from that form, missing means cleared, that is
+  // « never » for the limits and « no closing time ». Other callers keep what they do not send.
+  const cleared = input.whole ? { maxHours: 0, afterEnd: 0, closeAt: '' } : {};
+  input = { ...cleared, ...input };
   const num = (v: unknown, was: number, max: number) => { const s = String(v ?? '').trim(); return s === '' ? was : /^\d{1,3}$/.test(s) && Number(s) <= max ? Number(s) : null; };
   const early = input.early === undefined ? old.early : String(input.early);
   if (early !== 'off' && early !== 'warn' && early !== 'block') return { ok: false, error: 'Choose what to do with early arrivals.' };

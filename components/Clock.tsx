@@ -144,7 +144,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
       )}
       {manager && (
         <Card title={pick(lang, 'Règles de la pointeuse', 'Time clock rules')} icon="shield" sub={pick(lang, 'Désactivées au départ. Elles touchent seulement les pointages de ST4FF. Un départ automatique est à vérifier par un gérant.', 'Off to start with. They only concern ST4FF punches. An automatic clock-out is for a manager to check.')}>
-          <ApiForm action="/api/staff/clock/rules" lang={lang} extra={{ forMerchant: stamp }} fields={[
+          <ApiForm action="/api/staff/clock/rules" lang={lang} extra={{ forMerchant: stamp, whole: 1 }} fields={[
             { name: 'early', label: pick(lang, 'Arrivées hâtives', 'Early arrivals'), type: 'select', defaultValue: rules.early, options: [{ value: 'off', label: pick(lang, 'Ne rien faire', 'Do nothing') }, { value: 'warn', label: pick(lang, 'Avertir', 'Warn') }, { value: 'block', label: pick(lang, 'Bloquer', 'Block') }] },
             { name: 'tolerance', label: pick(lang, 'Tolérance (minutes)', 'Tolerance (minutes)'), defaultValue: String(rules.tolerance) },
             { name: 'maxHours', label: pick(lang, 'Fermer après (heures, 0 : jamais)', 'Close after (hours, 0: never)'), defaultValue: String(rules.maxHours) },

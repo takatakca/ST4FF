@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getStore } from '../lib/core/store';
 import { readAttachment } from '../lib/domain/attachments';
-import { saveClockRules } from '../lib/domain/clock-rules';
+import { clockRules, saveClockRules } from '../lib/domain/clock-rules';
 import * as staff from '../lib/domain/staff';
 import { clock, closeForgotten, deviceOf, listPunches } from '../lib/domain/timeclock';
 
@@ -58,5 +58,15 @@ describe('closing time and device', () => {
   });
   it('names a kind of device only', () => {
     expect([deviceOf('Mozilla/5.0 (iPhone; CPU) Mobile'), deviceOf('Mozilla/5.0 (Linux; Android 13; SM-X700)'), deviceOf('Mozilla/5.0 (X11; Linux x86_64)'), deviceOf(null)]).toEqual(['phone', 'tablet', 'computer', undefined]);
+  });
+});
+
+describe('emptying a rule on the screen', () => {
+  it('turns it off when the form is saved, and keeps it for a partial call', async () => {
+    await saveClockRules('EMPTY', { closeAt: '23:00', maxHours: '12', afterEnd: '30', tolerance: '5' });
+    await saveClockRules('EMPTY', { tolerance: '8' });
+    expect(await clockRules('EMPTY')).toMatchObject({ closeAt: '23:00', maxHours: 12, afterEnd: 30, tolerance: 8 });
+    await saveClockRules('EMPTY', { early: 'off', whole: 1 });
+    expect(await clockRules('EMPTY')).toMatchObject({ closeAt: '', maxHours: 0, afterEnd: 0, tolerance: 8 });
   });
 });
