@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export function ServerCheck({ lang, url, need, times, extra, children }: { lang: 'fr' | 'en'; url: string; need: string[]; times: string[]; extra: Record<string, string>; children: ReactNode }) {
+export function ServerCheck({ lang, url, need, times, extra, longest, children }: { lang: 'fr' | 'en'; url: string; need: string[]; times: string[]; extra: Record<string, string | number>; longest?: number; children: ReactNode }) {
   const [said, setSaid] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const turn = useRef(0);
@@ -17,6 +17,8 @@ export function ServerCheck({ lang, url, need, times, extra, children }: { lang:
     stop(); setSaid('');
     const mine = turn.current;
     const values = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()]).filter(([, v]) => v));
+    // A name already announced as too long is not said twice.
+    if (longest && (values.name ?? '').replace(/\s+/g, ' ').length > longest) return;
     // A half-typed time says nothing yet; the field's own notice covers a badly written one.
     if (need.some((name) => !values[name]) || times.some((name) => values[name] && !TIME.test(values[name]))) return;
     timer.current = setTimeout(async () => {

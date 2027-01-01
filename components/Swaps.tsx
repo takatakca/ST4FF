@@ -1,4 +1,5 @@
 // Shift swaps (own shifts, requests received, manager decisions) and week templates.
+import { ServerCheck } from './ServerCheck';
 import { CutNotice } from './CutNotice';
 import { optionNames } from '@/lib/domain/option-name';
 import { pauseLabel } from '@/lib/domain/pause-label';
@@ -116,8 +117,8 @@ export async function WeekTemplates({ ctx, offset, positions, places, roles }: {
         ...(positions.length ? [{ name: 'position', label: pick(lang, 'Pour quel poste', 'For which position'), type: 'select' as const, options: [{ value: '', label: pick(lang, 'Tous les postes', 'All positions') }, ...positions.map((x) => ({ value: x.id, label: x.name }))] }] : []),
         ...(places.length ? [{ name: 'location', label: pick(lang, 'Pour quel emplacement', 'For which location'), type: 'select' as const, options: [{ value: '', label: pick(lang, 'Tous les emplacements', 'All locations') }, ...places.map((l) => ({ value: l.id, label: l.name }))] }] : []),
       ]} submit={pick(lang, 'Appliquer à la semaine', 'Apply to the week')} result={pick(lang, '{added} quart(s) ajouté(s), {skipped} ignoré(s), {gone} pour des employés retirés, {onLeave} pendant un congé.', '{added} shift(s) added, {skipped} skipped, {gone} for former employees, {onLeave} during time off.')} />}
-      <CutNotice lang={lang} rules={{ name: { max: 40, how: 'refused', tidy: true } }}><ApiForm action="/api/staff/templates" lang={lang} extra={{ forMerchant: stamp, week: offset }} fields={[{ name: 'name', label: pick(lang, 'Nom du nouveau modèle (semaine affichée)', 'Name of the new template (week on screen)'), required: true }]}
-        submit={pick(lang, 'Garder comme modèle', 'Keep as template')} result={pick(lang, 'Modèle « {name} » gardé : {count} quart(s).', 'Template “{name}” kept: {count} shift(s).')} /></CutNotice>
+      <ServerCheck lang={lang} url="/api/staff/templates" need={['name']} times={[]} longest={40} extra={{ forMerchant: stamp, week: offset }}><CutNotice lang={lang} rules={{ name: { max: 40, how: 'refused', tidy: true } }}><ApiForm action="/api/staff/templates" lang={lang} extra={{ forMerchant: stamp, week: offset }} fields={[{ name: 'name', label: pick(lang, 'Nom du nouveau modèle (semaine affichée)', 'Name of the new template (week on screen)'), required: true }]}
+        submit={pick(lang, 'Garder comme modèle', 'Keep as template')} result={pick(lang, 'Modèle « {name} » gardé : {count} quart(s).', 'Template “{name}” kept: {count} shift(s).')} /></CutNotice></ServerCheck>
       {list.map((t) => (
         <div key={t.id} style={row}>
           <div style={{ overflowWrap: 'anywhere' }}>{t.name}<div className="muted small">{pick(lang, `${plain(lang, t.shifts.length)} quart(s)`, `${plain(lang, t.shifts.length)} shift(s)`)}</div></div>

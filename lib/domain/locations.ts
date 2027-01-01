@@ -14,7 +14,7 @@ const key = (mid: string) => `m:${mid}:st4ff:locations`;
 
 export const listLocations = async (mid: string): Promise<Location[]> => (await getStore().getKv<Location[]>(key(mid))) ?? [];
 
-async function addLocation_(mid: string, name: unknown): Promise<{ ok: true; location: Location } | { ok: false; error: string }> {
+async function addLocation_(mid: string, name: unknown, dry = false): Promise<{ ok: true; location: Location } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const n = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : '';
   if (!n || n.length > 40) return { ok: false, error: 'Name: 1 to 40 characters.' };
@@ -22,6 +22,7 @@ async function addLocation_(mid: string, name: unknown): Promise<{ ok: true; loc
   if (list.length >= MAX_LOCATIONS) return { ok: false, error: 'Too many locations (20).' };
   if (list.some((l) => l.name.toLowerCase() === n.toLowerCase())) return { ok: false, error: 'This location already exists.' };
   const location: Location = { id: crypto.randomUUID(), name: n, min: {} };
+  if (dry) return { ok: true, location };
   await getStore().setKv(key(mid), [...list, location]);
   return { ok: true, location };
 }
@@ -49,5 +50,6 @@ async function setLocationRoles_(mid: string, id: string, input: Record<string, 
 }
 
 export const addLocation = queued('locations', addLocation_);
+export const checkLocation = (mid: string, name: unknown) => addLocation_(mid, name, true);
 export const removeLocation = queued('locations', removeLocation_);
 export const setLocationRoles = queued('locations', setLocationRoles_);

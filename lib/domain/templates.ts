@@ -21,7 +21,7 @@ export async function listTemplates(mid: string): Promise<Template[]> {
 }
 
 /** `from` is the Monday of the week being kept. */
-async function saveTemplate_(mid: string, name: unknown, from: string): Promise<{ ok: true; template: Template } | { ok: false; error: string }> {
+async function saveTemplate_(mid: string, name: unknown, from: string, dry = false): Promise<{ ok: true; template: Template } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const label = String(name ?? '').trim().replace(/\s+/g, ' ');
   if (!label || label.length > 40) return { ok: false, error: 'Name: 1 to 40 characters.' };
@@ -31,6 +31,7 @@ async function saveTemplate_(mid: string, name: unknown, from: string): Promise<
   if (all.some((t) => t.name.toLowerCase() === label.toLowerCase())) return { ok: false, error: 'A template already has this name.' };
   if (all.length >= MAX_TEMPLATES) return { ok: false, error: 'There are already 20 templates: remove one first.' };
   const template: Template = { id: crypto.randomUUID(), name: label, shifts: week.map((p) => ({ employeeId: p.employeeId, day: Math.round((Date.parse(p.date) - Date.parse(from)) / 86400_000), start: p.start, end: p.end })) };
+  if (dry) return { ok: true, template };
   await getStore().put(TEMPLATES, template.id, mid, template);
   return { ok: true, template };
 }
@@ -77,5 +78,6 @@ async function removeTemplate_(mid: string, id: string): Promise<boolean> {
 }
 
 export const saveTemplate = queued('templates', saveTemplate_);
+export const checkTemplate = (mid: string, name: unknown, from: string) => saveTemplate_(mid, name, from, true);
 export const applyTemplate = queued('templates', applyTemplate_);
 export const removeTemplate = queued('templates', removeTemplate_);

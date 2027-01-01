@@ -1,3 +1,4 @@
+import { readCheck } from '@/lib/domain/check-header';
 import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { employees } from '@/lib/domain/staff';
@@ -27,4 +28,16 @@ export const DELETE = spoken(async (req: Request) => {
   const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
   if (stale) return stale;
   return (await removeLeave(c.merchantId, new URL(req.url).searchParams.get('id') ?? '')) ? ok() : fail(say(langOf(req), 'Not found'), 404);
+});
+
+// The same refusals, before the form is sent: nothing is written, and a reading is not entered in the activity log.
+export const GET = spoken(async (req: Request) => {
+  const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
+  if (!isCtx(c)) return c;
+  const q = readCheck(req);
+  if (!q) return fail(say(langOf(req), 'This value cannot be read.'));
+  const other = staleScreen(req, q.forMerchant, c.merchantId);
+  if (other) return other;
+  const r = await addLeave(c.merchantId, q, true);
+  return r.ok ? ok() : fail(say(langOf(req), r.error));
 });

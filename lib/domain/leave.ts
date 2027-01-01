@@ -23,7 +23,7 @@ export async function listLeave(mid: string): Promise<Leave[]> {
 
 export const onLeave = (list: Leave[], employeeId: string, date: string) => list.some((l) => l.employeeId === employeeId && l.from <= date && date <= l.to);
 
-export async function addLeave(mid: string, input: { employeeId?: unknown; from?: unknown; to?: unknown }): Promise<{ ok: true; leave: Leave } | { ok: false; error: string }> {
+export async function addLeave(mid: string, input: { employeeId?: unknown; from?: unknown; to?: unknown }, dry = false): Promise<{ ok: true; leave: Leave } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const employeeId = String(input.employeeId ?? '').trim().toUpperCase();
   const from = String(input.from ?? ''); const to = String(input.to || input.from || '');
@@ -36,6 +36,8 @@ export async function addLeave(mid: string, input: { employeeId?: unknown; from?
   if (!roster.list.some((e) => e.id === employeeId)) return { ok: false, error: 'Employee is not active in Clover.' };
   if ((await listLeave(mid)).some((l) => l.employeeId === employeeId && l.from <= to && from <= l.to)) return { ok: false, error: 'This employee already has time off on some of these days.' };
   const leave: Leave = { id: crypto.randomUUID(), employeeId, from, to };
+  // A check only: every refusal above is the one the send would get.
+  if (dry) return { ok: true, leave };
   await getStore().put(LEAVE, leave.id, mid, leave, new Date(`${from}T12:00:00Z`).toISOString());
   return { ok: true, leave };
 }
