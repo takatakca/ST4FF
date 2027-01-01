@@ -101,6 +101,7 @@ const REMOVED: Record<string, [string, string]> = {
   demandeHative: ['Demande envoyée à un gérant.', 'Request sent to a manager.'],
   hativeOk: ['Arrivée hâtive permise : la personne peut pointer.', 'Early arrival allowed: the person can clock in.'],
   hativeNon: ['Arrivée hâtive refusée.', 'Early arrival refused.'],
+  hativeDeja: ['Un autre gérant a déjà répondu à cette arrivée hâtive : votre réponse n’a rien changé.', 'Another manager already answered this early arrival: your answer changed nothing.'],
   securite: ['Confirmation notée.', 'Confirmation recorded.'],
   etape: ['Liste mise à jour.', 'Checklist updated.'],
   document: ['État du document mis à jour.', 'Document status updated.'],

@@ -5,7 +5,7 @@ import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok } from '@/lib/core/http';
 import { sessionFromRequest } from '@/lib/core/session';
-import { approvalStamp, askApproval, decideApproval } from '@/lib/domain/early-approval';
+import { answered, approvalStamp, askApproval, decideApproval } from '@/lib/domain/early-approval';
 import { tooEarly } from '@/lib/domain/timeclock';
 
 export const dynamic = 'force-dynamic';
@@ -30,9 +30,15 @@ export const POST = spoken(async (req: Request) => {
 });
 
 // GET → a short text that changes when there is something new to show on the time clock.
+// GET ?id= → asked by « Permettre » and « Refuser » before they answer: 409 when somebody else already did.
 export const GET = spoken(async (req: Request) => {
   const c = await requireMerchant(req, 'premium', { action: 'staff.team_week' });
   if (!isCtx(c)) return c;
   const manager = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
+  const id = new URL(req.url).searchParams.get('id');
+  if (id) {
+    if (!isCtx(manager)) return manager;
+    return (await answered(c.merchantId, id)) ? fail(say(langOf(req), 'Not found'), 409) : ok({});
+  }
   return ok({ stamp: await approvalStamp(c.merchantId, sessionFromRequest(req)?.employeeId ?? '', isCtx(manager)) });
 });
