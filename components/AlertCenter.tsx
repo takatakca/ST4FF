@@ -10,7 +10,7 @@ import { Badge, Card, Empty } from './ui';
 // VIP screens under Alerts: the log (what was detected, seen or not) and where alerts go.
 export const kindLabel = (lang: Lang, k: Kind) => ({
   open: pick(lang, 'Quart non fermé', 'Shift left open'), late: pick(lang, 'Retard', 'Late'),
-  break: pick(lang, 'Pause à vérifier', 'Break to check'), employee: pick(lang, 'Employé modifié', 'Employee changed'), reminder: pick(lang, 'Rappel de quart', 'Shift reminder'),
+  break: pick(lang, 'Pause à vérifier', 'Break to check'), employee: pick(lang, 'Employé modifié', 'Employee changed'), reminder: pick(lang, 'Rappel de quart', 'Shift reminder'), onboarding: pick(lang, 'Intégration d’un employé', 'Employee onboarding'),
 })[k];
 
 const changeLabel = (lang: Lang, c: string | null) => (c === 'CREATE' ? pick(lang, 'ajouté', 'added') : c === 'DELETE' ? pick(lang, 'retiré', 'removed') : pick(lang, 'modifié', 'updated'));

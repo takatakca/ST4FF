@@ -8,10 +8,10 @@ import { getRules } from './rules';
 import { queue } from './outbox';
 import type { Alert } from './staff';
 
-export type Kind = Alert['kind'] | 'employee' | 'reminder';
+export type Kind = Alert['kind'] | 'employee' | 'reminder' | 'onboarding';
 export interface Entry { id: string; kind: Kind; employeeId: string; date: string; minutes: number | null; change: string | null; seenAt: string | null; at: string }
 // Reminders only pass through the outbox: they are not an alert one can switch off here.
-export type Watched = Exclude<Kind, 'reminder'>;
+export type Watched = Exclude<Kind, 'reminder' | 'onboarding'>;
 export type Watch = Record<Watched, boolean>;
 
 export const JOURNAL = 'alert_log';

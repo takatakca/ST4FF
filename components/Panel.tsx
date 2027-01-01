@@ -1,3 +1,5 @@
+import { Onboarding } from './Onboarding';
+import { Report } from './Report';
 import { EmployeeFile } from './EmployeeFile';
 import { Forecast } from './Forecast';
 import { MessageForm } from './MessageForm';
@@ -73,6 +75,10 @@ const REMOVED: Record<string, [string, string]> = {
   clock_out: ['Départ pointé.', 'Clocked out.'],
   lu: ['Lecture notée : l’expéditeur la voit.', 'Noted as read: the sender sees it.'],
   echeance: ['Échéance retirée.', 'Deadline removed.'],
+  securite: ['Confirmation notée.', 'Confirmation recorded.'],
+  etape: ['Liste mise à jour.', 'Checklist updated.'],
+  document: ['État du document mis à jour.', 'Document status updated.'],
+  integration: ['Intégration fermée.', 'Onboarding closed.'],
   pris: ['Demande envoyée. Un gérant doit approuver.', 'Request sent. A manager has to approve.'],
   verifie: ['Vérification faite.', 'Check done.'],
   vue: ['Alerte marquée vue.', 'Alert marked as seen.'],
@@ -98,6 +104,8 @@ function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?
     case 'messages': return <Messages ctx={ctx} query={query} />;
     case 'swaps': return <><OpenShifts ctx={ctx} /><Swaps ctx={ctx} /></>;
     case 'requests': return <Requests ctx={ctx} />;
+    case 'onboarding': return <Onboarding ctx={ctx} />;
+    case 'report': return <Report ctx={ctx} offset={weekParam(query, WEEKS_AHEAD)} />;
     case 'clock': return <TimeClock ctx={ctx} day={query?.day} />;
     case 'leave': return <TimeOff ctx={ctx} />;
     case 'alerts': return <Alerts ctx={ctx} query={query} />;
