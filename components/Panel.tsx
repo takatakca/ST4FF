@@ -1,5 +1,6 @@
 import { Suspense } from 'react';
 import { Loading } from './Loading';
+import { lastWeek, rememberWeek, type Known } from '@/lib/domain/last-week';
 import { Retry } from './Retry';
 import { Done, RemoveButton } from './RemoveButton';
 import { tierAtLeast } from '@/lib/app';
@@ -118,11 +119,36 @@ async function MyWeek({ ctx }: { ctx: PageCtx }) {
   );
 }
 
-async function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
+/** While Clover is read again, the hours read a few minutes ago stay on screen, dated. */
+function Week({ ctx, offset }: { ctx: PageCtx; offset: number }) {
+  const w = weekOf(localDate(), offset);
+  const known = lastWeek(ctx.merchantId!, w.from);
+  if (!known) return <WeekRead ctx={ctx} offset={offset} />;
+  return (
+    <Suspense fallback={<><Loading lang={ctx.lang} what={pick(ctx.lang, 'Relecture dans Clover…', 'Reading Clover again…')} /><KnownHours lang={ctx.lang} known={known} /></>}>
+      <WeekRead ctx={ctx} offset={offset} />
+    </Suspense>
+  );
+}
+
+function KnownHours({ lang, known }: { lang: 'fr' | 'en'; known: Known }) {
+  const at = new Date(known.at).toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA', { hour: '2-digit', minute: '2-digit', timeZone: appTimeZone() });
+  return (
+    <Card title={pick(lang, 'Heures par employé', 'Hours per employee')} icon="chart" sub={pick(lang, `Dernière lecture à ${at} : ${num(lang, known.totalHours)} h en tout. Les chiffres peuvent avoir changé.`, `Last read at ${at}: ${num(lang, known.totalHours)} h in total. Figures may have changed.`)}>
+      <Bars rows={known.rows.slice(0, FOLD).map((x) => ({ label: markFirst(x.name), value: x.hours, shown: `${num(lang, x.hours)} h` }))} empty={pick(lang, 'Aucune heure à la dernière lecture.', 'No hours at the last reading.')} />
+    </Card>
+  );
+}
+
+async function WeekRead({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   const { lang, merchantId, tier } = ctx;
   const w = weekOf(localDate(), offset);
   const r = await weekReport(merchantId!, w.from, w.to);
-  if (!r.ok) return <Retry lang={ctx.lang} at={nowAt(ctx.lang)} text={say(ctx.lang, r.error)} />;
+  if (!r.ok) {
+    const known = lastWeek(merchantId!, w.from);
+    return <><Retry lang={ctx.lang} at={nowAt(ctx.lang)} text={say(ctx.lang, r.error)} />{known && <KnownHours lang={lang} known={known} />}</>;
+  }
+  rememberWeek(merchantId!, w.from, r.rows, r.totalHours);
   const premium = tierAtLeast(tier, 'premium');
   // No wage entered for anyone yet: the cost is unknown, not zero.
   const costKnown = r.rows.some((x) => x.costCents !== null);
