@@ -14,6 +14,7 @@ const FR: Record<string, string> = {
   'Choose an employee.': 'Choisissez un employé.',
   'Date is not valid.': 'Date non valide.',
   'This shift is already planned.': 'Ce quart est déjà prévu.',
+  'Choose a training or permit.': 'Choisissez une formation ou un permis.',
   'Choose what to do with early arrivals.': 'Choisissez quoi faire des arrivées hâtives.',
   'Tolerance: 0 to 120 minutes.': 'Tolérance : de 0 à 120 minutes.',
   'Longest punch: 0 to 24 hours.': 'Pointage le plus long : de 0 à 24 heures.',

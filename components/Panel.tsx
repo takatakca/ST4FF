@@ -1,3 +1,5 @@
+import { EmployeeFile } from './EmployeeFile';
+import { Forecast } from './Forecast';
 import { MessageForm } from './MessageForm';
 import { forPerson, listReads } from '@/lib/domain/message-reads';
 import { reminderHours, soon } from '@/lib/domain/reminders';
@@ -70,6 +72,7 @@ const REMOVED: Record<string, [string, string]> = {
   clock_resume: ['Pause terminée.', 'Break ended.'],
   clock_out: ['Départ pointé.', 'Clocked out.'],
   lu: ['Lecture notée : l’expéditeur la voit.', 'Noted as read: the sender sees it.'],
+  echeance: ['Échéance retirée.', 'Deadline removed.'],
   pris: ['Demande envoyée. Un gérant doit approuver.', 'Request sent. A manager has to approve.'],
   verifie: ['Vérification faite.', 'Check done.'],
   vue: ['Alerte marquée vue.', 'Alert marked as seen.'],
@@ -89,7 +92,7 @@ function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?
   switch (section) {
     // Hours and wages are computed only for the roles allowed to see them; the others get the schedule.
     case '': return ctx.can('staff.view') ? <Week ctx={ctx} offset={weekParam(query)} /> : <MyWeek ctx={ctx} />;
-    case 'employees': return <Employees ctx={ctx} query={query} />;
+    case 'employees': return query?.id ? <EmployeeFile ctx={ctx} id={param(query, 'id')} /> : <Employees ctx={ctx} query={query} />;
     case 'wages': return <Wages ctx={ctx} />;
     case 'schedule': return <Schedule ctx={ctx} offset={weekParam(query, WEEKS_AHEAD)} query={query} />;
     case 'messages': return <Messages ctx={ctx} query={query} />;
@@ -479,10 +482,10 @@ async function Employees({ ctx, query }: { ctx: PageCtx; query?: Query }) {
     <Card title={pick(lang, 'Employés dans Clover', 'Employees in Clover')} icon="users" right={<Badge>{e.list.length}</Badge>} sub={pick(lang, 'Pour ajouter ou retirer un employé : Clover → Employés.', 'To add or remove an employee: Clover → Employees.')}>
       {e.list.length === 0 ? <Empty icon="users">{pick(lang, 'Aucun employé dans Clover.', 'No employee in Clover.')}</Empty> : found.length === 0 ? <Empty icon="users">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : (
         <><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{found.slice(0, LONG).map((x) => <li key={x.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid rgba(255,255,255,.08)' }}>
-          <div style={{ flex: '1 1 150px', minWidth: 0 , overflowWrap: 'anywhere' }}>{x.name}<div className="muted small">{roleName(lang, x.role)}</div></div>
+          <div style={{ flex: '1 1 150px', minWidth: 0 , overflowWrap: 'anywhere' }}><a href={`/app/employees?id=${encodeURIComponent(x.id)}`}>{x.name}</a><div className="muted small">{roleName(lang, x.role)}</div></div>
           {ctx.can('staff.wages') && <div style={{ marginLeft: 'auto' }}>{x.wageCents === null ? <span className="muted">{pick(lang, 'Taux non entré', 'No wage entered')}</span> : `${money(x.wageCents, lang)}/h`}</div>}
         </li>)}</ul>{found.length > LONG && <details><summary style={{ padding: '12px 0', cursor: 'pointer' }}>{pick(lang, `Voir les ${found.length - LONG} autres employés`, `Show the other ${found.length - LONG} employees`)}</summary><ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>{found.slice(LONG).map((x) => <li key={x.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid rgba(255,255,255,.08)' }}>
-          <div style={{ flex: '1 1 150px', minWidth: 0 , overflowWrap: 'anywhere' }}>{x.name}<div className="muted small">{roleName(lang, x.role)}</div></div>
+          <div style={{ flex: '1 1 150px', minWidth: 0 , overflowWrap: 'anywhere' }}><a href={`/app/employees?id=${encodeURIComponent(x.id)}`}>{x.name}</a><div className="muted small">{roleName(lang, x.role)}</div></div>
           {ctx.can('staff.wages') && <div style={{ marginLeft: 'auto' }}>{x.wageCents === null ? <span className="muted">{pick(lang, 'Taux non entré', 'No wage entered')}</span> : `${money(x.wageCents, lang)}/h`}</div>}
         </li>)}</ul></details>}</>
       )}
@@ -535,6 +538,7 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
         <ApiForm action="/api/staff/schedule" fields={[]} extra={{ forMerchant: screenStamp(ctx.session), copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s), {onLeave} pendant un congé.', '{added} shift(s) copied, {skipped} skipped, {onLeave} during time off.')} lang={lang} />
       </Card>
       <ShiftNotes hours={await reminderHours(merchantId!)} lang={lang} stamp={screenStamp(ctx.session)} shifts={week.map((p) => ({ id: p.id, label: `${names.get(p.employeeId) ?? goneName(lang, p.employeeId)} · ${dayLabel(lang, p.date)} ${p.start}`, note: p.note }))} />
+      {ctx.can('staff.wages') && <Forecast merchantId={merchantId!} lang={lang} shifts={week} />}
       <WeekTemplates ctx={ctx} offset={offset} />
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
         {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" extra={{ forMerchant: screenStamp(ctx.session) }} fields={[
