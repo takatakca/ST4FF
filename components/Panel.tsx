@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { Loading } from './Loading';
-import { lastWeek, rememberWeek, type Known } from '@/lib/domain/last-week';
+import { lastPay, lastWeek, rememberPay, rememberWeek, type Known } from '@/lib/domain/last-week';
+import { ExportButtons } from './ExportButtons';
 import { Retry } from './Retry';
 import { Done, RemoveButton } from './RemoveButton';
 import { tierAtLeast } from '@/lib/app';
@@ -25,7 +26,7 @@ import { LocationsScreen } from './LocationsScreen';
 import { OutboxScreen } from './OutboxScreen';
 import { listMessages } from '@/lib/domain/messages';
 import { listLeave, onLeave } from '@/lib/domain/leave';
-import { employees, listPlanned, PLANNED, plannedLength, weekOf, weekReport } from '@/lib/domain/staff';
+import { employees, type Employee, listPlanned, PLANNED, plannedLength, weekOf, weekReport } from '@/lib/domain/staff';
 import { AlertLog, AlertSettings } from './AlertCenter';
 import { ApiForm } from './ApiForm';
 import { Icon } from './icons';
@@ -85,11 +86,11 @@ function WeekNav({ lang, offset, from, to, path, ahead = 0 }: { lang: 'fr' | 'en
 }
 
 /** First steps of a new store: each line says where to go; the card leaves once the needed ones are done. */
-async function Start({ ctx }: { ctx: PageCtx }) {
+async function Start({ ctx, roster }: { ctx: PageCtx; roster: Employee[] }) {
   const { lang, merchantId, tier } = ctx;
   const premium = tierAtLeast(tier, 'premium');
-  const [e, planned, devices] = await Promise.all([employees(merchantId!), getStore().list(PLANNED, { merchantId: merchantId!, limit: 1 }), listDeviceKeys(merchantId!, 'team')]);
-  if (!e.ok) return null;
+  const e = { list: roster };
+  const [planned, devices] = await Promise.all([getStore().list(PLANNED, { merchantId: merchantId!, limit: 1 }), listDeviceKeys(merchantId!, 'team')]);
   const steps: Step[] = [{ done: e.list.length > 0, text: pick(lang, 'Ajoutez vos employés dans Clover (Clover → Employés)', 'Add your employees in Clover (Clover → Employees)') }];
   if (ctx.can('staff.wages')) steps.push({ done: e.list.length > 0 && e.list.every((x) => x.wageCents !== null), text: pick(lang, 'Entrez les taux horaires', 'Enter the hourly wages'), href: e.list.length ? '/app/wages' : undefined, go: pick(lang, 'Entrer', 'Enter') });
   if (premium && ctx.can('staff.schedule')) steps.push({ done: planned.length > 0, text: pick(lang, 'Planifiez un premier quart', 'Plan a first shift'), href: e.list.length ? '/app/schedule' : undefined, go: pick(lang, 'Planifier', 'Plan') });
@@ -159,7 +160,7 @@ async function WeekRead({ ctx, offset }: { ctx: PageCtx; offset: number }) {
   return (
     <>
       <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app" />
-      {offset === 0 && <Start ctx={ctx} />}
+      {offset === 0 && <Start ctx={ctx} roster={r.roster} />}
       {r.rows.length > 0 && <PrintButton label={pick(lang, 'Imprimer le résumé', 'Print the summary')} />}
       <p className="muted small">{LEFT_OUT(lang)}</p>
       {premium && r.salesCents === null && <Retry lang={lang} at={nowAt(lang)} text={pick(lang, 'Ventes non lues dans Clover : le % des ventes et les ventes par jour manquent. Les heures sont complètes.', 'Sales could not be read from Clover: the % of sales and daily sales are missing. Hours are complete.')} />}
@@ -246,19 +247,16 @@ async function TimeOff({ ctx }: { ctx: PageCtx }) {
 
 async function Alerts({ ctx, query }: { ctx: PageCtx; query?: Query }) {
   const { lang, merchantId } = ctx;
-  const w = weekOf(localDate(), 0);
-  const [r, rules, roster] = await Promise.all([weekReport(merchantId!, w.from, w.to), getRules(merchantId!), employees(merchantId!)]);
-  const names = new Map((roster.ok ? roster.list : []).map((x) => [x.id, x.name]));
-  if (!r.ok) return <Retry lang={ctx.lang} at={nowAt(ctx.lang)} text={say(ctx.lang, r.error)} />;
-  const label = { open: pick(lang, 'Quart non fermé', 'Shift left open'), late: pick(lang, 'Retard', 'Late'), break: pick(lang, 'Pause à vérifier', 'Break to check') };
+  const rules = await getRules(merchantId!); // local: the rules never wait for Clover
+  const roster = employees(merchantId!);
   return (
     <>
-      <Card title={pick(lang, 'Cette semaine', 'This week')} icon="megaphone" right={<Badge>{r.alerts.length}</Badge>} sub={pick(lang, `Retard : plus de ${rules.lateGraceMinutes} min. Pause : bloc de plus de ${rules.breakAfterHours} h sans coupure dans Clover.`, `Late: more than ${rules.lateGraceMinutes} min. Break: a block longer than ${rules.breakAfterHours} h with no split in Clover.`)}>
-        {r.alerts.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune alerte.', 'No alert.')}</Empty> : (
-          <div className="table-wrap"><table><tbody>{r.alerts.map((a, i) => <tr key={i}><td style={{ overflowWrap: 'anywhere' }}><Badge tone={a.kind === 'open' ? 'stop' : 'warn'}>{label[a.kind]}</Badge><div className="muted small">{dayLabel(lang, a.date)} · {a.name}</div></td><td className="right nowrap">{duration(lang, a.minutes)}</td></tr>)}</tbody></table></div>
-        )}
-      </Card>
-      <AlertLog query={query} merchantId={merchantId!} lang={lang} names={names} />
+      <Suspense fallback={<Loading lang={lang} what={pick(lang, 'Lecture des pointages dans Clover…', 'Reading clock-ins from Clover…')} />}>
+        <AlertWeek ctx={ctx} rules={rules} />
+      </Suspense>
+      <Suspense fallback={<Loading lang={lang} what={pick(lang, 'Lecture du journal…', 'Reading the log…')} />}>
+        <AlertNamedLog ctx={ctx} query={query} roster={roster} />
+      </Suspense>
       {ctx.can('staff.wages') && <AlertSettings merchantId={merchantId!} lang={lang} />}
       {ctx.can('staff.wages') && (
         <Card title={pick(lang, 'Règles', 'Rules')} icon="shield" sub={pick(lang, 'Valeurs de départ tirées des normes générales du Québec ; des exceptions existent. À vérifier pour votre commerce.', 'Starting values from Québec general standards; exceptions exist. Check them for your business.')}>
@@ -275,17 +273,35 @@ async function Alerts({ ctx, query }: { ctx: PageCtx; query?: Query }) {
   );
 }
 
+async function AlertNamedLog({ ctx, query, roster }: { ctx: PageCtx; query?: Query; roster: ReturnType<typeof employees> }) {
+  const e = await roster;
+  return <AlertLog query={query} merchantId={ctx.merchantId!} lang={ctx.lang} names={new Map((e.ok ? e.list : []).map((x) => [x.id, x.name]))} />;
+}
+
+async function AlertWeek({ ctx, rules }: { ctx: PageCtx; rules: Awaited<ReturnType<typeof getRules>> }) {
+  const { lang, merchantId } = ctx;
+  const w = weekOf(localDate(), 0);
+  const r = await weekReport(merchantId!, w.from, w.to);
+  if (!r.ok) return <Retry lang={lang} at={nowAt(lang)} text={say(lang, r.error)} />;
+  const label = { open: pick(lang, 'Quart non fermé', 'Shift left open'), late: pick(lang, 'Retard', 'Late'), break: pick(lang, 'Pause à vérifier', 'Break to check') };
+  return (
+      <Card title={pick(lang, 'Cette semaine', 'This week')} icon="megaphone" right={<Badge>{r.alerts.length}</Badge>} sub={pick(lang, `Retard : plus de ${rules.lateGraceMinutes} min. Pause : bloc de plus de ${rules.breakAfterHours} h sans coupure dans Clover.`, `Late: more than ${rules.lateGraceMinutes} min. Break: a block longer than ${rules.breakAfterHours} h with no split in Clover.`)}>
+        {r.alerts.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune alerte.', 'No alert.')}</Empty> : (
+          <div className="table-wrap"><table><tbody>{r.alerts.map((a, i) => <tr key={i}><td style={{ overflowWrap: 'anywhere' }}><Badge tone={a.kind === 'open' ? 'stop' : 'warn'}>{label[a.kind]}</Badge><div className="muted small">{dayLabel(lang, a.date)} · {a.name}</div></td><td className="right nowrap">{duration(lang, a.minutes)}</td></tr>)}</tbody></table></div>
+        )}
+      </Card>
+  );
+}
+
 async function Outbox({ ctx, query }: { ctx: PageCtx; query?: Query }) {
   const roster = await employees(ctx.merchantId!);
   return <OutboxScreen query={query} merchantId={ctx.merchantId!} lang={ctx.lang} names={new Map((roster.ok ? roster.list : []).map((x) => [x.id, x.name]))} />;
 }
 
-async function Payroll({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; weeks: number }) {
+function Payroll({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; weeks: number }) {
   const { lang, merchantId } = ctx;
-  const r = await payroll(merchantId!, offset, weeks);
-  if (!r.ok) return <Retry lang={lang} at={nowAt(lang)} text={say(lang, r.error)} />;
-  const { from, to, lines } = r.data;
-  const file = (format: string) => `/api/staff/export?week=${offset}&weeks=${weeks}&format=${format}`;
+  const from = weekOf(localDate(), offset - (weeks - 1)).from; const to = weekOf(localDate(), offset).to;
+  const known = lastPay(merchantId!, `${from}:${to}`);
   return (
     <>
       <Banner tone="warn">{LEFT_OUT(lang)}</Banner>
@@ -296,13 +312,39 @@ async function Payroll({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; w
           {offset < 0 && <a className="btn ghost" href={`/app/payroll?week=${Math.min(0, offset + weeks)}&weeks=${weeks}`}>{pick(lang, 'Période suivante', 'Next period')}</a>}
         </div>
       </Card>
-      <Card title={pick(lang, 'Aperçu', 'Preview')} icon="money" right={<div className="row"><a className="btn" href={file('csv')}>CSV</a><a className="btn ghost" href={file('json')}>JSON</a></div>} sub={pick(lang, 'Une ligne par employé et par semaine. Montants avant déductions, à vérifier. Rien n’est envoyé automatiquement.', 'One line per employee per week. Gross amounts, to check. Nothing is sent automatically.')}>
+      <Suspense key={`${from}:${to}`} fallback={<><Loading lang={lang} what={pick(lang, 'Calcul de la paie à partir de Clover…', 'Working out the pay from Clover…')} />{known && <KnownPay lang={lang} known={known} />}</>}>
+        <PayPreview ctx={ctx} offset={offset} weeks={weeks} />
+      </Suspense>
+    </>
+  );
+}
+
+/** Hours only, dated, and said to be the earlier reading: never a file or a total to pay from. */
+function KnownPay({ lang, known }: { lang: 'fr' | 'en'; known: Known }) {
+  const at = new Date(known.at).toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA', { hour: '2-digit', minute: '2-digit', timeZone: appTimeZone() });
+  return (
+    <Card title={pick(lang, 'Heures à la dernière lecture', 'Hours at the last reading')} icon="clock" sub={pick(lang, `Dernière lecture à ${at}. Ce n’est pas le fichier de paie : attendez l’aperçu.`, `Last read at ${at}. This is not the payroll file: wait for the preview.`)}>
+      <Bars rows={known.rows.slice(0, FOLD).map((x) => ({ label: markFirst(x.name), value: x.hours, shown: `${num(lang, x.hours)} h` }))} empty={pick(lang, 'Aucune heure à la dernière lecture.', 'No hours at the last reading.')} />
+    </Card>
+  );
+}
+
+async function PayPreview({ ctx, offset, weeks }: { ctx: PageCtx; offset: number; weeks: number }) {
+  const { lang, merchantId } = ctx;
+  const r = await payroll(merchantId!, offset, weeks);
+  if (!r.ok) return <Retry lang={lang} at={nowAt(lang)} text={say(lang, r.error)} />;
+  const { from, to, lines } = r.data;
+  const file = (format: string) => `/api/staff/export?week=${offset}&weeks=${weeks}&format=${format}`;
+  const byPerson = new Map<string, { name: string; hours: number }>();
+  for (const l of lines) { const x = byPerson.get(l.employeeId) ?? { name: l.name, hours: 0 }; x.hours += l.regularHours + l.overtimeHours; byPerson.set(l.employeeId, x); }
+  rememberPay(merchantId!, `${from}:${to}`, [...byPerson.values()], [...byPerson.values()].reduce((t, x) => t + x.hours, 0));
+  return (
+      <Card title={pick(lang, 'Aperçu', 'Preview')} icon="money" right={<ExportButtons lang={lang} csv={file('csv')} json={file('json')} />} sub={pick(lang, 'Une ligne par employé et par semaine. Montants avant déductions, à vérifier. Rien n’est envoyé automatiquement.', 'One line per employee per week. Gross amounts, to check. Nothing is sent automatically.')}>
         {lines.length === 0 ? <Empty icon="money">{pick(lang, 'Aucune heure sur la période. Choisissez « Période précédente ».', 'No hours in the period. Choose “Previous period”.')}</Empty> : (
           <div className="table-wrap"><table><thead><tr><th>{pick(lang, 'Employé', 'Employee')}</th><th className="right">{pick(lang, 'Rég.', 'Reg.')}</th><th className="right">{pick(lang, 'Sup.', 'OT')}</th><th className="right">{pick(lang, 'Brut', 'Gross')}</th></tr></thead>
             <tbody>{lines.map((l) => <tr key={`${l.weekFrom}-${l.employeeId}`}><td style={{ overflowWrap: 'anywhere' }}>{l.name}<div className="muted small">{pick(lang, 'Semaine du', 'Week of')} {dayLabel(lang, l.weekFrom)}</div></td><td className="right">{num(lang, l.regularHours, 2)}</td><td className="right">{num(lang, l.overtimeHours, 2)}</td><td className="right">{l.grossPayCad === null ? '—' : money(Math.round(l.grossPayCad * 100), lang)}</td></tr>)}</tbody></table></div>
         )}
       </Card>
-    </>
   );
 }
 

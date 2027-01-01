@@ -79,6 +79,18 @@ export function shiftHours(s: any, start: number, end: number, now = Date.now())
   return Math.max(0, Math.min(b, end) - Math.max(a, start)) / 3_600_000;
 }
 
+/** What several weeks share (the payroll): the people and their shifts are read once, sales are not needed. */
+export interface Preread { roster: Extract<Awaited<ReturnType<typeof employees>>, { ok: true }>; shifts: Map<string, any[]> }
+
+export async function readPeriod(mid: string, from: string): Promise<({ ok: true } & Preread) | { ok: false; error: string }> {
+  const roster = await employees(mid);
+  if (!roster.ok) return roster;
+  const start = localDayRange(from)[0];
+  const reads = await mapLimit(roster.list, 4, (emp) => shiftsOf(mid, emp.id, start), (r) => !r.ok);
+  for (const [i, emp] of roster.list.entries()) { const r = reads[i]; if (!r.ok) return { ok: false, error: `Could not read shifts for ${emp.name}: ${r.error}` }; }
+  return { ok: true, roster, shifts: new Map(roster.list.map((emp, i) => [emp.id, (reads[i] as { items: any[] }).items])) };
+}
+
 async function shiftsOf(mid: string, employeeId: string, start: number): Promise<{ ok: true; items: any[] } | { ok: false; error: string }> {
   const path = mpath(mid, `/employees/${encodeURIComponent(employeeId)}/shifts`);
   const r = await cloverGetAll<any>(mid, path, { filter: `inTime>=${start - 86400_000}` });
@@ -90,8 +102,8 @@ async function shiftsOf(mid: string, employeeId: string, start: number): Promise
 
 const MAX_PAYMENTS = 100_000;
 
-export async function weekReport(mid: string, from: string, to: string, now = Date.now()): Promise<{ ok: true; rows: ShiftRow[]; alerts: Alert[]; days: DayRow[]; shifts: ShiftSales[]; totalHours: number; costCents: number; salesCents: number | null } | { ok: false; error: string }> {
-  const e = await employees(mid);
+export async function weekReport(mid: string, from: string, to: string, now = Date.now(), pre?: Preread): Promise<{ ok: true; roster: Employee[]; rows: ShiftRow[]; alerts: Alert[]; days: DayRow[]; shifts: ShiftSales[]; totalHours: number; costCents: number; salesCents: number | null } | { ok: false; error: string }> {
+  const e = pre?.roster ?? await employees(mid);
   if (!e.ok) return e;
   const start = localDayRange(from)[0]; const end = localDayRange(to)[1];
   const planned = (await listPlanned(mid, from, to)).filter((p) => p.date >= from && p.date <= to);
@@ -106,8 +118,8 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
     return { date, range: localDayRange(date), hours: 0, cost: null as number | null, missing: 0 };
   }).filter((d) => d.date <= to);
   // Shifts are read four at a time, sales alongside: five requests at most, Clover's limit per merchant.
-  const paying = cloverGetAll<any>(mid, mpath(mid, '/payments'), { filter: [`createdTime>=${start}`, `createdTime<${end}`] }, MAX_PAYMENTS);
-  const reads = await mapLimit(e.list, 4, (emp) => shiftsOf(mid, emp.id, start), (r) => !r.ok);
+  const paying = pre ? Promise.resolve({ ok: false, items: [] as any[] }) : cloverGetAll<any>(mid, mpath(mid, '/payments'), { filter: [`createdTime>=${start}`, `createdTime<${end}`] }, MAX_PAYMENTS);
+  const reads = pre ? e.list.map((emp) => ({ ok: true as const, items: pre.shifts.get(emp.id) ?? [] })) : await mapLimit(e.list, 4, (emp) => shiftsOf(mid, emp.id, start), (r) => !r.ok);
   for (const [i, emp] of e.list.entries()) {
     const shiftResult = reads[i];
     if (!shiftResult.ok) return { ok: false, error: `Could not read shifts for ${emp.name}: ${shiftResult.error}` };
@@ -150,7 +162,7 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
     salesCents: pay.ok ? pay.items.filter((p) => (!p.result || p.result === 'SUCCESS') && Number(p.createdTime) >= d.range[0] && Number(p.createdTime) < d.range[1]).reduce((t, p) => t + net(p), 0) : null,
   }));
   const paid = pay.ok ? pay.items.filter((p) => !p.result || p.result === 'SUCCESS').map((p) => ({ at: Number(p.createdTime), netCents: net(p) })) : null;
-  return { ok: true, shifts: shiftSales(worked, paid), days: byDay, rows: rows.sort((a, b) => b.hours - a.hours), alerts, totalHours: Math.round(rows.reduce((t, r) => t + r.hours, 0) * 100) / 100, costCents: rows.reduce((t, r) => t + (r.costCents ?? 0), 0), salesCents };
+  return { ok: true, roster: e.list, shifts: shiftSales(worked, paid), days: byDay, rows: rows.sort((a, b) => b.hours - a.hours), alerts, totalHours: Math.round(rows.reduce((t, r) => t + r.hours, 0) * 100) / 100, costCents: rows.reduce((t, r) => t + (r.costCents ?? 0), 0), salesCents };
 }
 
 const toMin = (hm: string) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
