@@ -14,6 +14,11 @@ const FR: Record<string, string> = {
   'Choose an employee.': 'Choisissez un employé.',
   'Date is not valid.': 'Date non valide.',
   'This shift is already planned.': 'Ce quart est déjà prévu.',
+  'Choose what to do with early arrivals.': 'Choisissez quoi faire des arrivées hâtives.',
+  'Tolerance: 0 to 120 minutes.': 'Tolérance : de 0 à 120 minutes.',
+  'Longest punch: 0 to 24 hours.': 'Pointage le plus long : de 0 à 24 heures.',
+  'Margin after the shift: 0 to 240 minutes.': 'Marge après le quart : de 0 à 240 minutes.',
+  'Attachment: PNG, JPEG or PDF, 300 KB at most.': 'Pièce jointe : PNG, JPEG ou PDF, 300 Ko au plus.',
   'Break: 5 to 180 minutes.': 'Pause : de 5 à 180 minutes.',
   'The break must be inside the shift.': 'La pause doit être à l’intérieur du quart.',
   'Reminder: 0 to 72 hours.': 'Rappel : de 0 à 72 heures.',
@@ -67,6 +72,7 @@ const RULE: Record<string, string> = { weekHours: 'Semaine normale (h)', multipl
 const RULE_EN: Record<string, string> = { weekHours: 'Normal week (h)', multiplier: 'Overtime rate', breakAfterHours: 'Break after (h)', lateGraceMinutes: 'Late grace (min)', notify: 'Suite notice' };
 
 const PATTERNS: Array<[RegExp, (m: RegExpMatchArray) => string]> = [
+  [/^Too early: your shift starts at (\d\d:\d\d)\./, (x) => `Trop tôt : votre quart commence à ${x[1]}. Si vous travaillez déjà, demandez à un gérant d’inscrire votre arrivée.`],
   [/^One entry covers at most (\d+) days\.$/, (m) => `Une entrée couvre au plus ${m[1]} jours.`],
   [/^Message: 1 to (\d+) characters\.$/, (m) => `Message : de 1 à ${m[1]} caractères.`],
   [/^(\w+): ([\d.]+) to ([\d.]+)\.$/, (m) => `${RULE[m[1]] ?? m[1]} : de ${m[2]} à ${m[3]}.`],

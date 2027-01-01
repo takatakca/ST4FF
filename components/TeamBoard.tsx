@@ -5,7 +5,7 @@
 import { dayLabel } from '@/lib/domain/format';
 import { useCallback, useEffect, useState, type FormEvent, useRef } from 'react';
 
-interface Msg { id: string; text: string; author: string; at: string }
+interface Msg { id: string; text: string; author: string; at: string; file?: { name: string } }
 interface Day { date: string; shifts: Array<{ name: string; start: string; end: string; off: boolean }>; off: string[] }
 const STORE = 'st4ff-device-key';
 const read = () => { try { return localStorage.getItem(STORE) ?? ''; } catch { return ''; } };
@@ -86,7 +86,7 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
           <h2>{t('Messages', 'Messages')}</h2>
           {list === null ? <p className="muted">{t('Chargement…', 'Loading…')}</p>
             : list.length === 0 ? <p className="muted">{t('Aucun message.', 'No message.')}</p>
-              : list.map((m) => <article key={m.id} className="card" style={{ marginBottom: 12, padding: 16 , overflowWrap: 'anywhere' }}><p style={{ fontSize: 22, margin: 0 }}>{m.text}</p><p className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { dateStyle: 'medium', timeStyle: 'short' })}</p></article>)}
+              : list.map((m) => <article key={m.id} className="card" style={{ marginBottom: 12, padding: 16 , overflowWrap: 'anywhere' }}><p style={{ fontSize: 22, margin: 0 }}>{m.text}</p>{m.file && <p className="muted small">{t('Pièce jointe : à voir dans l’application.', 'Attachment: see it in the app.')}</p>}<p className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { dateStyle: 'medium', timeStyle: 'short' })}</p></article>)}
           <h2>{t('Horaire de la semaine', 'This week’s schedule')}</h2>
           {weekError && <p className="banner banner-warn" role="alert">{weekError}</p>}
           {days === null ? (!weekError && <p className="muted">{t('Chargement…', 'Loading…')}</p>)

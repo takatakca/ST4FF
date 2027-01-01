@@ -9,9 +9,10 @@ import type { PageCtx } from '@/lib/core/page';
 import { dayLabel, duration, goneName } from '@/lib/domain/format';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees, listPlanned, type Planned } from '@/lib/domain/staff';
+import { clockRules } from '@/lib/domain/clock-rules';
 import { pauseGap } from '@/lib/domain/planned-pause';
 import { reminderHours, soon } from '@/lib/domain/reminders';
-import { breakMinutes, gap, listPunches, onBreak, presentMinutes, startsAt, type Punch } from '@/lib/domain/timeclock';
+import { breakMinutes, gap, listPunches, onBreak, presentMinutes, startsAt, closeForgotten, tooEarly, type Punch } from '@/lib/domain/timeclock';
 
 const row = { display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '12px 0' } as const;
 const big = { minHeight: 64, fontSize: 20, flex: '1 1 140px' } as const;
@@ -26,6 +27,8 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const today = localDate(now);
   const shown = day && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(`${day}T12:00:00Z`)) && day <= today ? day : today;
   const move = (k: number) => new Date(Date.parse(`${shown}T12:00:00Z`) + k * 86400_000).toISOString().slice(0, 10);
+  await closeForgotten(mid, now);
+  const [rules, early] = await Promise.all([clockRules(mid), me ? tooEarly(mid, me, now) : null]);
   const [punches, planned, roster] = await Promise.all([listPunches(mid), listPlanned(mid, shown < today ? shown : today, move(8) > today ? move(8) : today), manager ? employees(mid) : null]);
   const names = new Map((roster?.ok ? roster.list : []).map((e) => [e.id, e.name]));
   const name = (id: string) => names.get(id) ?? goneName(lang, id);
@@ -49,8 +52,13 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const coming = planned.filter((s) => s.employeeId === me && s.date >= today).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`)).slice(0, 3);
   const dayPunches = punches.filter((p) => p.date === shown);
   const absent = planned.filter((s) => s.date === shown && startsAt(s) < now && !dayPunches.some((p) => p.employeeId === s.employeeId));
-  const press = (what: 'in' | 'break' | 'resume' | 'out', label: string) =>
-    <RemoveButton screen={stamp} lang={lang} method="POST" done={`clock_${what}`} url={`/api/staff/clock?do=${what}`} label={label} />;
+  const press = (what: 'in' | 'break' | 'resume' | 'out', label: string, confirm?: string) =>
+    <RemoveButton screen={stamp} lang={lang} method="POST" done={`clock_${what}`} url={`/api/staff/clock?do=${what}`} label={label} confirm={confirm} />;
+  const rulesText = [
+    rules.early === 'block' ? pick(lang, `Arrivée permise au plus tôt ${rules.tolerance} min avant le quart.`, `You can clock in ${rules.tolerance} min before the shift at the earliest.`) : rules.early === 'warn' ? pick(lang, `Un avertissement s’affiche plus de ${rules.tolerance} min avant le quart.`, `A warning shows more than ${rules.tolerance} min before the shift.`) : '',
+    rules.maxHours ? pick(lang, `Un pointage oublié est fermé après ${rules.maxHours} h.`, `A forgotten punch is closed after ${rules.maxHours} h.`) : '',
+    rules.afterEnd ? pick(lang, `Il est aussi fermé ${rules.afterEnd} min après la fin du quart prévu.`, `It is also closed ${rules.afterEnd} min after the planned shift ends.`) : '',
+  ].filter(Boolean).join(' ');
 
   const gapText = (p: Punch) => {
     const g = gap(p, planned);
@@ -64,7 +72,8 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
       <div className="muted small">{pick(lang, 'Présence', 'Present')} {duration(lang, presentMinutes(p, now))}{breakMinutes(p, now) > 0 ? ` · ${pick(lang, 'dont pause', 'including break')} ${duration(lang, breakMinutes(p, now))}` : ''}</div>
       <div className="muted small">{gapText(p)}</div>
       {shiftOf(p) && pauseLine(shiftOf(p)!, p)}
-      {p.history.length > 0 && <div className="muted small">{pick(lang, 'Corrigé par', 'Corrected by')} {p.history[p.history.length - 1].by}</div>}
+      {p.auto ? <div><Badge tone="stop">{pick(lang, 'Départ automatique : heure à vérifier', 'Automatic clock-out: check the time')}</Badge></div>
+        : p.history.length > 0 && <div className="muted small">{pick(lang, 'Corrigé par', 'Corrected by')} {p.history[p.history.length - 1].by}</div>}
     </>
   );
   return (
@@ -72,9 +81,13 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
       <Banner tone="info">{pick(lang, 'Pointages tenus par ST4FF. Les heures, les coûts et l’export de paie restent calculés à partir des pointages de Clover.', 'Punches kept by ST4FF. Hours, costs and the payroll export are still worked out from Clover clock-ins.')}</Banner>
       {myNext && <Banner tone="warn">{pick(lang, `Rappel : votre quart commence dans ${duration(lang, myNext.minutes)} (${dayLabel(lang, myNext.shift.date)}, ${myNext.shift.start}).`, `Reminder: your shift starts in ${duration(lang, myNext.minutes)} (${dayLabel(lang, myNext.shift.date)}, ${myNext.shift.start}).`)}</Banner>}
       <Card title={pick(lang, 'Mon pointage', 'My clock')} icon="clock" sub={!open ? pick(lang, 'Vous n’êtes pas pointé.', 'You are not clocked in.') : onBreak(open) ? pick(lang, 'En pause.', 'On a break.') : pick(lang, `Pointé depuis ${time(open.in)}.`, `Clocked in since ${time(open.in)}.`)}>
+        {rulesText && <p className="muted small">{rulesText}</p>}
+        {!open && early && <p className="banner banner-warn">{early.blocked
+          ? pick(lang, `Trop tôt : votre quart commence à ${early.start}. Si vous travaillez déjà, demandez à un gérant d’inscrire votre arrivée.`, `Too early: your shift starts at ${early.start}. If you are already working, ask a manager to record your arrival.`)
+          : pick(lang, `Vous êtes ${duration(lang, early.minutes)} avant votre quart de ${early.start}.`, `You are ${duration(lang, early.minutes)} ahead of your ${early.start} shift.`)}</p>}
         {me ? (
           <div className="row" style={{ gap: 12 }}>
-            {!open && <span style={big}>{press('in', pick(lang, 'Pointer mon arrivée', 'Clock in'))}</span>}
+            {!open && !early?.blocked && <span style={big}>{press('in', pick(lang, 'Pointer mon arrivée', 'Clock in'), early ? pick(lang, `Votre quart commence à ${early.start}. Pointer quand même ?`, `Your shift starts at ${early.start}. Clock in anyway?`) : undefined)}</span>}
             {open && !onBreak(open) && <span style={big}>{press('break', pick(lang, 'Commencer une pause', 'Start a break'))}</span>}
             {open && onBreak(open) && <span style={big}>{press('resume', pick(lang, 'Terminer la pause', 'End the break'))}</span>}
             {open && <span style={big}>{press('out', pick(lang, 'Pointer mon départ', 'Clock out'))}</span>}
@@ -90,6 +103,16 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
           {dayPunches.length === 0 && absent.length === 0 && <Empty icon="clock">{pick(lang, 'Aucun pointage ce jour-là.', 'No punch that day.')}</Empty>}
           {dayPunches.map((p) => <div key={p.id} style={{ padding: '10px 0' }}><strong>{name(p.employeeId)}</strong>{line(p)}</div>)}
           {absent.map((s) => <div key={s.id} style={row}><div><strong>{name(s.employeeId)}</strong><div className="muted small">{pick(lang, 'Prévu', 'Planned')} {s.start} → {s.end}</div></div><Badge tone="warn">{pick(lang, 'Pas de pointage', 'No punch')}</Badge></div>)}
+        </Card>
+      )}
+      {manager && (
+        <Card title={pick(lang, 'Règles de la pointeuse', 'Time clock rules')} icon="shield" sub={pick(lang, 'Désactivées au départ. Elles touchent seulement les pointages de ST4FF. Un départ automatique est à vérifier par un gérant.', 'Off to start with. They only concern ST4FF punches. An automatic clock-out is for a manager to check.')}>
+          <ApiForm action="/api/staff/clock/rules" lang={lang} extra={{ forMerchant: stamp }} fields={[
+            { name: 'early', label: pick(lang, 'Arrivées hâtives', 'Early arrivals'), type: 'select', defaultValue: rules.early, options: [{ value: 'off', label: pick(lang, 'Ne rien faire', 'Do nothing') }, { value: 'warn', label: pick(lang, 'Avertir', 'Warn') }, { value: 'block', label: pick(lang, 'Bloquer', 'Block') }] },
+            { name: 'tolerance', label: pick(lang, 'Tolérance (minutes)', 'Tolerance (minutes)'), defaultValue: String(rules.tolerance) },
+            { name: 'maxHours', label: pick(lang, 'Fermer après (heures, 0 : jamais)', 'Close after (hours, 0: never)'), defaultValue: String(rules.maxHours) },
+            { name: 'afterEnd', label: pick(lang, 'Ou après la fin du quart (minutes, 0 : non)', 'Or after the shift ends (minutes, 0: no)'), defaultValue: String(rules.afterEnd) },
+          ]} submit={pick(lang, 'Enregistrer les règles', 'Save the rules')} done={pick(lang, 'Règles enregistrées.', 'Rules saved.')} />
         </Card>
       )}
       {manager && (

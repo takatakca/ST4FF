@@ -1,7 +1,7 @@
 'use client';
 
 // A message to the whole team, or to the people ticked.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Lang } from '@/lib/core/i18n';
 
@@ -11,17 +11,28 @@ export function MessageForm({ lang, screen, people }: { lang: Lang; screen: stri
   const [text, setText] = useState('');
   const [to, setTo] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState<{ name: string; data: string } | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  const tooBig = t('Pièce jointe : PNG, JPEG ou PDF, 300 Ko au plus.', 'Attachment: PNG, JPEG or PDF, 300 KB at most.');
+  function pickFile(f: File | undefined) {
+    setSaid(null); setFile(null);
+    if (!f) return;
+    if (f.size > 300 * 1024 || !['image/png', 'image/jpeg', 'application/pdf'].includes(f.type)) { if (picker.current) picker.current.value = ''; return setSaid({ ok: false, text: tooBig }); }
+    const reader = new FileReader();
+    reader.onload = () => setFile({ name: f.name, data: String(reader.result) });
+    reader.readAsDataURL(f);
+  }
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   async function send(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
     setBusy(true); setSaid(null);
-    const res = await fetch('/api/staff/messages', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, to, forMerchant: screen }) }).catch(() => null);
+    const res = await fetch('/api/staff/messages', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, to, forMerchant: screen, ...(file ? { file } : {}) }) }).catch(() => null);
     const j = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : {};
     setBusy(false);
     if (!res?.ok) return setSaid({ ok: false, text: j.error ?? t('Pas de réseau, ou serveur injoignable. Rien n’est confirmé.', 'No network, or the server cannot be reached. Nothing is confirmed.') });
     setSaid({ ok: true, text: to.length ? t(`Message publié pour ${to.length} personne(s).`, `Message posted to ${to.length} person(s).`) : t('Message publié pour toute l’équipe.', 'Message posted to the whole team.') });
-    setText(''); setTo([]); router.refresh();
+    setText(''); setTo([]); setFile(null); if (picker.current) picker.current.value = ''; router.refresh();
   }
   return (
     <form onSubmit={send} className="api-form">
@@ -40,6 +51,10 @@ export function MessageForm({ lang, screen, people }: { lang: Lang; screen: stri
           ))}
         </div>
       </fieldset>
+      <div className="field" style={{ width: '100%' }}>
+        <label htmlFor="file">{t('Pièce jointe (image ou PDF, 300 Ko au plus, sans renseignement sensible)', 'Attachment (image or PDF, 300 KB at most, nothing sensitive)')}</label>
+        <input ref={picker} id="file" type="file" accept="image/png,image/jpeg,application/pdf" onChange={(e) => pickFile(e.target.files?.[0])} />
+      </div>
       <button type="submit" disabled={busy}>{busy ? '…' : t('Publier', 'Post')}</button>
       {said && <p className={said.ok ? 'form-ok' : 'form-error'} role={said.ok ? 'status' : 'alert'}>{said.text}</p>}
     </form>

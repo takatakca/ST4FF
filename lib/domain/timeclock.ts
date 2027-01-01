@@ -3,15 +3,17 @@
 // computes pay: presence and break are shown as recorded, nothing is deducted or rounded.
 import crypto from 'node:crypto';
 import { readOnlyMerchants } from '../app';
+import { listMerchants } from '../clover/oauth';
 import { getStore } from '../core/store';
 import { localDate } from '../core/time';
 import { listAll } from './all';
-import { employees, type Planned } from './staff';
+import { employees, listPlanned, type Planned } from './staff';
+import { clockRules } from './clock-rules';
 import { nextDay, wallTime } from './wall';
 
 export const PUNCHES = 'punches';
 export interface Break { from: number; to: number | null }
-export interface Punch { id: string; employeeId: string; date: string; in: number; out: number | null; breaks: Break[]; history: Array<{ by: string; at: string; before: { in: number; out: number | null; breaks: Break[] } | null }> }
+export interface Punch { id: string; employeeId: string; date: string; in: number; out: number | null; breaks: Break[]; auto?: boolean; history: Array<{ by: string; at: string; before: { in: number; out: number | null; breaks: Break[] } | null }> }
 export type Action = 'in' | 'break' | 'resume' | 'out';
 type Result = { ok: true; punch: Punch } | { ok: false; error: string };
 const no = (error: string): Result => ({ ok: false, error });
@@ -34,9 +36,12 @@ export async function clock(mid: string, me: string, action: Action, now = Date.
   if (busy.has(key)) return no('Already being recorded.');
   busy.add(key);
   try {
+    await closeForgotten(mid, now);
     const open = (await listPunches(mid)).filter((p) => p.employeeId === me && p.out === null).pop();
     if (action === 'in') {
       if (open) return no('You are already clocked in.');
+      const early = await tooEarly(mid, me, now);
+      if (early?.blocked) return no(`Too early: your shift starts at ${early.start}. Ask a manager to record your arrival if you are already working.`);
       return { ok: true, punch: await put(mid, { id: crypto.randomUUID(), employeeId: me, date: localDate(now), in: now, out: null, breaks: [], history: [] }) };
     }
     if (!open) return no('You are not clocked in.');
@@ -84,7 +89,54 @@ export async function correct(mid: string, by: string, input: { punch?: unknown;
     if (!roster.list.some((e) => e.id === employeeId)) return no('Employee is not active in Clover.');
   }
   const history = [...(old?.history ?? []), { by, at: new Date(now).toISOString(), before: old ? { in: old.in, out: old.out, breaks: old.breaks } : null }];
+  // A manager's correction replaces the automatic time: nothing left to check.
   return { ok: true, punch: await put(mid, { id: old?.id ?? crypto.randomUUID(), employeeId, date, in: start, out: end, breaks, history }) };
+}
+
+/** An arrival before the planned shift by more than the tolerance, when the business chose to watch it. */
+export async function tooEarly(mid: string, me: string, now = Date.now()): Promise<{ minutes: number; start: string; blocked: boolean } | null> {
+  const rules = await clockRules(mid);
+  if (rules.early === 'off') return null;
+  const today = localDate(now);
+  const mine = (await listPlanned(mid, today, nextDay(today))).filter((s) => s.employeeId === me);
+  // The shift being arrived for: the first one that has not ended yet.
+  const ends = (s: Planned) => (s.end <= s.start ? at(nextDay(s.date), s.end) : at(s.date, s.end));
+  const shift = mine.filter((s) => ends(s) > now).sort((a, b) => at(a.date, a.start) - at(b.date, b.start))[0];
+  if (!shift) return null;
+  const minutes = Math.round((at(shift.date, shift.start) - now) / 60_000);
+  return minutes > rules.tolerance ? { minutes, start: shift.start, blocked: rules.early === 'block' } : null;
+}
+
+/** Close forgotten punches at the moment the chosen rule gives, flagged so that a manager checks the time. */
+export async function closeForgotten(mid: string, now = Date.now()): Promise<number> {
+  const rules = await clockRules(mid);
+  if ((!rules.maxHours && !rules.afterEnd) || readOnlyMerchants().has(mid)) return 0;
+  const open = (await listPunches(mid)).filter((p) => p.out === null);
+  if (!open.length) return 0;
+  const planned = rules.afterEnd ? await listPlanned(mid, open[0].date, localDate(now)) : [];
+  let closed = 0;
+  for (const p of open) {
+    const limits: number[] = [];
+    if (rules.maxHours) limits.push(p.in + rules.maxHours * 3_600_000);
+    const shift = rules.afterEnd ? gap(p, planned)?.shift : undefined;
+    if (shift) limits.push((shift.end <= shift.start ? at(nextDay(shift.date), shift.end) : at(shift.date, shift.end)) + rules.afterEnd * 60_000);
+    // Never before the arrival or the last break touched: a punch cannot end before something it contains.
+    const floor = Math.max(p.in, ...p.breaks.map((b) => b.to ?? b.from));
+    if (!limits.length) continue;
+    const out = Math.max(floor, Math.min(...limits));
+    if (out > now) continue;
+    const history = [...p.history, { by: 'Départ automatique / Automatic clock-out', at: new Date(now).toISOString(), before: { in: p.in, out: p.out, breaks: p.breaks } }];
+    await put(mid, { ...p, out, auto: true, breaks: p.breaks.map((b) => (b.to === null ? { ...b, to: out } : b)), history });
+    closed++;
+  }
+  return closed;
+}
+
+/** Scheduled task: the same for every merchant. */
+export async function closeAllForgotten(now = Date.now()): Promise<number> {
+  let closed = 0;
+  for (const { merchantId } of await listMerchants()) closed += await closeForgotten(merchantId, now);
+  return closed;
 }
 
 /** Minutes between the punch and the planned shift of that day whose start is closest. Positive = later. */
