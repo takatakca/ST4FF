@@ -7,10 +7,16 @@ import { pick, type Lang } from '@/lib/core/i18n';
 import type { PageCtx } from '@/lib/core/page';
 import { say } from '@/lib/domain/errors';
 import { goneName } from '@/lib/domain/format';
-import { DOCS, listOnboarding, onboardingOf, progress, SAFETY, STEPS, type Onboarding as Record_ } from '@/lib/domain/onboarding';
+import { DOCS, listOnboarding, onboardingOf, progress, SAFETY, STEPS, type DocState, type Onboarding as Record_ } from '@/lib/domain/onboarding';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees, listPlanned, weekOf } from '@/lib/domain/staff';
 import { localDate } from '@/lib/core/time';
+
+export function DocBadge({ lang, state }: { lang: Lang; state: DocState | undefined }) {
+  if (!state) return <Badge>{pick(lang, 'Non demandé', 'Not asked')}</Badge>;
+  const [fr, en, tone] = state === 'received' ? ['Reçu', 'Received', 'ok'] as const : state === 'handed' ? ['Remis, à vérifier', 'Handed in, to check', 'brand'] as const : ['Demandé', 'Asked', 'warn'] as const;
+  return <Badge tone={tone}>{pick(lang, fr, en)}</Badge>;
+}
 
 const row = { display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'center', padding: '8px 0' } as const;
 const label = (lang: Lang, x: readonly [string, string]) => pick(lang, x[0], x[1]);
@@ -37,9 +43,9 @@ export async function Onboarding({ ctx }: { ctx: PageCtx }) {
           {Object.entries(SAFETY).map(([k, v]) => (
             <div key={k} style={row}><span style={{ flex: '1 1 220px' }}>{label(lang, v)}</span>{mine.safety[k] ? <Badge tone="ok">{pick(lang, 'Confirmé', 'Confirmed')}</Badge> : tap(`/api/staff/onboarding?safety=${k}`, pick(lang, 'Je confirme', 'I confirm'), 'securite')}</div>
           ))}
-          <h3>{pick(lang, 'Documents à remettre', 'Documents to hand in')}</h3>
+          <h3>{pick(lang, 'Documents à remettre (en main propre, aucun fichier ici)', 'Documents to hand in (in person, no file here)')}</h3>
           {Object.entries(DOCS).filter(([k]) => mine.docs[k]).length === 0 && <p className="muted">{pick(lang, 'Aucun document demandé pour l’instant.', 'No document asked for yet.')}</p>}
-          {Object.entries(DOCS).filter(([k]) => mine.docs[k]).map(([k, v]) => <div key={k} style={row}><span>{label(lang, v)}</span><Badge tone={mine.docs[k] === 'received' ? 'ok' : 'warn'}>{mine.docs[k] === 'received' ? pick(lang, 'Reçu', 'Received') : pick(lang, 'Demandé', 'Asked')}</Badge></div>)}
+          {Object.entries(DOCS).filter(([k]) => mine.docs[k]).map(([k, v]) => <div key={k} style={row}><span style={{ flex: '1 1 200px' }}>{label(lang, v)} <DocBadge lang={lang} state={mine.docs[k]} /></span>{mine.docs[k] === 'asked' && tap(`/api/staff/onboarding?handed=${k}`, pick(lang, 'Je l’ai remis', 'I handed it in'), 'remis')}</div>)}
         </Card>
       )}
       {!mine && !manager && <Card title={pick(lang, 'Mon intégration', 'My onboarding')} icon="check"><Empty icon="check">{pick(lang, 'Aucune intégration ouverte pour vous.', 'No onboarding open for you.')}</Empty></Card>}
@@ -62,8 +68,8 @@ export async function Onboarding({ ctx }: { ctx: PageCtx }) {
                   <h3>{pick(lang, 'Étapes', 'Steps')}</h3>
                   {Object.entries(STEPS).map(([k, v]) => <div key={k} style={row}><span style={{ flex: '1 1 200px' }}>{o.steps[k] ? '✓ ' : ''}{label(lang, v)}</span>{tap(url('step', k, o.steps[k] ? '0' : '1'), o.steps[k] ? pick(lang, 'Décocher', 'Untick') : pick(lang, 'Fait', 'Done'), 'etape')}</div>)}
                   <h3>{pick(lang, 'Documents (état seulement)', 'Documents (status only)')}</h3>
-                  {Object.entries(DOCS).map(([k, v]) => <div key={k} style={row}><span style={{ flex: '1 1 200px' }}>{label(lang, v)} <Badge tone={o.docs[k] === 'received' ? 'ok' : o.docs[k] ? 'warn' : 'plain'}>{o.docs[k] === 'received' ? pick(lang, 'Reçu', 'Received') : o.docs[k] ? pick(lang, 'Demandé', 'Asked') : pick(lang, 'Non demandé', 'Not asked')}</Badge></span>
-                    {!o.docs[k] ? tap(url('doc', k, 'asked'), pick(lang, 'Demander', 'Ask'), 'document') : o.docs[k] === 'asked' ? tap(url('doc', k, 'received'), pick(lang, 'Marquer reçu', 'Mark received'), 'document') : tap(url('doc', k, ''), pick(lang, 'Remettre à zéro', 'Reset'), 'document')}</div>)}
+                  {Object.entries(DOCS).map(([k, v]) => <div key={k} style={row}><span style={{ flex: '1 1 200px' }}>{label(lang, v)} <DocBadge lang={lang} state={o.docs[k]} /></span>
+                    {!o.docs[k] ? tap(url('doc', k, 'asked'), pick(lang, 'Demander', 'Ask'), 'document') : o.docs[k] !== 'received' ? tap(url('doc', k, 'received'), pick(lang, 'Marquer reçu', 'Mark received'), 'document') : tap(url('doc', k, ''), pick(lang, 'Remettre à zéro', 'Reset'), 'document')}</div>)}
                   <h3>{pick(lang, 'Sécurité confirmée par la personne', 'Safety confirmed by the person')}</h3>
                   {Object.entries(SAFETY).map(([k, v]) => <div key={k} style={row}><span>{label(lang, v)}</span><Badge tone={o.safety[k] ? 'ok' : 'plain'}>{o.safety[k] ? pick(lang, 'Confirmé', 'Confirmed') : pick(lang, 'Pas encore', 'Not yet')}</Badge></div>)}
                   <RemoveButton screen={stamp} lang={lang} done="integration" url={`/api/staff/onboarding?employee=${encodeURIComponent(o.employeeId)}`} label={pick(lang, 'Fermer l’intégration', 'Close the onboarding')} confirm={pick(lang, `Fermer l’intégration de ${name} ? La liste cochée sera retirée.`, `Close ${name}’s onboarding? The checklist will be removed.`)} />
