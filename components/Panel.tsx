@@ -589,7 +589,7 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       </Card>
       {ctx.can('staff.wages') && <Forecast merchantId={merchantId!} lang={lang} shifts={week} place={chosen(where, here)?.name} />}
       <ShiftPlace lang={lang} stamp={screenStamp(ctx.session)} list={where.list} shifts={all.map((p) => ({ id: p.id, label: `${names.get(p.employeeId) ?? goneName(lang, p.employeeId)} · ${dayLabel(lang, p.date)} ${p.start}${chosen(where, placeOf(where, p)) ? ` · ${chosen(where, placeOf(where, p))!.name}` : ''}` }))} />
-      <WeekTemplates ctx={ctx} offset={offset} roles={[...new Set(team.map((x) => x.role ?? '').filter(Boolean))].map((r): [string, string] => [r, roleName(lang, r)])} />
+      <WeekTemplates ctx={ctx} offset={offset} places={where.list} roles={[...new Set(team.map((x) => x.role ?? '').filter(Boolean))].map((r): [string, string] => [r, roleName(lang, r)])} />
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
         {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" extra={{ forMerchant: screenStamp(ctx.session) }} fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...(e.ok ? e.list : []).map((s) => ({ value: s.id, label: s.name }))] },
