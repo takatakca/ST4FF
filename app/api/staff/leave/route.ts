@@ -1,3 +1,4 @@
+import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { employees } from '@/lib/domain/staff';
 import { oddDate } from '@/lib/domain/date-check';
@@ -9,7 +10,7 @@ import { addLeave, removeLeave } from '@/lib/domain/leave';
 export const dynamic = 'force-dynamic';
 
 // Premium: POST { employeeId, from, to? } and DELETE ?id= — time off entered by a manager (no reason).
-export async function POST(req: Request) {
+export const POST = spoken(async (req: Request) => {
   const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
   if (!isCtx(c)) return c;
   const b = await readJson(req);
@@ -18,12 +19,12 @@ export async function POST(req: Request) {
   if (other) return other;
   const r = await addLeave(c.merchantId, b);
   return r.ok ? ok({ name: (await employees(c.merchantId).then((e) => (e.ok ? e.list : []))).find((x) => x.id === r.leave.employeeId)?.name ?? '', leave: r.leave, past: oddDate(r.leave.to) === 'past', far: oddDate(r.leave.from) === 'far' }) : fail(say(langOf(req), r.error));
-}
+});
 
-export async function DELETE(req: Request) {
+export const DELETE = spoken(async (req: Request) => {
   const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
   if (!isCtx(c)) return c;
   const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
   if (stale) return stale;
   return (await removeLeave(c.merchantId, new URL(req.url).searchParams.get('id') ?? '')) ? ok() : fail(say(langOf(req), 'Not found'), 404);
-}
+});

@@ -1,3 +1,4 @@
+import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { sessionFromRequest } from '@/lib/core/session';
 import { employees } from '@/lib/domain/staff';
@@ -9,13 +10,13 @@ import { listMessages, postMessage, removeMessage } from '@/lib/domain/messages'
 export const dynamic = 'force-dynamic';
 
 // GET: a signed-in person or a team device. POST { text } and DELETE ?id=: a manager or higher (never a device).
-export async function GET(req: Request) {
+export const GET = spoken(async (req: Request) => {
   const c = await requireMerchantOrDevice(req, 'premium', { action: 'staff.read_messages', kind: 'team' });
   if (!isCtx(c)) return c;
   return ok({ messages: await listMessages(c.merchantId) });
-}
+});
 
-export async function POST(req: Request) {
+export const POST = spoken(async (req: Request) => {
   const c = await requireMerchant(req, 'premium', { action: 'staff.post_messages' });
   if (!isCtx(c)) return c;
   const b = await readJson(req);
@@ -28,12 +29,12 @@ export async function POST(req: Request) {
   const author = (roster?.ok ? roster.list.find((e) => e.id === me)?.name : undefined) ?? c.actor;
   const r = await postMessage(c.merchantId, author, b.text);
   return r.ok ? ok({ message: r.message }) : fail(say(langOf(req), r.error));
-}
+});
 
-export async function DELETE(req: Request) {
+export const DELETE = spoken(async (req: Request) => {
   const c = await requireMerchant(req, 'premium', { action: 'staff.post_messages' });
   if (!isCtx(c)) return c;
   const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
   if (stale) return stale;
   return (await removeMessage(c.merchantId, new URL(req.url).searchParams.get('id') ?? '')) ? ok() : fail(say(langOf(req), 'Not found'), 404);
-}
+});

@@ -1,3 +1,4 @@
+import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail } from '@/lib/core/http';
@@ -8,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 // VIP: payroll file (?week=0 last week of the period, ?weeks=1..6, ?format=csv|json). Wages, so staff.wages; every
 // export is logged. Downloaded by a person; nothing is sent to another system.
-export async function GET(req: Request) {
+export const GET = spoken(async (req: Request) => {
   const c = await requireMerchant(req, 'vip', { action: 'staff.wages', audit: 'always' });
   if (!isCtx(c)) return c;
   const other = staleScreen(req, req.headers.get('x-for-merchant'), c.merchantId);
@@ -24,4 +25,4 @@ export async function GET(req: Request) {
   return new Response(json ? JSON.stringify(r.data, null, 2) : payrollCsv(r.data), {
     headers: { 'content-type': `${json ? 'application/json' : 'text/csv'}; charset=utf-8`, 'content-disposition': `attachment; filename="paie-${r.data.from}_${r.data.to}.${json ? 'json' : 'csv'}"`, 'cache-control': 'no-store' },
   });
-}
+});

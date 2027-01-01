@@ -1,3 +1,4 @@
+import { spoken } from '@/lib/domain/spoken';
 import { langOf, say } from '@/lib/domain/errors';
 import { tierAtLeast } from '@/lib/app';
 import { allowed, getPolicy, type AccessPolicy } from '@/lib/core/access';
@@ -12,7 +13,7 @@ export const dynamic = 'force-dynamic';
 const allowedToSeeWages = (role: Role, policy: AccessPolicy) => allowed(policy, role, 'staff.wages');
 
 // GET ?week=0 (this week) | -1 (last week)… → hours, cost and (Premium) labour % of sales.
-export async function GET(req: Request) {
+export const GET = spoken(async (req: Request) => {
   const c = await requireMerchant(req, 'base', { action: 'staff.view' });
   if (!isCtx(c)) return c;
   const offset = Math.max(-52, Math.min(0, Number(new URL(req.url).searchParams.get('week') ?? 0) || 0));
@@ -25,4 +26,4 @@ export async function GET(req: Request) {
   const rows = wages ? r.rows : r.rows.map((x) => ({ ...x, costCents: null, payCents: null }));
   const shifts = tierAtLeast(c.tier, 'premium') && wages ? r.shifts : [];
   return ok({ ...w, ...r, shifts, rows, alerts: vip ? r.alerts : [], days: r.days.map((d) => ({ ...d, costCents: wages ? d.costCents : null, salesCents: tierAtLeast(c.tier, 'premium') && wages ? d.salesCents : null })), costCents: wages ? r.costCents : null, salesCents: tierAtLeast(c.tier, 'premium') && wages ? r.salesCents : null });
-}
+});
