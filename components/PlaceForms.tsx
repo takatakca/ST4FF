@@ -2,7 +2,7 @@
 import { ApiForm } from './ApiForm';
 import { Card, Empty } from './ui';
 import { pick, type Lang } from '@/lib/core/i18n';
-import { goneName } from '@/lib/domain/format';
+import { goneName, plain } from '@/lib/domain/format';
 import { places } from '@/lib/domain/places';
 import { employees } from '@/lib/domain/staff';
 
@@ -19,7 +19,7 @@ export async function PeopleByPlace({ merchantId, lang, stamp }: { merchantId: s
         { name: 'locationId', label: pick(lang, 'Emplacement', 'Location'), type: 'select', options: none(lang, ['Aucun', 'None'], p.list) },
       ]} submit={pick(lang, 'Assigner', 'Assign')} done={pick(lang, 'Assignation enregistrée.', 'Assignment saved.')} />
       {p.list.map((l) => { const who = Object.keys(p.home).filter((id) => p.home[id] === l.id); return (
-        <div key={l.id} style={{ padding: '8px 0', overflowWrap: 'anywhere' }}><strong>{l.name}</strong> <span className="muted small">({who.length})</span><div className="muted small">{who.map(name).join(', ') || pick(lang, 'Personne pour l’instant.', 'Nobody yet.')}</div></div>
+        <div key={l.id} style={{ padding: '8px 0', overflowWrap: 'anywhere' }}><strong>{l.name}</strong> <span className="muted small">({plain(lang, who.length)})</span><div className="muted small">{who.map(name).join(', ') || pick(lang, 'Personne pour l’instant.', 'Nobody yet.')}</div></div>
       ); })}
     </Card>
   );

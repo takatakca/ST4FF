@@ -128,7 +128,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
           {coming.map((s) => <div key={s.id} style={{ padding: '6px 0' }}>{dayLabel(lang, s.date)} · {s.start} → {s.end}{placeName(where, s) && ` · ${placeName(where, s)}`}{pauseLine(s, undefined)}{s.note && <div className="banner banner-info" style={{ marginTop: 4 }}>{pick(lang, 'Note : ', 'Note: ')}{s.note}</div>}</div>)}</>}
       </Card>
       {manager && waiting.length > 0 && (
-        <Card title={pick(lang, 'Arrivées hâtives à approuver', 'Early arrivals to approve')} icon="check" right={<Badge>{waiting.length}</Badge>}>
+        <Card title={pick(lang, 'Arrivées hâtives à approuver', 'Early arrivals to approve')} icon="check" right={<Badge>{plain(lang, waiting.length)}</Badge>}>
           {waiting.map((a) => (
             <div key={a.id} style={row}><div><strong>{name(a.employeeId)}</strong><div className="muted small">{dayLabel(lang, a.date)} · {pick(lang, 'quart de', 'shift at')} {a.start}</div></div>
               <div className="row">

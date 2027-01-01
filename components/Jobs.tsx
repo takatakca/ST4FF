@@ -1,4 +1,5 @@
 // Openings: a manager posts and closes them; the team sees the open ones, as they are shown here in the preview.
+import { plain } from '@/lib/domain/format';
 import { ApiForm } from './ApiForm';
 import { RemoveButton } from './RemoveButton';
 import { Badge, Card, Empty } from './ui';
@@ -26,7 +27,7 @@ export async function Jobs({ ctx }: { ctx: PageCtx }) {
   const row = { display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', alignItems: 'start', padding: '12px 0' } as const;
   return (
     <>
-      <Card title={manager ? pick(lang, 'Aperçu : ce que l’équipe voit', 'Preview: what the team sees') : pick(lang, 'Postes ouverts', 'Open positions')} icon="megaphone" right={<Badge>{open.length}</Badge>} sub={pick(lang, 'Intéressé ? Parlez-en à votre gérant : ST4FF ne prend aucune candidature.', 'Interested? Talk to your manager: ST4FF takes no application.')}>
+      <Card title={manager ? pick(lang, 'Aperçu : ce que l’équipe voit', 'Preview: what the team sees') : pick(lang, 'Postes ouverts', 'Open positions')} icon="megaphone" right={<Badge>{plain(lang, open.length)}</Badge>} sub={pick(lang, 'Intéressé ? Parlez-en à votre gérant : ST4FF ne prend aucune candidature.', 'Interested? Talk to your manager: ST4FF takes no application.')}>
         {open.length === 0 ? <Empty icon="megaphone">{pick(lang, 'Aucun poste ouvert.', 'No open position.')}</Empty> : open.map((j) => <div key={j.id} style={{ padding: '12px 0' }}><Posting lang={lang} j={j} /></div>)}
       </Card>
       {manager && (
@@ -39,7 +40,7 @@ export async function Jobs({ ctx }: { ctx: PageCtx }) {
               { name: 'details', label: pick(lang, 'Détails', 'Details'), type: 'textarea' },
             ]} submit={pick(lang, 'Publier à l’équipe', 'Post to the team')} done={pick(lang, 'Annonce publiée à l’équipe.', 'Posting shown to the team.')} />
           </Card>
-          <Card title={pick(lang, 'Mes annonces', 'My postings')} icon="list" right={<Badge>{all.length}</Badge>}>
+          <Card title={pick(lang, 'Mes annonces', 'My postings')} icon="list" right={<Badge>{plain(lang, all.length)}</Badge>}>
             {all.length === 0 && <Empty icon="list">{pick(lang, 'Aucune annonce.', 'No posting.')}</Empty>}
             {all.map((j) => (
               <div key={j.id} style={row}>

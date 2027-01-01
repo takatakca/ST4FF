@@ -3,7 +3,7 @@ import { Banner, Card, Stat } from './ui';
 import { ApiForm } from './ApiForm';
 import { labourTarget } from '@/lib/domain/targets';
 import { money, pick, type Lang } from '@/lib/core/i18n';
-import { num } from '@/lib/domain/format';
+import { num, plain } from '@/lib/domain/format';
 import { project, usualSales } from '@/lib/domain/forecast';
 import { employees, type Planned } from '@/lib/domain/staff';
 
@@ -18,7 +18,7 @@ export async function Forecast({ merchantId, lang, shifts, place, stamp }: { mer
   const target = await labourTarget(merchantId);
   return (
     <Card title={pick(lang, 'Coût projeté de la semaine', 'Projected cost of the week')} icon="money" sub={pick(lang, 'Heures prévues × taux, au taux simple. Sans temps supplémentaire, primes ni pauses déduites : ce n’est pas la paie.', 'Planned hours × wage, at straight time. No overtime, premium or break deduction: this is not payroll.')}>
-      {p.missing.length > 0 && <Banner tone="warn">{pick(lang, `Coût partiel : ${p.missing.length} employé(s) prévu(s) sans taux.`, `Partial cost: ${p.missing.length} planned employee(s) without a wage.`)} <a href="/app/wages">{pick(lang, 'Entrer les taux', 'Enter the wages')}</a></Banner>}
+      {p.missing.length > 0 && <Banner tone="warn">{pick(lang, `Coût partiel : ${plain(lang, p.missing.length)} employé(s) prévu(s) sans taux.`, `Partial cost: ${plain(lang, p.missing.length)} planned employee(s) without a wage.`)} <a href="/app/wages">{pick(lang, 'Entrer les taux', 'Enter the wages')}</a></Banner>}
       {target > 0 && share !== null && <Banner tone={share > target ? 'warn' : 'info'}>{share > target ? pick(lang, `Au-dessus de votre cible de ${num(lang, target)} % : prévu ${num(lang, share)} %.`, `Over your ${num(lang, target)} % target: ${num(lang, share)} % projected.`) : pick(lang, `Sous votre cible de ${num(lang, target)} %.`, `Within your ${num(lang, target)} % target.`)}</Banner>}
       <div className="grid">
         <Stat label={pick(lang, 'Heures prévues', 'Planned hours')} value={`${num(lang, p.hours)} h`} />

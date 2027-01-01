@@ -1,4 +1,5 @@
 // The app's own guidance: « first steps » while a new store has nothing yet, and a short help folded under each screen.
+import { plain } from '@/lib/domain/format';
 import { pick, type Lang } from '@/lib/core/i18n';
 import { Badge, Card } from './ui';
 
@@ -9,7 +10,7 @@ export function FirstSteps({ lang, steps }: { lang: Lang; steps: Step[] }) {
   if (steps.every((s) => s.done || s.optional)) return null;
   return (
     <div className="no-print">
-      <Card title={pick(lang, 'Premiers pas', 'First steps')} icon="check" right={<Badge>{steps.filter((s) => s.done).length} / {steps.length}</Badge>}>
+      <Card title={pick(lang, 'Premiers pas', 'First steps')} icon="check" right={<Badge>{plain(lang, steps.filter((s) => s.done).length)} / {plain(lang, steps.length)}</Badge>}>
         <ol style={{ margin: 0, paddingLeft: 20 }}>{steps.map((s) => (
           <li key={s.text} style={{ padding: '6px 0' }}>
             <span className={s.done ? 'muted' : undefined}>{s.done ? '✓ ' : ''}{s.text}{s.optional ? pick(lang, ' (facultatif)', ' (optional)') : ''}</span>

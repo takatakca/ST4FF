@@ -2,7 +2,7 @@
 
 // The team device screen: paste the device key once, then the team's messages show and refresh every minute.
 // The key stays on this device only; revoking it in Account → Devices cuts the screen off.
-import { dayLabel } from '@/lib/domain/format';
+import { dayLabel, plain } from '@/lib/domain/format';
 import { useCallback, useEffect, useState, type FormEvent, useRef } from 'react';
 
 interface Msg { id: string; text: string; author: string; at: string; file?: { name: string } }
@@ -97,7 +97,7 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
                   {(() => {
                     const rows = d.shifts.map((s, i) => <p key={i} style={{ fontSize: 20, margin: '4px 0' }}>{s.name}{t(' : ', ': ')}{s.start} → {s.end}{s.place && ` · ${s.place}`}{s.off && <strong> · {t('En congé', 'Time off')}</strong>}</p>);
                     // A long day other than today is folded: the board stays readable from across the room.
-                    return d.shifts.length <= 30 || d.date === new Date().toLocaleDateString('en-CA') ? rows : <details><summary style={{ padding: '10px 0', fontSize: 20, cursor: 'pointer' }}>{t(`${d.shifts.length} quarts`, `${d.shifts.length} shifts`)}</summary>{rows}</details>;
+                    return d.shifts.length <= 30 || d.date === new Date().toLocaleDateString('en-CA') ? rows : <details><summary style={{ padding: '10px 0', fontSize: 20, cursor: 'pointer' }}>{t(`${plain(lang, d.shifts.length)} quarts`, `${plain(lang, d.shifts.length)} shifts`)}</summary>{rows}</details>;
                   })()}
                   {d.off.length > 0 && <p className="muted" style={{ margin: '4px 0' }}>{t('En congé : ', 'Time off: ')}{d.off.join(', ')}</p>}
                 </article>

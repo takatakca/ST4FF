@@ -5,7 +5,7 @@ import { money, pick } from '@/lib/core/i18n';
 import { localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';
 import { say } from '@/lib/domain/errors';
-import { dayLabel, goneName, num, roleName, duration } from '@/lib/domain/format';
+import { dayLabel, goneName, num, roleName, duration, plain } from '@/lib/domain/format';
 import { listLeave } from '@/lib/domain/leave';
 import { listOnboarding, progress } from '@/lib/domain/onboarding';
 import { costOf, LATE_MINUTES, weekRows } from '@/lib/domain/report';
@@ -82,7 +82,7 @@ export async function Report({ ctx, offset, who, location }: { ctx: PageCtx; off
         {rows.length === 0 ? <Empty icon="calendar">{pick(lang, 'Rien de prévu, de pointé ni de congé cette semaine.', 'Nothing planned, punched or off this week.')}</Empty> : rows.map((r) => (
           <div key={r.employeeId} style={{ padding: '10px 0', overflowWrap: 'anywhere' }}>
             <strong>{one ? name(r.employeeId) : <a href={link(offset, r.employeeId)}>{name(r.employeeId)}</a>}</strong>
-            <div className="muted small">{pick(lang, 'Prévu', 'Planned')} {h(r.planned)} ({r.shifts}) · {pick(lang, 'pointé', 'punched')} {h(r.punched)} ({r.punches})
+            <div className="muted small">{pick(lang, 'Prévu', 'Planned')} {h(r.planned)} ({plain(lang, r.shifts)}) · {pick(lang, 'pointé', 'punched')} {h(r.punched)} ({r.punches})
               {showCost && wages.get(r.employeeId) != null ? ` · ${pick(lang, 'coût', 'cost')} ${money(Math.round(r.planned * wages.get(r.employeeId)!), lang)} → ${money(Math.round(r.punched * wages.get(r.employeeId)!), lang)}` : ''}</div>
             {r.late.length > 0 && <div className="small"><Badge tone="warn">{pick(lang, 'Retard', 'Late')}</Badge> {r.late.map((l) => `${dayLabel(lang, l.date)} (${duration(lang, l.minutes)})`).join(', ')}</div>}
             {r.absent.length > 0 && <div className="small"><Badge tone="stop">{pick(lang, 'Absence', 'Absence')}</Badge> {days(r.absent)}</div>}
@@ -110,7 +110,7 @@ export async function Report({ ctx, offset, who, location }: { ctx: PageCtx; off
           })}
         </Card>
       )}
-      <Card title={pick(lang, 'Intégrations en cours', 'Open onboardings')} icon="check" right={<Badge>{open.length}</Badge>} sub={pick(lang, 'État d’aujourd’hui, pas de la semaine affichée.', 'As of today, not of the week shown.')}>
+      <Card title={pick(lang, 'Intégrations en cours', 'Open onboardings')} icon="check" right={<Badge>{plain(lang, open.length)}</Badge>} sub={pick(lang, 'État d’aujourd’hui, pas de la semaine affichée.', 'As of today, not of the week shown.')}>
         {open.length === 0 ? <Empty icon="check">{pick(lang, 'Aucune intégration en cours.', 'No open onboarding.')}</Empty> : open.map((o) => { const p = progress(o); return (
           <div key={o.employeeId} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between', padding: '8px 0' }}><span>{name(o.employeeId)}</span><Badge tone={p.done === p.total ? 'ok' : 'warn'}>{p.done} / {p.total}</Badge></div>
         ); })}

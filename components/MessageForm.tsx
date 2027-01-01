@@ -1,6 +1,7 @@
 'use client';
 
 // A message to the whole team, or to the people ticked.
+import { plain } from '@/lib/domain/format';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Lang } from '@/lib/core/i18n';
@@ -34,7 +35,7 @@ export function MessageForm({ lang, screen, people }: { lang: Lang; screen: stri
     const j = res ? ((await res.json().catch(() => ({}))) as { error?: string }) : {};
     setBusy(false);
     if (!res?.ok) return setSaid({ ok: false, text: j.error ?? t('Pas de réseau, ou serveur injoignable. Rien n’est confirmé.', 'No network, or the server cannot be reached. Nothing is confirmed.') });
-    setSaid({ ok: true, text: to.length ? t(`Message publié pour ${to.length} personne(s).`, `Message posted to ${to.length} person(s).`) : t('Message publié pour toute l’équipe.', 'Message posted to the whole team.') });
+    setSaid({ ok: true, text: to.length ? t(`Message publié pour ${plain(lang, to.length)} personne(s).`, `Message posted to ${plain(lang, to.length)} person(s).`) : t('Message publié pour toute l’équipe.', 'Message posted to the whole team.') });
     attempt.current = ''; setText(''); setTo([]); setFile(null); if (picker.current) picker.current.value = ''; router.refresh();
   }
   return (
@@ -47,7 +48,7 @@ export function MessageForm({ lang, screen, people }: { lang: Lang; screen: stri
         {([['roleLabel', t('Rôle', 'Role')], ['placeLabel', t('Emplacement', 'Location')], ['jobLabel', t('Poste', 'Position')]] as const).flatMap(([field, word]) => [...new Set(people.map((p) => p[field]).filter(Boolean))].map((value) => {
           const ids = people.filter((p) => p[field] === value).map((p) => p.id);
           const all = ids.every((id) => to.includes(id));
-          return <button key={`${field}:${value}`} type="button" className="ghost small" aria-pressed={all} onClick={() => setTo((now) => (all ? now.filter((x) => !ids.includes(x)) : [...new Set([...now, ...ids])]))}>{word} : {value} ({ids.length})</button>;
+          return <button key={`${field}:${value}`} type="button" className="ghost small" aria-pressed={all} onClick={() => setTo((now) => (all ? now.filter((x) => !ids.includes(x)) : [...new Set([...now, ...ids])]))}>{word} : {value} ({plain(lang, ids.length)})</button>;
         }))}
       </div>
       <fieldset style={{ border: 0, padding: 0, margin: '8px 0' }}>
