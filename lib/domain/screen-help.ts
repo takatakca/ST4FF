@@ -17,6 +17,10 @@ export const SCREEN_HELP: Record<string, Line[]> = {
     ['Proposez un de vos quarts à venir à un collègue. Il accepte ou dit non dans ce même écran.', 'Offer one of your upcoming shifts to a colleague. They accept or decline on this same screen.'],
     ['Quand le collègue a accepté, un gérant approuve : l’horaire change seulement à ce moment.', 'Once the colleague accepts, a manager approves: the schedule changes only then.'],
   ],
+  clock: [
+    ['Pointez votre arrivée, vos pauses et votre départ. L’écran montre l’écart avec le quart prévu.', 'Clock in, take breaks and clock out. The screen shows the gap with the planned shift.'],
+    ['Un gérant peut corriger : l’ancienne valeur et son nom sont gardés. La paie reste calculée avec Clover.', 'A manager can correct: the previous value and their name are kept. Payroll is still worked out from Clover.'],
+  ],
   requests: [
     ['Demandez un congé par les dates seulement ; un gérant approuve ou refuse ici.', 'Ask for time off with dates only; a manager approves or refuses here.'],
     ['Indiquez vos jours et heures habituels. L’horaire affiche « Hors disponibilité » sans rien bloquer.', 'Give your usual days and hours. The schedule shows “Outside availability” without blocking anything.'],

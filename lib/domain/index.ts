@@ -23,6 +23,7 @@ export const hooks: AppHooks = {
 export const sections: AppSection[] = [
   // No `view` here: without `staff.view` the screen shows the person's schedule instead (components/Panel.tsx, Week).
   { slug: '', fr: 'Semaine', en: 'Week', icon: 'clock', hintFr: 'La semaine selon votre rôle : heures et coûts de l’équipe, ou l’horaire. Imprimable.', hintEn: 'The week by your role: the team’s hours and costs, or the schedule. Printable.' },
+  { slug: 'clock', fr: 'Pointeuse', en: 'Time clock', icon: 'clock', tier: 'premium', view: 'staff.team_week', hintFr: 'Arrivée, pause, départ, et l’écart avec l’horaire.', hintEn: 'Clock in, break, clock out, and the gap with the schedule.' },
   { slug: 'team', fr: 'Équipe', en: 'Team', icon: 'users', hub: true, hintFr: 'Votre équipe : les écrans que votre rôle ouvre.', hintEn: 'Your team: the screens your role opens.' },
   { slug: 'employees', parent: 'team', fr: 'Employés', en: 'Employees', icon: 'user', view: 'staff.view', hintFr: 'Lus dans Clover : nom et rôle, avec recherche.', hintEn: 'Read from Clover: name and role, with search.' },
   { slug: 'wages', parent: 'team', fr: 'Taux horaires', en: 'Hourly wages', icon: 'money', view: 'staff.wages', hintFr: 'Clover ne garde pas les salaires : entrez-les ici.', hintEn: 'Clover does not keep wages: enter them here.' },
@@ -64,6 +65,8 @@ export const tierFeatures: TierFeatures = {
     ['Modèles de semaine à appliquer en une fois', 'Week templates applied in one step'],
     ['Disponibilités et demandes de congé saisies par l’employé', 'Availability and time off requests entered by the employee'],
     ['Quarts ouverts offerts à l’équipe, approuvés par un gérant', 'Open shifts offered to the team, approved by a manager'],
+    ['Pointeuse : arrivée, pause, départ, correction par un gérant, écart avec l’horaire', 'Time clock: in, break, out, manager correction, gap with the schedule'],
+    ['Notes sur les quarts', 'Notes on shifts'],
     ['Congés notés par le gérant, signalés dans les horaires', 'Time off noted by the manager, flagged in schedules'],
     ['Horaire de la semaine affiché sur un appareil du commerce', 'The week’s schedule shown on a store device'],
   ],
