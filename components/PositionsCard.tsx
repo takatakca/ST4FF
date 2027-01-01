@@ -1,5 +1,5 @@
 // The business's positions and who holds each.
-import { optionName } from '@/lib/domain/option-name';
+import { optionNames } from '@/lib/domain/option-name';
 import { ApiForm } from './ApiForm';
 import { RemoveButton } from './RemoveButton';
 import { Card } from './ui';
@@ -14,7 +14,7 @@ export async function PositionsCard({ merchantId, lang, stamp, people }: { merch
     <Card title={pick(lang, 'Postes', 'Positions')} icon="users" sub={pick(lang, 'Cuisine, service, caisse… Un poste par personne. Il sert aux messages, aux modèles et au rapport ; il ne donne aucun droit.', 'Kitchen, service, cash… One position per person. Used for messages, templates and the report; it grants no right.')}>
       <ApiForm action="/api/staff/positions" lang={lang} extra={{ forMerchant: stamp }} fields={[{ name: 'name', label: pick(lang, 'Nouveau poste', 'New position'), required: true }]} submit={pick(lang, 'Ajouter le poste', 'Add the position')} done={pick(lang, 'Poste ajouté.', 'Position added.')} />
       {p.list.length > 0 && <ApiForm action="/api/staff/positions" lang={lang} extra={{ forMerchant: stamp }} fields={[
-        { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un employé…', 'Choose an employee…') }, ...people.map((e) => ({ value: e.id, label: optionName(e.name) }))] },
+        { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un employé…', 'Choose an employee…') }, ...people.map((e) => ({ value: e.id, label: optionNames(people.map((x) => x.name)).name(e.name) }))] },
         { name: 'positionId', label: pick(lang, 'Poste', 'Position'), type: 'select', options: [{ value: '', label: pick(lang, 'Aucun', 'None') }, ...p.list.map((x) => ({ value: x.id, label: x.name }))] },
       ]} submit={pick(lang, 'Donner le poste', 'Give the position')} done={pick(lang, 'Poste enregistré.', 'Position saved.')} />}
       {p.list.map((x) => { const who = Object.keys(p.of).filter((id) => p.of[id] === x.id); return (

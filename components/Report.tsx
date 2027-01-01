@@ -1,4 +1,4 @@
-import { optionName } from '@/lib/domain/option-name';
+import { optionNames } from '@/lib/domain/option-name';
 import { PrintButton } from './PrintButton';
 import { Retry } from './Retry';
 import { Banner, Card, Empty, Stat } from './ui';
@@ -63,7 +63,7 @@ export async function Report({ ctx, offset, who, location }: { ctx: PageCtx; off
         <input type="hidden" name="week" value={offset} />
         {here && <input type="hidden" name="location" value={here} />}
         <div className="field"><label htmlFor="employee">{pick(lang, 'Employé', 'Employee')}</label>
-          <select id="employee" name="employee" defaultValue={one}><option value="">{pick(lang, 'Toute l’équipe', 'Whole team')}</option>{roster.list.map((e) => <option key={e.id} value={e.id}>{optionName(e.name)}</option>)}</select></div>
+          <select id="employee" name="employee" defaultValue={one}><option value="">{pick(lang, 'Toute l’équipe', 'Whole team')}</option>{roster.list.map((e) => <option key={e.id} value={e.id}>{optionNames(roster.list.map((x) => x.name)).name(e.name)}</option>)}</select></div>
         <button type="submit" className="ghost">{pick(lang, 'Afficher', 'Show')}</button>
       </form>
       <Card title={`${here ? `${chosen(where, here)!.name} · ` : ''}${one ? `${name(one)} · ` : ''}${dayLabel(lang, w.from)} → ${dayLabel(lang, w.to)}`} icon="chart" sub={pick(lang, 'D’après l’horaire et les pointages de ST4FF, au taux simple, sans rien déduire. Ce n’est pas la paie : les heures et le coût de Clover sont à l’écran « Semaine ».', 'From the ST4FF schedule and punches, at straight time, with nothing deducted. This is not payroll: Clover hours and cost are on the “Week” screen.')}>

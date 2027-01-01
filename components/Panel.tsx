@@ -1,4 +1,4 @@
-import { optionName, optionMark, withoutMark } from '@/lib/domain/option-name';
+import { optionNames } from '@/lib/domain/option-name';
 import { pauseLabel } from '@/lib/domain/pause-label';
 import { WeekBound, WEEKS_BACK } from './WeekBound';
 import { PositionsCard } from './PositionsCard';
@@ -333,7 +333,7 @@ async function TimeOff({ ctx }: { ctx: PageCtx }) {
       </Card>
       <Card title={pick(lang, 'Noter un congé', 'Note time off')} icon="plus" sub={pick(lang, 'Aucun motif à inscrire. Pour une seule journée, laissez la fin vide.', 'No reason to enter. For a single day, leave the end empty.')}>
         {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/leave" extra={{ forMerchant: screenStamp(ctx.session) }} lang={lang} fields={[
-          { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...e.list.map((s) => ({ value: s.id, label: optionName(s.name) }))] },
+          { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...e.list.map((s) => ({ value: s.id, label: optionNames(e.list.map((x) => x.name)).name(s.name) }))] },
           { name: 'from', label: pick(lang, 'Début', 'Start'), type: 'date', required: true },
           { name: 'to', label: pick(lang, 'Fin', 'End'), type: 'date' },
         ]} submit={pick(lang, 'Enregistrer', 'Save')} result={pick(lang, 'Congé noté pour {name} : du {leave.from} au {leave.to}.{past? Vérifiez l’année : un congé passé n’apparaît pas dans la liste.|}{far? Vérifiez l’année : c’est dans plus d’un an.|}', 'Time off noted for {name}: {leave.from} to {leave.to}.{past? Check the year: past time off is not listed.|}{far? Check the year: this is more than a year ahead.|}')} />}
@@ -547,7 +547,7 @@ async function Wages({ ctx }: { ctx: PageCtx }) {
       {missing > 0 && <Banner tone="warn">{pick(lang, `${missing} employé(s) sans taux : leur coût ne compte pas encore.`, `${missing} employee(s) without a wage: their cost does not count yet.`)}</Banner>}
       <Card title={pick(lang, 'Changer un taux', 'Change a wage')} icon="money" sub={pick(lang, 'Gardé dans ST4FF seulement ; vu par les rôles autorisés.', 'Kept in ST4FF only; seen by the allowed roles.')}>
         {e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/wages" extra={{ forMerchant: screenStamp(ctx.session) }} method="PUT" fields={[
-          { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...e.list.map((s) => ({ value: s.id, label: `${optionName(s.name)}${s.wageCents !== null ? ` (${money(s.wageCents, lang)})` : ''}` }))] },
+          { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...e.list.map((s) => ({ value: s.id, label: `${optionNames(e.list.map((x) => x.name)).name(s.name)}${s.wageCents !== null ? ` (${money(s.wageCents, lang)})` : ''}` }))] },
           { name: 'wageCents', label: pick(lang, 'Taux ($/h)', 'Wage ($/h)'), type: 'money', required: true },
         ]} submit={pick(lang, 'Enregistrer', 'Save')}  lang={lang} result={pick(lang, 'Taux enregistré pour {name} : {wageCents|money} l’heure.', 'Wage saved for {name}: {wageCents|money} an hour.')} />}
       </Card>
@@ -560,6 +560,7 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
   const w = weekOf(localDate(), offset);
   const [e, list, leave, availability] = await Promise.all([employees(merchantId!), listPlanned(merchantId!, w.from, w.to), listLeave(merchantId!), listAvailability(merchantId!)]);
   const names = new Map((e.ok ? e.list : []).map((x) => [x.id, x.name]));
+  const named = optionNames(names.values());
   const all = list.filter((p) => p.date >= w.from && p.date <= w.to).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
   const where = tierAtLeast(ctx.tier, 'vip') ? await places(merchantId!) : { list: [], home: {} };
   const here = chosen(where, param(query, 'location'))?.id ?? '';
@@ -598,7 +599,7 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       <Card title={pick(lang, 'Copier la semaine précédente', 'Copy the previous week')} icon="repeat" sub={pick(lang, `Semaine visée : ${dayLabel(lang, w.from)} · les quarts identiques ne sont pas doublés.`, `Target week: ${dayLabel(lang, w.from)} · identical shifts are not doubled.`)}>
         <ApiForm action="/api/staff/schedule" fields={[]} extra={{ forMerchant: screenStamp(ctx.session), copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s), {onLeave} pendant un congé.', '{added} shift(s) copied, {skipped} skipped, {onLeave} during time off.')} lang={lang} />
       </Card>
-      <ShiftNotes hours={await reminderHours(merchantId!)} lang={lang} stamp={screenStamp(ctx.session)} shifts={week.map((p) => ({ id: p.id, label: `${optionMark(names.get(p.employeeId) ?? '')}${dayLabel(lang, p.date)} ${p.start} · ${withoutMark(names.get(p.employeeId) ?? goneName(lang, p.employeeId))}`, note: p.note }))} />
+      <ShiftNotes hours={await reminderHours(merchantId!)} lang={lang} stamp={screenStamp(ctx.session)} shifts={week.map((p) => ({ id: p.id, label: named.line(names.get(p.employeeId) ?? goneName(lang, p.employeeId), `${dayLabel(lang, p.date)} ${p.start}`), note: p.note }))} />
       {noBreak.length > 0 && <Banner tone="warn">{pick(lang, `${plain(lang, noBreak.length)} quart(s) de plus de ${plain(lang, rules.breakAfterHours)} h sans pause planifiée : `, `${plain(lang, noBreak.length)} shift(s) over ${plain(lang, rules.breakAfterHours)} h with no planned break: `)}{noBreak.slice(0, 5).map((p) => `${names.get(p.employeeId) ?? goneName(lang, p.employeeId)} (${dayLabel(lang, p.date)})`).join(', ')}{noBreak.length > 5 ? '…' : ''}. {pick(lang, 'Repère à vérifier, pas un avis juridique.', 'A reference to check, not legal advice.')}</Banner>}
       {over.length > 0 && <Banner tone="warn">{pick(lang, `Plus de ${plain(lang, rules.weekHours)} h prévues cette semaine (seuil réglé aux alertes) : `, `More than ${plain(lang, rules.weekHours)} h planned this week (threshold set in alerts): `)}{over.map(([id, h]) => `${names.get(id) ?? goneName(lang, id)} (${num(lang, h)} h)`).join(', ')}.</Banner>}
       <Card title={pick(lang, 'Tableau de la semaine', 'Week board')} icon="calendar" sub={pick(lang, 'Glissez un quart vers un autre jour ou une autre personne, ou touchez « Déplacer ».', 'Drag a shift to another day or person, or tap “Move”.')}>
@@ -606,11 +607,11 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       </Card>
       {ctx.can('staff.wages') && <Forecast merchantId={merchantId!} lang={lang} shifts={week} place={chosen(where, here)?.name} stamp={screenStamp(ctx.session)} />}
       <PublishCard lang={lang} stamp={screenStamp(ctx.session)} manual={await manualPublish(merchantId!)} week={w.from} drafts={all.filter((p) => p.draft).length} />
-      <ShiftPlace lang={lang} stamp={screenStamp(ctx.session)} list={where.list} shifts={all.map((p) => ({ id: p.id, label: `${optionMark(names.get(p.employeeId) ?? '')}${dayLabel(lang, p.date)} ${p.start} · ${withoutMark(names.get(p.employeeId) ?? goneName(lang, p.employeeId))}${chosen(where, placeOf(where, p)) ? ` · ${chosen(where, placeOf(where, p))!.name}` : ''}` }))} />
+      <ShiftPlace lang={lang} stamp={screenStamp(ctx.session)} list={where.list} shifts={all.map((p) => ({ id: p.id, label: `${named.line(names.get(p.employeeId) ?? goneName(lang, p.employeeId), `${dayLabel(lang, p.date)} ${p.start}`)}${chosen(where, placeOf(where, p)) ? ` · ${chosen(where, placeOf(where, p))!.name}` : ''}` }))} />
       <WeekTemplates ctx={ctx} offset={offset} positions={(await positions(merchantId!)).list} places={where.list} roles={[...new Set(team.map((x) => x.role ?? '').filter(Boolean))].map((r): [string, string] => [r, roleName(lang, r)])} />
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
         {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" extra={{ forMerchant: screenStamp(ctx.session) }} fields={[
-          { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...(e.ok ? e.list : []).map((s) => ({ value: s.id, label: optionName(s.name) }))] },
+          { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...(e.ok ? e.list : []).map((s) => ({ value: s.id, label: optionNames((e.ok ? e.list : []).map((x) => x.name)).name(s.name) }))] },
           { name: 'date', label: 'Date', type: 'date', required: true },
           { name: 'start', label: pick(lang, 'Début (HH:MM)', 'Start (HH:MM)'), required: true, placeholder: '11:00' },
           { name: 'end', label: pick(lang, 'Fin (HH:MM)', 'End (HH:MM)'), required: true, placeholder: '19:00' },
