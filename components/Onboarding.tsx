@@ -1,5 +1,5 @@
 // One's own first days, and for a manager every open onboarding.
-import { optionName } from '@/lib/domain/option-name';
+import { optionNames } from '@/lib/domain/option-name';
 import { ApiForm } from './ApiForm';
 import { RemoveButton } from './RemoveButton';
 import { Retry } from './Retry';
@@ -54,7 +54,7 @@ export async function Onboarding({ ctx }: { ctx: PageCtx }) {
       {manager && (
         <>
           <Card title={pick(lang, 'Nouvel employé', 'New employee')} icon="plus" sub={pick(lang, 'Ajoutez d’abord la personne dans Clover, puis ouvrez son intégration. Rien n’est envoyé à la personne.', 'Add the person in Clover first, then open their onboarding. Nothing is sent to them.')}>
-            <ApiForm action="/api/staff/onboarding" lang={lang} extra={{ forMerchant: stamp }} fields={[{ name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un employé…', 'Choose an employee…') }, ...[...names].filter(([k]) => !all.some((o) => o.employeeId === k)).map(([value, name]) => ({ value, label: optionName(name) }))] }]}
+            <ApiForm action="/api/staff/onboarding" lang={lang} extra={{ forMerchant: stamp }} fields={[{ name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un employé…', 'Choose an employee…') }, ...[...names].filter(([k]) => !all.some((o) => o.employeeId === k)).map(([value, name]) => ({ value, label: optionNames(names.values()).name(name) }))] }]}
               submit={pick(lang, 'Ouvrir l’intégration', 'Open the onboarding')} done={pick(lang, 'Intégration ouverte.', 'Onboarding opened.')} />
           </Card>
           {all.length === 0 && <Card title={pick(lang, 'Intégrations en cours', 'Open onboardings')} icon="users"><Empty icon="users">{pick(lang, 'Aucune intégration ouverte.', 'No open onboarding.')}</Empty></Card>}

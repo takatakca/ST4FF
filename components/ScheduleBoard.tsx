@@ -2,7 +2,7 @@
 
 // The week as a grid: drag a shift to another day or person. « Move » does the same with two lists, for touch screens
 // and keyboards.
-import { optionName } from '@/lib/domain/option-name';
+import { optionNames } from '@/lib/domain/option-name';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Lang } from '@/lib/core/i18n';
@@ -49,7 +49,7 @@ export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { l
       {moving && (
         <form className="row" style={{ alignItems: 'end', marginBottom: 10 }} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void move(moving.id, String(f.get('date')), String(f.get('employeeId'))); }}>
           <div className="field"><label htmlFor="mv-date">{t(`Déplacer ${moving.start} → ${moving.end} au`, `Move ${moving.start} → ${moving.end} to`)}</label><select ref={list} id="mv-date" name="date" defaultValue={moving.date}>{days.map((d) => <option key={d.date} value={d.date}>{d.label}</option>)}</select></div>
-          <div className="field"><label htmlFor="mv-who">{t('Pour', 'For')}</label><select id="mv-who" name="employeeId" defaultValue={moving.employeeId}>{people.map((p) => <option key={p.id} value={p.id}>{optionName(p.name)}</option>)}</select></div>
+          <div className="field"><label htmlFor="mv-who">{t('Pour', 'For')}</label><select id="mv-who" name="employeeId" defaultValue={moving.employeeId}>{people.map((p) => <option key={p.id} value={p.id}>{optionNames(people.map((x) => x.name)).name(p.name)}</option>)}</select></div>
           <button type="submit" disabled={busy}>{t('Confirmer', 'Confirm')}</button>
           <button type="button" className="ghost" onClick={close}>{t('Laisser là', 'Leave it')}</button>
         </form>

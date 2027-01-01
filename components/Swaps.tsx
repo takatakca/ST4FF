@@ -1,5 +1,5 @@
 // Shift swaps (own shifts, requests received, manager decisions) and week templates.
-import { optionName } from '@/lib/domain/option-name';
+import { optionNames } from '@/lib/domain/option-name';
 import { pauseLabel } from '@/lib/domain/pause-label';
 import { tierAtLeast } from '@/lib/app';
 import { NO_PLACES, placeName, places } from '@/lib/domain/places';
@@ -87,7 +87,7 @@ export async function Swaps({ ctx }: { ctx: PageCtx }) {
         {(
           <ApiForm action="/api/staff/swaps" lang={lang} extra={{ forMerchant: stamp }} fields={[
             { name: 'shiftId', label: pick(lang, 'Mon quart', 'My shift'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un quart…', 'Choose a shift…') }, ...mine.map((p) => ({ value: p.id, label: when(p) }))] },
-            { name: 'to', label: pick(lang, 'Collègue', 'Colleague'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un collègue…', 'Choose a colleague…') }, ...roster.list.filter((e) => e.id !== me).map((e) => ({ value: e.id, label: optionName(e.name) }))] },
+            { name: 'to', label: pick(lang, 'Collègue', 'Colleague'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un collègue…', 'Choose a colleague…') }, ...roster.list.filter((e) => e.id !== me).map((e) => ({ value: e.id, label: optionNames(roster.list.map((x) => x.name)).name(e.name) }))] },
           ]} submit={pick(lang, 'Proposer', 'Offer')} done={pick(lang, 'Demande envoyée. Votre collègue la voit dans cet écran.', 'Request sent. Your colleague sees it on this screen.')} />
         )}
       </Card>

@@ -1,6 +1,6 @@
 // The time clock: one's own arrival, break and departure; for a manager, who is there, the gap with the plan and
 // corrections.
-import { optionName, optionMark, withoutMark } from '@/lib/domain/option-name';
+import { optionNames } from '@/lib/domain/option-name';
 import { tierAtLeast } from '@/lib/app';
 import { ApiForm } from './ApiForm';
 import { RemoveButton } from './RemoveButton';
@@ -44,6 +44,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const [rules, early] = await Promise.all([clockRules(mid), me ? tooEarly(mid, me, now) : null]);
   const [punches, planned, roster] = await Promise.all([listPunches(mid), listPlanned(mid, dayBefore(shown < today ? shown : today), move(8) > today ? move(8) : today), manager ? employees(mid) : null]);
   const names = new Map((roster?.ok ? roster.list : []).map((e) => [e.id, e.name]));
+  const named = optionNames(names.values());
   const name = (id: string) => names.get(id) ?? goneName(lang, id);
   const time = (ms: number) => new Date(ms).toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA', { hour: '2-digit', minute: '2-digit', timeZone: appTimeZone() });
     // In the dropdown, English uses the 24-hour clock like the shifts do: « 08:00 a.m. → 04:00 p.m. » does not fit a phone.
@@ -165,8 +166,8 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
       {manager && (
         <Card title={pick(lang, 'Corriger ou ajouter un pointage', 'Correct or add a punch')} icon="repeat" sub={pick(lang, 'L’ancienne valeur et votre nom sont gardés. Une fin avant le début compte le lendemain. Nouveau pointage sans départ : la personne est encore là. Une pause saisie ici remplace les pauses pointées.', 'The previous value and your name are kept. An end before the start counts as the next day. A new punch without departure: the person is still here. A break typed here replaces the punched breaks.')}>
           <ApiForm action="/api/staff/clock/correct" lang={lang} extra={{ forMerchant: stamp, date: shown }} fields={[
-            { name: 'punch', label: pick(lang, 'Pointage à corriger', 'Punch to correct'), type: 'select', options: [{ value: '', label: pick(lang, 'Nouveau pointage', 'New punch') }, ...dayPunches.map((p) => ({ value: p.id, label: `${optionMark(name(p.employeeId))}${short(p.in)} → ${p.out === null ? '…' : short(p.out)} · ${withoutMark(name(p.employeeId))}` }))] },
-            { name: 'employeeId', label: pick(lang, 'Employé (nouveau pointage)', 'Employee (new punch)'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un employé…', 'Choose an employee…') }, ...(roster?.ok ? roster.list : []).map((e) => ({ value: e.id, label: optionName(e.name) }))] },
+            { name: 'punch', label: pick(lang, 'Pointage à corriger', 'Punch to correct'), type: 'select', options: [{ value: '', label: pick(lang, 'Nouveau pointage', 'New punch') }, ...dayPunches.map((p) => ({ value: p.id, label: named.line(name(p.employeeId), `${short(p.in)} → ${p.out === null ? '…' : short(p.out)}`) }))] },
+            { name: 'employeeId', label: pick(lang, 'Employé (nouveau pointage)', 'Employee (new punch)'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un employé…', 'Choose an employee…') }, ...(roster?.ok ? roster.list : []).map((e) => ({ value: e.id, label: named.name(e.name) }))] },
             { name: 'in', label: pick(lang, 'Arrivée (HH:MM)', 'Arrival (HH:MM)'), required: true, placeholder: '09:00' },
             { name: 'out', label: pick(lang, 'Départ (HH:MM, vide : inchangé)', 'Departure (HH:MM, empty: unchanged)'), placeholder: '17:00' },
             { name: 'breakFrom', label: pick(lang, 'Pause de', 'Break from'), placeholder: '12:00' },

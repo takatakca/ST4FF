@@ -1,3 +1,4 @@
+- 2027-01-01 | PERSO (Claude cloud) | claude/noms-proches-20270101 → PR brouillon | code écrit ; tests à Taktak | listes : repère court pour les noms qui commencent pareil ; numéro des employés retirés remis (perdu en #92)
 - 2027-01-01 | PERSO (Claude cloud) | claude/homonymes-lisibles-20270101 → PR brouillon | code écrit ; tests à Taktak | listes déroulantes : le numéro des homonymes en tête ; pointages en heures sur 24 en anglais
 - 2027-01-01 | PERSO (Claude cloud) | claude/choix-heure-visible-20270101 → PR brouillon | code écrit ; tests à Taktak | listes de quarts et de pointages : date et heure avant le nom, visibles à 320 px
 - 2027-01-01 | PERSO (Claude cloud) | claude/badges-une-ligne-20270101 → PR brouillon | code écrit ; tests à Taktak | compteurs et badges sur une ligne au téléphone ; kit non modifié
