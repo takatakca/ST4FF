@@ -8,9 +8,11 @@ import { getRules } from './rules';
 import { queue } from './outbox';
 import type { Alert } from './staff';
 
-export type Kind = Alert['kind'] | 'employee';
+export type Kind = Alert['kind'] | 'employee' | 'reminder';
 export interface Entry { id: string; kind: Kind; employeeId: string; date: string; minutes: number | null; change: string | null; seenAt: string | null; at: string }
-export type Watch = Record<Kind, boolean>;
+// Reminders only pass through the outbox: they are not an alert one can switch off here.
+export type Watched = Exclude<Kind, 'reminder'>;
+export type Watch = Record<Watched, boolean>;
 
 export const JOURNAL = 'alert_log';
 export const KEEP_DAYS = 90;
@@ -23,7 +25,7 @@ export async function getWatch(mid: string): Promise<Watch> {
 
 export async function saveWatch(mid: string, input: Record<string, unknown>): Promise<Watch> {
   const next = await getWatch(mid);
-  for (const k of Object.keys(DEFAULT_WATCH) as Kind[]) if (input[k] === '0' || input[k] === '1') next[k] = input[k] === '1';
+  for (const k of Object.keys(DEFAULT_WATCH) as Watched[]) if (input[k] === '0' || input[k] === '1') next[k] = input[k] === '1';
   await getStore().setKv(watchKey(mid), next);
   return next;
 }

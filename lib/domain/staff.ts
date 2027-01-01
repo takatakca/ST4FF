@@ -20,7 +20,7 @@ export interface Employee { id: string; name: string; role: string | null; wageC
 export interface ShiftRow { employeeId: string; name: string; role: string | null; hours: number; shifts: number; open: boolean; longOpen: boolean; costCents: number | null; plannedHours: number; regularHours: number; overtimeHours: number; payCents: number | null }
 export interface DayRow { date: string; hours: number; costCents: number | null; salesCents: number | null; missingWages: number }
 export interface Alert { kind: 'open' | 'late' | 'break'; employeeId: string; name: string; date: string; minutes: number }
-export interface Planned { id: string; employeeId: string; date: string; start: string; end: string; note?: string }
+export interface Planned { id: string; employeeId: string; date: string; start: string; end: string; note?: string; pause?: { from: string; minutes: number } }
 export const WAGES = 'wages';
 export const PLANNED = 'planned';
 
@@ -220,8 +220,10 @@ export async function copyWeek(mid: string, from: string): Promise<{ ok: true; a
   for (const p of all.filter((x) => x.date >= prev.from && x.date <= prev.to)) {
     const d = new Date(`${p.date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 7);
     const next = { ...p, date: d.toISOString().slice(0, 10) };
+    // The break travels with the shift; the note is about that day only.
     if (existing.has(same(next))) { skipped++; continue; }
     const r = await planShift(mid, next); // same checks as a shift typed by hand (active employee, length)
+    if (r.ok && p.pause) await getStore().put(PLANNED, r.planned.id, mid, { ...r.planned, pause: p.pause }, new Date(`${r.planned.date}T12:00:00Z`).toISOString());
     if (r.ok) { added++; if (onLeave(leave, r.planned.employeeId, r.planned.date)) warned++; } else skipped++;
   }
   return { ok: true, added, skipped, onLeave: warned };

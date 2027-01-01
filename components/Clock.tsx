@@ -8,7 +8,9 @@ import { appTimeZone, localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';
 import { dayLabel, duration, goneName } from '@/lib/domain/format';
 import { screenStamp } from '@/lib/domain/same-business';
-import { employees, listPlanned } from '@/lib/domain/staff';
+import { employees, listPlanned, type Planned } from '@/lib/domain/staff';
+import { pauseGap } from '@/lib/domain/planned-pause';
+import { reminderHours, soon } from '@/lib/domain/reminders';
 import { breakMinutes, gap, listPunches, onBreak, presentMinutes, startsAt, type Punch } from '@/lib/domain/timeclock';
 
 const row = { display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '12px 0' } as const;
@@ -30,6 +32,20 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const time = (ms: number) => new Date(ms).toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA', { hour: '2-digit', minute: '2-digit', timeZone: appTimeZone() });
   const open = punches.filter((p) => p.employeeId === me && p.out === null).pop();
   const mine = punches.filter((p) => p.employeeId === me && (p.date === today || p.out === null));
+  const myNext = soon(planned.filter((s) => s.employeeId === me && !punches.some((p) => p.employeeId === me && p.out === null)), await reminderHours(mid), now)[0];
+  const pauseLine = (s: Planned, punch: Punch | undefined) => {
+    const g = pauseGap(s, punch, now);
+    if (!g) return null;
+    return (
+      <div className={g.missed ? 'small' : 'muted small'}>
+        {pick(lang, 'Pause prévue', 'Planned break')} {g.planned.from} ({g.planned.minutes} min)
+        {g.startedAt !== null && ` · ${pick(lang, 'prise à', 'taken at')} ${time(g.startedAt)}, ${g.taken} min`}
+        {g.late !== null && Math.abs(g.late) > 0 && ` (${duration(lang, Math.abs(g.late))} ${g.late > 0 ? pick(lang, 'après', 'after') : pick(lang, 'avant', 'before')})`}
+        {g.missed && <> <Badge tone="warn">{pick(lang, 'Aucune pause pointée', 'No break punched')}</Badge></>}
+      </div>
+    );
+  };
+  const shiftOf = (p: Punch) => gap(p, planned)?.shift;
   const coming = planned.filter((s) => s.employeeId === me && s.date >= today).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`)).slice(0, 3);
   const dayPunches = punches.filter((p) => p.date === shown);
   const absent = planned.filter((s) => s.date === shown && startsAt(s) < now && !dayPunches.some((p) => p.employeeId === s.employeeId));
@@ -47,12 +63,14 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
       <div>{time(p.in)} → {p.out === null ? <Badge tone={onBreak(p) ? 'warn' : 'ok'}>{onBreak(p) ? pick(lang, 'En pause', 'On break') : pick(lang, 'Présent', 'In')}</Badge> : time(p.out)}</div>
       <div className="muted small">{pick(lang, 'Présence', 'Present')} {duration(lang, presentMinutes(p, now))}{breakMinutes(p, now) > 0 ? ` · ${pick(lang, 'dont pause', 'including break')} ${duration(lang, breakMinutes(p, now))}` : ''}</div>
       <div className="muted small">{gapText(p)}</div>
+      {shiftOf(p) && pauseLine(shiftOf(p)!, p)}
       {p.history.length > 0 && <div className="muted small">{pick(lang, 'Corrigé par', 'Corrected by')} {p.history[p.history.length - 1].by}</div>}
     </>
   );
   return (
     <>
       <Banner tone="info">{pick(lang, 'Pointages tenus par ST4FF. Les heures, les coûts et l’export de paie restent calculés à partir des pointages de Clover.', 'Punches kept by ST4FF. Hours, costs and the payroll export are still worked out from Clover clock-ins.')}</Banner>
+      {myNext && <Banner tone="warn">{pick(lang, `Rappel : votre quart commence dans ${duration(lang, myNext.minutes)} (${dayLabel(lang, myNext.shift.date)}, ${myNext.shift.start}).`, `Reminder: your shift starts in ${duration(lang, myNext.minutes)} (${dayLabel(lang, myNext.shift.date)}, ${myNext.shift.start}).`)}</Banner>}
       <Card title={pick(lang, 'Mon pointage', 'My clock')} icon="clock" sub={!open ? pick(lang, 'Vous n’êtes pas pointé.', 'You are not clocked in.') : onBreak(open) ? pick(lang, 'En pause.', 'On a break.') : pick(lang, `Pointé depuis ${time(open.in)}.`, `Clocked in since ${time(open.in)}.`)}>
         {me ? (
           <div className="row" style={{ gap: 12 }}>
@@ -64,7 +82,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
         ) : <p className="muted">{pick(lang, 'Clover n’a pas dit quel employé vous êtes : ouvrez l’application depuis Clover.', 'Clover did not say which employee you are: open the app from Clover.')}</p>}
         {mine.map((p) => <div key={p.id} style={{ padding: '10px 0' }}>{line(p)}</div>)}
         {coming.length > 0 && <><h3 style={{ marginBottom: 4 }}>{pick(lang, 'Mes prochains quarts', 'My next shifts')}</h3>
-          {coming.map((s) => <div key={s.id} style={{ padding: '6px 0' }}>{dayLabel(lang, s.date)} · {s.start} → {s.end}{s.note && <div className="banner banner-info" style={{ marginTop: 4 }}>{pick(lang, 'Note : ', 'Note: ')}{s.note}</div>}</div>)}</>}
+          {coming.map((s) => <div key={s.id} style={{ padding: '6px 0' }}>{dayLabel(lang, s.date)} · {s.start} → {s.end}{pauseLine(s, undefined)}{s.note && <div className="banner banner-info" style={{ marginTop: 4 }}>{pick(lang, 'Note : ', 'Note: ')}{s.note}</div>}</div>)}</>}
       </Card>
       {manager && (
         <Card title={pick(lang, `Pointages du ${dayLabel(lang, shown)}`, `Punches of ${dayLabel(lang, shown)}`)} icon="users" right={<Badge>{dayPunches.filter((p) => p.out === null).length} {pick(lang, 'présent(s)', 'in')}</Badge>}>
@@ -91,14 +109,30 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
 }
 
 /** Notes on the shifts of the week on screen (schedule screen). */
-export function ShiftNotes({ lang, stamp, shifts }: { lang: Lang; stamp: string; shifts: Array<{ id: string; label: string; note?: string }> }) {
-  if (!shifts.length) return null;
+export function ShiftNotes({ lang, stamp, shifts, hours }: { lang: Lang; stamp: string; shifts: Array<{ id: string; label: string; note?: string }>; hours: number }) {
+  const remind = (
+    <Card title={pick(lang, 'Rappel avant un quart', 'Reminder before a shift')} icon="megaphone" sub={pick(lang, 'Affiché à la personne sur la pointeuse et son accueil. Aucun courriel ni texto n’est envoyé. 0 : aucun rappel.', 'Shown to the person on the time clock and home screens. No e-mail or text message is sent. 0: no reminder.')}>
+      <ApiForm action="/api/staff/reminders" lang={lang} extra={{ forMerchant: stamp }} fields={[{ name: 'hours', label: pick(lang, 'Heures avant le début (0 à 72)', 'Hours before the start (0 to 72)'), required: true, defaultValue: String(hours) }]} submit={pick(lang, 'Enregistrer le délai', 'Save the delay')} done={pick(lang, 'Délai enregistré.', 'Delay saved.')} />
+    </Card>
+  );
+  if (!shifts.length) return remind;
+  const options = [{ value: '', label: pick(lang, 'Choisir un quart…', 'Choose a shift…') }, ...shifts.map((s) => ({ value: s.id, label: s.label }))];
   return (
+    <>
+    {remind}
+    <Card title={pick(lang, 'Pause prévue', 'Planned break')} icon="clock" sub={pick(lang, 'Comparée à la pause pointée. Rien n’est déduit. Champs vides : retirer la pause.', 'Compared with the punched break. Nothing is deducted. Empty fields: remove the break.')}>
+      <ApiForm action="/api/staff/schedule/pause" lang={lang} extra={{ forMerchant: stamp }} fields={[
+        { name: 'shiftId', label: pick(lang, 'Quart', 'Shift'), type: 'select', options },
+        { name: 'from', label: pick(lang, 'Début de la pause (HH:MM)', 'Break start (HH:MM)'), placeholder: '12:00' },
+        { name: 'minutes', label: pick(lang, 'Durée (minutes)', 'Length (minutes)'), placeholder: '30' },
+      ]} submit={pick(lang, 'Enregistrer la pause', 'Save the break')} done={pick(lang, 'Pause enregistrée.', 'Break saved.')} />
+    </Card>
     <Card title={pick(lang, 'Notes de quart', 'Shift notes')} icon="chat" sub={pick(lang, 'Une consigne courte, lue par la personne sur la pointeuse. Aucun motif ni renseignement personnel.', 'A short instruction, read by the person on the time clock. No reason or personal information.')}>
       <ApiForm action="/api/staff/schedule/note" lang={lang} extra={{ forMerchant: stamp }} fields={[
-        { name: 'shiftId', label: pick(lang, 'Quart', 'Shift'), type: 'select', options: [{ value: '', label: pick(lang, 'Choisir un quart…', 'Choose a shift…') }, ...shifts.map((s) => ({ value: s.id, label: s.label }))] },
+        { name: 'shiftId', label: pick(lang, 'Quart', 'Shift'), type: 'select', options },
         { name: 'note', label: pick(lang, 'Note (vide pour la retirer)', 'Note (empty to remove it)') },
       ]} submit={pick(lang, 'Enregistrer la note', 'Save the note')} done={pick(lang, 'Note enregistrée.', 'Note saved.')} />
     </Card>
+    </>
   );
 }

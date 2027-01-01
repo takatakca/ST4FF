@@ -1,3 +1,6 @@
+import { MessageForm } from './MessageForm';
+import { forPerson, listReads } from '@/lib/domain/message-reads';
+import { reminderHours, soon } from '@/lib/domain/reminders';
 import { ShiftNotes, TimeClock } from './Clock';
 import { OpenShifts, Requests } from './Requests';
 import { listAvailability, outside } from '@/lib/domain/availability';
@@ -66,6 +69,7 @@ const REMOVED: Record<string, [string, string]> = {
   clock_break: ['Pause commencée.', 'Break started.'],
   clock_resume: ['Pause terminée.', 'Break ended.'],
   clock_out: ['Départ pointé.', 'Clocked out.'],
+  lu: ['Lecture notée : l’expéditeur la voit.', 'Noted as read: the sender sees it.'],
   pris: ['Demande envoyée. Un gérant doit approuver.', 'Request sent. A manager has to approve.'],
   verifie: ['Vérification faite.', 'Check done.'],
   vue: ['Alerte marquée vue.', 'Alert marked as seen.'],
@@ -142,12 +146,23 @@ async function MyWeek({ ctx }: { ctx: PageCtx }) {
             {d.off.length > 0 && <div className="muted small">{pick(lang, 'En congé : ', 'Time off: ')}{d.off.join(', ')}</div>}</td></tr>)}</tbody></table></div>
         )}
       </Card>
+      <NextShift ctx={ctx} />
       <p><a className="btn" href="/app/clock">{pick(lang, 'Pointeuse', 'Time clock')}</a></p>
       <p><a className="btn" href="/app/swaps">{pick(lang, 'Quarts ouverts et échanges', 'Open shifts and swaps')}</a></p>
       <p><a className="btn ghost" href="/app/requests">{pick(lang, 'Mes disponibilités et congés', 'My availability and time off')}</a></p>
       {ctx.can('staff.read_messages') && <p><a className="btn" href="/app/messages">{pick(lang, 'Voir les messages d’équipe', 'See team messages')}</a></p>}
     </>
   );
+}
+
+async function NextShift({ ctx }: { ctx: PageCtx }) {
+  const me = ctx.session?.employeeId;
+  if (!me) return null;
+  const today = localDate();
+  const next = soon((await listPlanned(ctx.merchantId!, today, weekOf(today, 1).to)).filter((s) => s.employeeId === me), await reminderHours(ctx.merchantId!))[0];
+  if (!next) return null;
+  const { lang } = ctx;
+  return <Banner tone="warn">{pick(lang, `Rappel : votre quart commence dans ${duration(lang, next.minutes)} (${dayLabel(lang, next.shift.date)}, ${next.shift.start}).`, `Reminder: your shift starts in ${duration(lang, next.minutes)} (${dayLabel(lang, next.shift.date)}, ${next.shift.start}).`)}</Banner>;
 }
 
 /** While Clover is read again, the hours read a few minutes ago stay on screen, dated. */
@@ -229,23 +244,28 @@ async function WeekRead({ ctx, offset }: { ctx: PageCtx; offset: number }) {
 
 async function Messages({ ctx, query }: { ctx: PageCtx; query?: Query }) {
   const { lang, merchantId } = ctx;
-  const all = await listMessages(merchantId!, 10_000);
+  const canPost = ctx.can('staff.post_messages');
+  const me = ctx.session?.employeeId ?? '';
+  const [every, reads, team] = await Promise.all([listMessages(merchantId!, 10_000), listReads(merchantId!), canPost ? employees(merchantId!) : null]);
+  // Whoever writes sees everything; the others see the team's messages and their own.
+  const all = canPost ? every : every.filter((m) => forPerson(m, me));
+  const people = team?.ok ? team.list : [];
+  const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? goneName(lang, id);
   const q = param(query, 'q');
   const found = all.filter((m) => matches(q, m.text, m.author));
   const list = found.slice(0, 50);
-  const canPost = ctx.can('staff.post_messages');
   return (
     <>
       {canPost && (
         <Card title={pick(lang, 'Écrire à l’équipe', 'Write to the team')} icon="chat" sub={pick(lang, 'Gardé 90 jours. N’y mettez aucun renseignement personnel sensible.', 'Kept 90 days. Do not put sensitive personal information here.')}>
-          <ApiForm action="/api/staff/messages" extra={{ forMerchant: screenStamp(ctx.session) }} fields={[{ name: 'text', label: pick(lang, 'Message', 'Message'), type: 'textarea', required: true }]} submit={pick(lang, 'Envoyer', 'Send')} done={pick(lang, 'Message publié.', 'Message posted.')} />
+          <MessageForm lang={lang} screen={screenStamp(ctx.session)} people={people.map((p) => ({ id: p.id, name: p.name }))} />
         </Card>
       )}
       {ctx.can('account.devices') && <p className="muted small">{pick(lang, 'Sur un appareil du commerce : ouvrez ', 'On a store device: open ')}<a href="/team">/team</a>{pick(lang, ' et collez une clé créée dans ', ' and paste a key made in ')}<a href="/app/account/devices">{pick(lang, 'Compte → Appareils', 'Account → Devices')}</a>.</p>}
       {all.length > 0 && <ListTools lang={lang} path="/app/messages" q={q} placeholder={pick(lang, 'Mot ou auteur', 'Word or author')} found={found.length} total={all.length} />}
       <Card title={pick(lang, 'Messages', 'Messages')} icon="list" right={<Badge>{all.length}</Badge>}>
         {all.length === 0 ? <Empty icon="chat">{canPost ? pick(lang, 'Aucun message. Écrivez le premier ci-dessus.', 'No message. Write the first one above.') : pick(lang, 'Aucun message pour l’instant.', 'No message yet.')}</Empty> : found.length === 0 ? <Empty icon="chat">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : (
-          <><div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td style={{ overflowWrap: 'anywhere' }}>{m.text}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: appTimeZone(), dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="message" url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le message de ${m.author} (« ${m.text.slice(0, 40)}${m.text.length > 40 ? '…' : ''} ») pour toute l’équipe ?`, `Remove ${m.author}’s message (“${m.text.slice(0, 40)}${m.text.length > 40 ? '…' : ''}”) for the whole team?`)} /></td>}</tr>)}</tbody></table></div>{found.length > list.length && <p className="muted small">{pick(lang, `Les ${list.length} plus récents sur ${found.length} sont affichés.`, `Showing the ${list.length} most recent of ${found.length}.`)}</p>}</>
+          <><div className="table-wrap"><table><tbody>{list.map((m) => <tr key={m.id}><td style={{ overflowWrap: 'anywhere' }}>{m.to?.length ? <Badge tone="brand">{canPost ? pick(lang, `Pour ${m.to.map(nameOf).join(', ')}`, `To ${m.to.map(nameOf).join(', ')}`) : pick(lang, 'Pour vous', 'For you')}</Badge> : null}<div>{m.text}</div>{canPost && <div className="muted small">{(() => { const who = (reads.get(m.id) ?? []).map((r) => r.employeeId); const waiting = (m.to ?? people.map((p) => p.id)).filter((id) => !who.includes(id) && id !== m.by); return pick(lang, `Lu par ${who.length}${who.length ? ` : ${who.map(nameOf).join(', ')}` : ''}${waiting.length ? ` · pas encore : ${waiting.slice(0, 8).map(nameOf).join(', ')}${waiting.length > 8 ? '…' : ''}` : ''}`, `Read by ${who.length}${who.length ? `: ${who.map(nameOf).join(', ')}` : ''}${waiting.length ? ` · not yet: ${waiting.slice(0, 8).map(nameOf).join(', ')}${waiting.length > 8 ? '…' : ''}` : ''}`); })()}</div>}{me && me !== m.by && forPerson(m, me) && ((reads.get(m.id) ?? []).some((r) => r.employeeId === me) ? <div><Badge tone="ok">{pick(lang, 'Vous avez lu', 'You read it')}</Badge></div> : <div style={{ marginTop: 6 }}><RemoveButton screen={screenStamp(ctx.session)} lang={lang} method="POST" done="lu" url={`/api/staff/messages/read?id=${m.id}`} label={pick(lang, 'J’ai lu', 'I have read it')} /></div>)}<div className="muted small">{m.author} · {new Date(m.at).toLocaleString(lang === 'en' ? 'en-CA' : 'fr-CA', { timeZone: appTimeZone(), dateStyle: 'medium', timeStyle: 'short' })}</div></td>{canPost && <td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="message" url={`/api/staff/messages?id=${m.id}`} label={pick(lang, 'Retirer', 'Remove')} confirm={pick(lang, `Retirer le message de ${m.author} (« ${m.text.slice(0, 40)}${m.text.length > 40 ? '…' : ''} ») pour toute l’équipe ?`, `Remove ${m.author}’s message (“${m.text.slice(0, 40)}${m.text.length > 40 ? '…' : ''}”) for the whole team?`)} /></td>}</tr>)}</tbody></table></div>{found.length > list.length && <p className="muted small">{pick(lang, `Les ${list.length} plus récents sur ${found.length} sont affichés.`, `Showing the ${list.length} most recent of ${found.length}.`)}</p>}</>
         )}
       </Card>
     </>
@@ -514,7 +534,7 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       <Card title={pick(lang, 'Copier la semaine précédente', 'Copy the previous week')} icon="repeat" sub={pick(lang, `Semaine visée : ${dayLabel(lang, w.from)} · les quarts identiques ne sont pas doublés.`, `Target week: ${dayLabel(lang, w.from)} · identical shifts are not doubled.`)}>
         <ApiForm action="/api/staff/schedule" fields={[]} extra={{ forMerchant: screenStamp(ctx.session), copyWeek: offset }} submit={pick(lang, 'Copier', 'Copy')} result={pick(lang, '{added} quart(s) copié(s), {skipped} ignoré(s), {onLeave} pendant un congé.', '{added} shift(s) copied, {skipped} skipped, {onLeave} during time off.')} lang={lang} />
       </Card>
-      <ShiftNotes lang={lang} stamp={screenStamp(ctx.session)} shifts={week.map((p) => ({ id: p.id, label: `${names.get(p.employeeId) ?? goneName(lang, p.employeeId)} · ${dayLabel(lang, p.date)} ${p.start}`, note: p.note }))} />
+      <ShiftNotes hours={await reminderHours(merchantId!)} lang={lang} stamp={screenStamp(ctx.session)} shifts={week.map((p) => ({ id: p.id, label: `${names.get(p.employeeId) ?? goneName(lang, p.employeeId)} · ${dayLabel(lang, p.date)} ${p.start}`, note: p.note }))} />
       <WeekTemplates ctx={ctx} offset={offset} />
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
         {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" extra={{ forMerchant: screenStamp(ctx.session) }} fields={[
