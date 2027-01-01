@@ -36,7 +36,9 @@ export const POST = spoken(async (req: Request) => {
   if (other) return other;
   // The session keeps the bare name: take the list's one, which tells homonyms apart.
   const me = sessionFromRequest(req)?.employeeId;
-  const to = Array.isArray(b.to) ? [...new Set(b.to.map(String))].slice(0, 200) : [];
+  const to = Array.isArray(b.to) ? [...new Set(b.to.map(String))] : [];
+  // Refused rather than shortened: nobody ticked would be left out without being told.
+  if (to.length > 200) return fail(say(langOf(req), 'Choose at most 200 people, or tick nobody to reach the whole team.'));
   const roster = me || to.length ? await employees(c.merchantId) : null;
   if (to.length && !roster?.ok) return fail(say(langOf(req), roster?.error ?? 'Not saved'));
   if (roster?.ok && to.some((id) => !roster.list.some((e) => e.id === id))) return fail(say(langOf(req), 'Employee is not active in Clover.'));

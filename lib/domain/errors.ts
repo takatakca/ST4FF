@@ -17,6 +17,7 @@ const FR: Record<string, string> = {
   'Position: 1 to 60 characters.': 'Poste : de 1 à 60 caractères.',
   'Choose the hours of the position.': 'Choisissez l’horaire du poste.',
   'Details: 500 characters at most.': 'Détails : 500 caractères au plus.',
+  'Choose at most 200 people, or tick nobody to reach the whole team.': 'Cochez 200 personnes au plus, ou personne pour écrire à toute l’équipe.',
   'There are already 20 postings: remove one first.': 'Il y a déjà 20 annonces : retirez-en une.',
   'This person’s onboarding is already open.': 'L’intégration de cette personne est déjà ouverte.',
   'Choose a training or permit.': 'Choisissez une formation ou un permis.',
