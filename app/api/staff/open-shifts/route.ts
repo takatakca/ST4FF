@@ -1,0 +1,35 @@
+import { spoken } from '@/lib/domain/spoken';
+import { staleScreen } from '@/lib/domain/same-business';
+import { langOf, say } from '@/lib/domain/errors';
+import { isCtx, requireMerchant } from '@/lib/core/guard';
+import { fail, ok, readJson } from '@/lib/core/http';
+import { decideShift, publishShift, removeOpenShift } from '@/lib/domain/open-shifts';
+
+export const dynamic = 'force-dynamic';
+
+// Manager: { date, start, end } offers a shift; ?id=<id>&approve=1|0 answers a person who asked; DELETE ?id= withdraws.
+export const POST = spoken(async (req: Request) => {
+  const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
+  if (!isCtx(c)) return c;
+  const q = new URL(req.url).searchParams;
+  const id = q.get('id');
+  if (id) {
+    const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
+    if (stale) return stale;
+    const r = await decideShift(c.merchantId, id, q.get('approve') === '1');
+    return r.ok ? ok() : fail(say(langOf(req), r.error));
+  }
+  const b = await readJson(req);
+  if (!b) return fail(say(langOf(req), 'JSON body required'));
+  const other = staleScreen(req, b.forMerchant, c.merchantId);
+  if (other) return other;
+  const r = await publishShift(c.merchantId, b);
+  return r.ok ? ok() : fail(say(langOf(req), r.error));
+});
+export const DELETE = spoken(async (req: Request) => {
+  const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
+  if (!isCtx(c)) return c;
+  const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
+  if (stale) return stale;
+  return (await removeOpenShift(c.merchantId, new URL(req.url).searchParams.get('id') ?? '')) ? ok() : fail(say(langOf(req), 'Not found'), 404);
+});

@@ -1,3 +1,5 @@
+import { OpenShifts, Requests } from './Requests';
+import { listAvailability, outside } from '@/lib/domain/availability';
 import { Swaps, WeekTemplates } from './Swaps';
 import { SharedWords } from './SharedWords';
 import { screenStamp } from '@/lib/domain/same-business';
@@ -55,6 +57,11 @@ const REMOVED: Record<string, [string, string]> = {
   decline: ['Demande refusée.', 'Request declined.'],
   annule: ['Demande annulée.', 'Request cancelled.'],
   modele: ['Modèle retiré.', 'Template removed.'],
+  congeOk: ['Congé approuvé : l’horaire le signale.', 'Time off approved: the schedule flags it.'],
+  congeNon: ['Demande refusée.', 'Request refused.'],
+  donne: ['Quart attribué : l’horaire est à jour.', 'Shift given: the schedule is updated.'],
+  libre: ['Demande refusée : le quart est de nouveau libre.', 'Request refused: the shift is free again.'],
+  pris: ['Demande envoyée. Un gérant doit approuver.', 'Request sent. A manager has to approve.'],
   verifie: ['Vérification faite.', 'Check done.'],
   vue: ['Alerte marquée vue.', 'Alert marked as seen.'],
   envoi: ['Envoi annulé.', 'Send cancelled.'],
@@ -77,7 +84,8 @@ function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?
     case 'wages': return <Wages ctx={ctx} />;
     case 'schedule': return <Schedule ctx={ctx} offset={weekParam(query, WEEKS_AHEAD)} query={query} />;
     case 'messages': return <Messages ctx={ctx} query={query} />;
-    case 'swaps': return <Swaps ctx={ctx} />;
+    case 'swaps': return <><OpenShifts ctx={ctx} /><Swaps ctx={ctx} /></>;
+    case 'requests': return <Requests ctx={ctx} />;
     case 'leave': return <TimeOff ctx={ctx} />;
     case 'alerts': return <Alerts ctx={ctx} query={query} />;
     case 'payroll': { const p = period(query?.week, query?.weeks); return <Payroll ctx={ctx} offset={p.offset} weeks={p.weeks} />; }
@@ -128,7 +136,8 @@ async function MyWeek({ ctx }: { ctx: PageCtx }) {
             {d.off.length > 0 && <div className="muted small">{pick(lang, 'En congé : ', 'Time off: ')}{d.off.join(', ')}</div>}</td></tr>)}</tbody></table></div>
         )}
       </Card>
-      <p><a className="btn" href="/app/swaps">{pick(lang, 'Échanger un quart', 'Swap a shift')}</a></p>
+      <p><a className="btn" href="/app/swaps">{pick(lang, 'Quarts ouverts et échanges', 'Open shifts and swaps')}</a></p>
+      <p><a className="btn ghost" href="/app/requests">{pick(lang, 'Mes disponibilités et congés', 'My availability and time off')}</a></p>
       {ctx.can('staff.read_messages') && <p><a className="btn" href="/app/messages">{pick(lang, 'Voir les messages d’équipe', 'See team messages')}</a></p>}
     </>
   );
@@ -476,7 +485,7 @@ async function Wages({ ctx }: { ctx: PageCtx }) {
 async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; query?: Query }) {
   const { lang, merchantId } = ctx;
   const w = weekOf(localDate(), offset);
-  const [e, list, leave] = await Promise.all([employees(merchantId!), listPlanned(merchantId!, w.from, w.to), listLeave(merchantId!)]);
+  const [e, list, leave, availability] = await Promise.all([employees(merchantId!), listPlanned(merchantId!, w.from, w.to), listLeave(merchantId!), listAvailability(merchantId!)]);
   const names = new Map((e.ok ? e.list : []).map((x) => [x.id, x.name]));
   const week = list.filter((p) => p.date >= w.from && p.date <= w.to).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
   const q = param(query, 'q');
@@ -487,10 +496,10 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       {week.length > 0 && <ListTools lang={lang} path="/app/schedule" keep={offset ? { week: String(offset) } : {}} q={q} placeholder={pick(lang, 'Nom de l’employé', 'Employee name')} found={found.length} total={week.length} />}
       {week.length > 0 && <PrintButton label={pick(lang, 'Imprimer l’horaire', 'Print the schedule')} />}
       <Card title={pick(lang, 'Quarts prévus', 'Planned shifts')} icon="calendar" right={<Badge>{num(lang, found.reduce((s, p) => s + plannedLength(p), 0))} h</Badge>} sub={`${dayLabel(lang, w.from)} → ${dayLabel(lang, w.to)}`}>
-        {week.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine. Ajoutez-en un ci-dessous, ou copiez la semaine précédente.', 'No shift planned this week. Add one below, or copy the previous week.')}</Empty> : found.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : found.length <= LONG ? <div className="table-wrap"><table><tbody>{found.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? goneName(lang, p.employeeId)}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div> : (
+        {week.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun quart prévu cette semaine. Ajoutez-en un ci-dessous, ou copiez la semaine précédente.', 'No shift planned this week. Add one below, or copy the previous week.')}</Empty> : found.length === 0 ? <Empty icon="calendar">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : found.length <= LONG ? <div className="table-wrap"><table><tbody>{found.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? goneName(lang, p.employeeId)}{outside(availability.get(p.employeeId), p) && <> <Badge tone="warn">{pick(lang, 'Hors disponibilité', 'Outside availability')}</Badge></>}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div> : (
           <>{[...new Set(found.map((p) => p.date))].map((date) => { const day = found.filter((p) => p.date === date); return (
             <details key={date}><summary style={{ padding: '12px 0', cursor: 'pointer' }}>{pick(lang, `${dayLabel(lang, date)} : ${day.length} quart(s), ${num(lang, day.reduce((t, p) => t + plannedLength(p), 0))} h`, `${dayLabel(lang, date)}: ${day.length} shift(s), ${num(lang, day.reduce((t, p) => t + plannedLength(p), 0))} h`)}</summary>
-              <div className="table-wrap"><table><tbody>{day.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? goneName(lang, p.employeeId)}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
+              <div className="table-wrap"><table><tbody>{day.map((p) => <tr key={p.id}><td style={{ overflowWrap: 'anywhere' }}>{names.get(p.employeeId) ?? goneName(lang, p.employeeId)}{outside(availability.get(p.employeeId), p) && <> <Badge tone="warn">{pick(lang, 'Hors disponibilité', 'Outside availability')}</Badge></>}{onLeave(leave, p.employeeId, p.date) && <> <Badge tone="stop">{pick(lang, 'En congé', 'Time off')}</Badge></>}<div className="muted small">{dayLabel(lang, p.date)} · {p.start} → {p.end} · {num(lang, plannedLength(p))}&nbsp;h</div></td><td className="right"><RemoveButton screen={screenStamp(ctx.session)} lang={lang} done="quart" url={`/api/staff/schedule?id=${p.id}`} label={pick(lang, 'Retirer', 'Remove')} who={p.employeeId} confirm={pick(lang, `Retirer le quart de ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}, ${dayLabel(lang, p.date)}, ${p.start} à ${p.end} ?`, `Remove ${names.get(p.employeeId) ?? goneName(lang, p.employeeId)}’s shift, ${dayLabel(lang, p.date)}, ${p.start} to ${p.end}?`)} /></td></tr>)}</tbody></table></div>
             </details>); })}</>
         )}
       </Card>
@@ -505,7 +514,7 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
           { name: 'date', label: 'Date', type: 'date', required: true },
           { name: 'start', label: pick(lang, 'Début (HH:MM)', 'Start (HH:MM)'), required: true, placeholder: '11:00' },
           { name: 'end', label: pick(lang, 'Fin (HH:MM)', 'End (HH:MM)'), required: true, placeholder: '19:00' },
-        ]} submit={pick(lang, 'Ajouter', 'Add')} lang={lang} result={pick(lang, '{onLeave?Quart ajouté pour {name}. Attention : cet employé est en congé ce jour-là.|Quart ajouté pour {name}.}{far? Vérifiez l’année : le {planned.date} est dans plus d’un an et n’est pas affiché ici.|}', '{onLeave?Shift added for {name}. Warning: this employee is off that day.|Shift added for {name}.}{far? Check the year: {planned.date} is more than a year ahead and is not shown here.|}')} />}
+        ]} submit={pick(lang, 'Ajouter', 'Add')} lang={lang} result={pick(lang, '{onLeave?Quart ajouté pour {name}. Attention : cet employé est en congé ce jour-là.|Quart ajouté pour {name}.}{outside? Attention : hors des disponibilités indiquées.|}{far? Vérifiez l’année : le {planned.date} est dans plus d’un an et n’est pas affiché ici.|}', '{onLeave?Shift added for {name}. Warning: this employee is off that day.|Shift added for {name}.}{outside? Warning: outside their stated availability.|}{far? Check the year: {planned.date} is more than a year ahead and is not shown here.|}')} />}
       </Card>
       </div>
     </>
