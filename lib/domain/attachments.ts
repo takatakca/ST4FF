@@ -1,6 +1,7 @@
 // One small file on a team message: PNG, JPEG or PDF. Checked by its first bytes, not by what the browser says.
 // Kept and removed with the message.
 import { getStore } from '../core/store';
+import { keptFileName } from './field-limits';
 import { KEEP_DAYS } from './messages';
 
 export const FILES = 'message_files';
@@ -16,10 +17,7 @@ export function readAttachment(input: unknown): { ok: true; file: Attachment; da
   if (!m) return bad;
   const type = m[1] as Attachment['type']; const bytes = Buffer.from(m[2], 'base64');
   if (bytes.length > MAX_BYTES || !MAGIC[type].every((b, i) => bytes[i] === b)) return bad;
-  const ext = type === 'application/pdf' ? 'pdf' : type === 'image/png' ? 'png' : 'jpg';
-  // A name that is safe in a header and on any disk, ending as its content says.
-  const base = String(f.name ?? '').replace(/\.[^.]*$/, '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 60) || 'fichier';
-  return { ok: true, file: { name: `${base}.${ext}`, type, size: bytes.length }, data: m[2] };
+  return { ok: true, file: { name: keptFileName(f.name, type), type, size: bytes.length }, data: m[2] };
 }
 
 export const saveFile = (mid: string, messageId: string, data: string) => getStore().put(FILES, `${mid}:${messageId}`, mid, { data });
