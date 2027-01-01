@@ -20,7 +20,7 @@ export const POST = spoken(async (req: Request) => {
   const other = staleScreen(req, b.forMerchant, c.merchantId);
   if (other) return other;
   if (b.apply !== undefined) {
-    const r = await applyTemplate(c.merchantId, String(b.apply), monday(b.week), String(b.role ?? ''));
+    const r = await applyTemplate(c.merchantId, String(b.apply), monday(b.week), String(b.role ?? ''), String(b.location ?? ''));
     return r.ok ? ok({ added: r.added, skipped: r.skipped, gone: r.gone, onLeave: r.onLeave }) : fail(say(langOf(req), r.error));
   }
   const r = await saveTemplate(c.merchantId, b.name, monday(b.week));

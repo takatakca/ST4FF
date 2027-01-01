@@ -70,6 +70,7 @@ const FR: Record<string, string> = {
   'Not found': 'Introuvable : rafraîchissez la page.',
   'Not saved': 'Non enregistré.',
   'Name: 1 to 40 characters.': 'Nom : de 1 à 40 caractères.',
+  'Choose a location.': 'Choisissez un emplacement.',
   'Too many locations (20).': 'Trop d’emplacements (20).',
   'This location already exists.': 'Cet emplacement existe déjà.',
 };

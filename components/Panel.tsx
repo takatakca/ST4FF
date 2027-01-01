@@ -1,3 +1,6 @@
+import { PlaceTabs } from './PlaceTabs';
+import { ShiftPlace } from './PlaceForms';
+import { chosen, placeOf, places } from '@/lib/domain/places';
 import { ScheduleBoard } from './ScheduleBoard';
 import { Jobs } from './Jobs';
 import { Onboarding } from './Onboarding';
@@ -114,7 +117,7 @@ function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?
     case 'requests': return <Requests ctx={ctx} />;
     case 'onboarding': return <Onboarding ctx={ctx} />;
     case 'jobs': return <Jobs ctx={ctx} />;
-    case 'report': return <Report ctx={ctx} offset={weekParam(query, WEEKS_AHEAD)} who={param(query, 'employee')} />;
+    case 'report': return <Report ctx={ctx} offset={weekParam(query, WEEKS_AHEAD)} who={param(query, 'employee')} location={param(query, 'location')} />;
     case 'clock': return <TimeClock ctx={ctx} day={query?.day} />;
     case 'leave': return <TimeOff ctx={ctx} />;
     case 'alerts': return <Alerts ctx={ctx} query={query} />;
@@ -273,17 +276,21 @@ async function Messages({ ctx, query }: { ctx: PageCtx; query?: Query }) {
   const all = canPost ? every : every.filter((m) => forPerson(m, me));
   const people = team?.ok ? team.list : [];
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? goneName(lang, id);
+  const where = tierAtLeast(ctx.tier, 'vip') ? await places(merchantId!) : { list: [], home: {} };
+  const here = canPost ? chosen(where, param(query, 'location'))?.id ?? '' : '';
   const q = param(query, 'q');
-  const found = all.filter((m) => matches(q, m.text, m.author));
+  // For a location: what everyone got, and what was addressed to someone of that location.
+  const found = all.filter((m) => matches(q, m.text, m.author) && (!here || !m.to?.length || m.to.some((id) => where.home[id] === here)));
   const list = found.slice(0, 50);
   return (
     <>
       {canPost && (
         <Card title={pick(lang, 'Écrire à l’équipe', 'Write to the team')} icon="chat" sub={pick(lang, 'Gardé 90 jours. N’y mettez aucun renseignement personnel sensible.', 'Kept 90 days. Do not put sensitive personal information here.')}>
-          <MessageForm lang={lang} screen={screenStamp(ctx.session)} people={people.map((p) => ({ id: p.id, name: p.name, role: p.role, roleLabel: p.role ? roleName(lang, p.role) : '' })).map(({ role: _role, ...p }) => p)} />
+          <MessageForm lang={lang} screen={screenStamp(ctx.session)} people={people.map((p) => ({ id: p.id, name: p.name, roleLabel: p.role ? roleName(lang, p.role) : '', placeLabel: chosen(where, where.home[p.id] ?? '')?.name ?? '' }))} />
         </Card>
       )}
       {ctx.can('account.devices') && <p className="muted small">{pick(lang, 'Sur un appareil du commerce : ouvrez ', 'On a store device: open ')}<a href="/team">/team</a>{pick(lang, ' et collez une clé créée dans ', ' and paste a key made in ')}<a href="/app/account/devices">{pick(lang, 'Compte → Appareils', 'Account → Devices')}</a>.</p>}
+      {canPost && <PlaceTabs lang={lang} list={where.list} current={here} path="/app/messages" />}
       {all.length > 0 && <ListTools lang={lang} path="/app/messages" q={q} placeholder={pick(lang, 'Mot ou auteur', 'Word or author')} found={found.length} total={all.length} />}
       <Card title={pick(lang, 'Messages', 'Messages')} icon="list" right={<Badge>{all.length}</Badge>}>
         {all.length === 0 ? <Empty icon="chat">{canPost ? pick(lang, 'Aucun message. Écrivez le premier ci-dessus.', 'No message. Write the first one above.') : pick(lang, 'Aucun message pour l’instant.', 'No message yet.')}</Empty> : found.length === 0 ? <Empty icon="chat">{pick(lang, 'Aucun résultat.', 'No result.')}</Empty> : (
@@ -536,7 +543,10 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
   const w = weekOf(localDate(), offset);
   const [e, list, leave, availability] = await Promise.all([employees(merchantId!), listPlanned(merchantId!, w.from, w.to), listLeave(merchantId!), listAvailability(merchantId!)]);
   const names = new Map((e.ok ? e.list : []).map((x) => [x.id, x.name]));
-  const week = list.filter((p) => p.date >= w.from && p.date <= w.to).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
+  const all = list.filter((p) => p.date >= w.from && p.date <= w.to).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));
+  const where = tierAtLeast(ctx.tier, 'vip') ? await places(merchantId!) : { list: [], home: {} };
+  const here = chosen(where, param(query, 'location'))?.id ?? '';
+  const week = here ? all.filter((p) => placeOf(where, p) === here) : all;
   const q = param(query, 'q');
   const found = week.filter((p) => matches(q, names.get(p.employeeId) ?? goneName(lang, p.employeeId)));
   const rules = await getRules(merchantId!);
@@ -547,7 +557,8 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
   const noBreak = week.filter((p) => !p.pause && plannedLength(p) > rules.breakAfterHours);
   const weekDays = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(`${w.from}T12:00:00Z`) + i * 86400_000).toISOString().slice(0, 10));
   const marks: Record<string, string> = {};
-  const team = e.ok ? e.list : [];
+  // With one location chosen: the people who belong there, and anyone with a shift there this week.
+  const team = (e.ok ? e.list : []).filter((x) => !here || where.home[x.id] === here || week.some((p) => p.employeeId === x.id));
   for (const x of team) for (const d of weekDays) {
     if (onLeave(leave, x.id, d)) marks[`${x.id}|${d}`] = pick(lang, 'Congé', 'Time off');
     else if (availability.get(x.id)?.[(new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7]?.on === false) marks[`${x.id}|${d}`] = pick(lang, 'Pas disponible', 'Not available');
@@ -555,6 +566,7 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
   return (
     <>
       <WeekNav lang={lang} offset={offset} from={w.from} to={w.to} path="/app/schedule" ahead={WEEKS_AHEAD} />
+      <PlaceTabs lang={lang} list={where.list} current={here} path="/app/schedule" keep={offset ? { week: String(offset) } : {}} />
       {week.length > 0 && <ListTools lang={lang} path="/app/schedule" keep={offset ? { week: String(offset) } : {}} q={q} placeholder={pick(lang, 'Nom de l’employé', 'Employee name')} found={found.length} total={week.length} />}
       {week.length > 0 && <PrintButton label={pick(lang, 'Imprimer l’horaire', 'Print the schedule')} />}
       <Card title={pick(lang, 'Quarts prévus', 'Planned shifts')} icon="calendar" right={<Badge>{num(lang, found.reduce((s, p) => s + plannedLength(p), 0))} h</Badge>} sub={`${dayLabel(lang, w.from)} → ${dayLabel(lang, w.to)}`}>
@@ -575,8 +587,9 @@ async function Schedule({ ctx, offset, query }: { ctx: PageCtx; offset: number; 
       <Card title={pick(lang, 'Tableau de la semaine', 'Week board')} icon="calendar" sub={pick(lang, 'Glissez un quart vers un autre jour ou une autre personne, ou touchez « Déplacer ».', 'Drag a shift to another day or person, or tap “Move”.')}>
         <ScheduleBoard lang={lang} screen={screenStamp(ctx.session)} days={weekDays.map((d) => ({ date: d, label: dayLabel(lang, d) }))} people={team.map((x) => ({ id: x.id, name: x.name }))} shifts={week.map((p) => ({ id: p.id, employeeId: p.employeeId, date: p.date, start: p.start, end: p.end }))} marks={marks} />
       </Card>
-      {ctx.can('staff.wages') && <Forecast merchantId={merchantId!} lang={lang} shifts={week} />}
-      <WeekTemplates ctx={ctx} offset={offset} roles={[...new Set(team.map((x) => x.role ?? '').filter(Boolean))].map((r): [string, string] => [r, roleName(lang, r)])} />
+      {ctx.can('staff.wages') && <Forecast merchantId={merchantId!} lang={lang} shifts={week} place={chosen(where, here)?.name} />}
+      <ShiftPlace lang={lang} stamp={screenStamp(ctx.session)} list={where.list} shifts={all.map((p) => ({ id: p.id, label: `${names.get(p.employeeId) ?? goneName(lang, p.employeeId)} · ${dayLabel(lang, p.date)} ${p.start}${chosen(where, placeOf(where, p)) ? ` · ${chosen(where, placeOf(where, p))!.name}` : ''}` }))} />
+      <WeekTemplates ctx={ctx} offset={offset} places={where.list} roles={[...new Set(team.map((x) => x.role ?? '').filter(Boolean))].map((r): [string, string] => [r, roleName(lang, r)])} />
       <Card title={pick(lang, 'Planifier un quart', 'Plan a shift')} icon="plus">
         {e.ok && e.list.length === 0 ? <NoStaff lang={lang} /> : <ApiForm action="/api/staff/schedule" extra={{ forMerchant: screenStamp(ctx.session) }} fields={[
           { name: 'employeeId', label: pick(lang, 'Employé', 'Employee'), type: 'select', options: [choose(lang), ...(e.ok ? e.list : []).map((s) => ({ value: s.id, label: s.name }))] },
