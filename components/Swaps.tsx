@@ -1,4 +1,5 @@
 // Shift swaps (own shifts, requests received, manager decisions) and week templates.
+import { pauseLabel } from '@/lib/domain/pause-label';
 import { tierAtLeast } from '@/lib/app';
 import { NO_PLACES, placeName, places } from '@/lib/domain/places';
 import { ApiForm } from './ApiForm';
@@ -38,9 +39,11 @@ export async function Swaps({ ctx }: { ctx: PageCtx }) {
   // Where the shift is (VIP, like the locations themselves): said in the lists and in the confirmations.
   const where = tierAtLeast(ctx.tier, 'vip') ? await places(mid) : NO_PLACES;
   const at = new Map(planned.map((p) => [p.id, placeName(where, p)]));
+  const pauses = new Map(planned.flatMap((p) => (p.pause ? [[p.id, p.pause] as const] : [])));
   const when = (s: { date: string; start: string; end: string; id?: string; shiftId?: string }) => {
     const place = at.get(s.shiftId ?? s.id ?? '');
-    return `${dayLabel(lang, s.date)}, ${s.start} → ${s.end}${place ? ` · ${place}` : ''}`;
+    const pause = pauses.get(s.shiftId ?? s.id ?? '');
+    return `${dayLabel(lang, s.date)}, ${s.start} → ${s.end}${place ? ` · ${place}` : ''}${pause ? ` · ${pauseLabel(lang, pause)}` : ''}`;
   };
   const open = new Set(swaps.filter((s) => OPEN.includes(s.state)).map((s) => s.shiftId));
   const mine = planned.filter((p) => p.employeeId === me && p.date >= today && !open.has(p.id)).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`));

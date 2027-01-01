@@ -10,20 +10,25 @@ export interface Pause { from: string; minutes: number }
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
+/** Both empty: no break. Same limits wherever a break is planned. */
+export function readPause(shift: { start: string; end: string }, from: unknown, minutes: unknown): { ok: true; pause?: Pause } | { ok: false; error: string } {
+  const at = String(from ?? '').trim(); const length = String(minutes ?? '').trim();
+  if (!at && !length) return { ok: true };
+  if (!TIME.test(at)) return { ok: false, error: 'Times must be HH:MM.' };
+  if (!/^\d{1,3}$/.test(length) || Number(length) < 5 || Number(length) > 180) return { ok: false, error: 'Break: 5 to 180 minutes.' };
+  const offset = (mins(at) - mins(shift.start) + 1440) % 1440;
+  if (offset + Number(length) > plannedLength({ start: shift.start, end: shift.end }) * 60) return { ok: false, error: 'The break must be inside the shift.' };
+  return { ok: true, pause: { from: at, minutes: Number(length) } };
+}
+
 export async function setPause(mid: string, shiftId: unknown, from: unknown, minutes: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
   if (readOnlyMerchants().has(mid)) return { ok: false, error: 'This merchant is read-only.' };
   const d = await getStore().get<Planned>(PLANNED, String(shiftId ?? ''));
   if (!d || d.merchantId !== mid) return { ok: false, error: 'Choose a shift.' };
-  const at = String(from ?? '').trim(); const length = String(minutes ?? '').trim();
   const p = d.data;
-  let pause: Pause | undefined;
-  if (at || length) {
-    if (!TIME.test(at)) return { ok: false, error: 'Times must be HH:MM.' };
-    if (!/^\d{1,3}$/.test(length) || Number(length) < 5 || Number(length) > 180) return { ok: false, error: 'Break: 5 to 180 minutes.' };
-    const offset = (mins(at) - mins(p.start) + 1440) % 1440;
-    if (offset + Number(length) > plannedLength({ start: p.start, end: p.end }) * 60) return { ok: false, error: 'The break must be inside the shift.' };
-    pause = { from: at, minutes: Number(length) };
-  }
+  const read = readPause(p, from, minutes);
+  if (!read.ok) return read;
+  const pause = read.pause;
   await getStore().put(PLANNED, p.id, mid, { ...p, pause }, new Date(`${p.date}T12:00:00Z`).toISOString());
   return { ok: true };
 }
