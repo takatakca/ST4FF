@@ -15,13 +15,14 @@ import { PlaceTabs } from './PlaceTabs';
 import { positions } from '@/lib/domain/positions';
 import { published } from '@/lib/domain/publish';
 import { employees, listPlanned, weekOf } from '@/lib/domain/staff';
-import { gap, listPunches } from '@/lib/domain/timeclock';
+import { dayBefore, gap, listPunches } from '@/lib/domain/timeclock';
+import { nextDay } from '@/lib/domain/wall';
 
 export async function Report({ ctx, offset, who, location }: { ctx: PageCtx; offset: number; who: string; location: string }) {
   const { lang, merchantId } = ctx;
   const mid = merchantId!;
   const w = weekOf(localDate(), offset);
-  const [roster, planned, punches, leave, onboarding] = await Promise.all([employees(mid), listPlanned(mid, w.from, w.to), listPunches(mid), listLeave(mid), listOnboarding(mid)]);
+  const [roster, planned, punches, leave, onboarding] = await Promise.all([employees(mid), listPlanned(mid, dayBefore(w.from), nextDay(w.to)), listPunches(mid), listLeave(mid), listOnboarding(mid)]);
   if (!roster.ok) return <Retry lang={lang} at={new Date().toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA')} text={say(lang, roster.error)} />;
   const names = new Map(roster.list.map((e) => [e.id, e.name]));
   const jobs = await positions(mid);

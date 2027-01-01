@@ -19,7 +19,7 @@ import { num } from '@/lib/domain/format';
 import { clockRules } from '@/lib/domain/clock-rules';
 import { pauseGap } from '@/lib/domain/planned-pause';
 import { reminderHours, soon } from '@/lib/domain/reminders';
-import { breakMinutes, gap, listPunches, onBreak, presentMinutes, startsAt, closeForgotten, tooEarly, type Punch } from '@/lib/domain/timeclock';
+import { breakMinutes, gap, listPunches, onBreak, presentMinutes, startsAt, closeForgotten, tooEarly, dayBefore, endsAt, type Punch } from '@/lib/domain/timeclock';
 
 const row = { display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', padding: '12px 0' } as const;
 const big = { minHeight: 64, fontSize: 20, flex: '1 1 140px' } as const;
@@ -36,12 +36,13 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   const move = (k: number) => new Date(Date.parse(`${shown}T12:00:00Z`) + k * 86400_000).toISOString().slice(0, 10);
   await closeForgotten(mid, now);
   const [rules, early] = await Promise.all([clockRules(mid), me ? tooEarly(mid, me, now) : null]);
-  const [punches, planned, roster] = await Promise.all([listPunches(mid), listPlanned(mid, shown < today ? shown : today, move(8) > today ? move(8) : today), manager ? employees(mid) : null]);
+  const [punches, planned, roster] = await Promise.all([listPunches(mid), listPlanned(mid, dayBefore(shown < today ? shown : today), move(8) > today ? move(8) : today), manager ? employees(mid) : null]);
   const names = new Map((roster?.ok ? roster.list : []).map((e) => [e.id, e.name]));
   const name = (id: string) => names.get(id) ?? goneName(lang, id);
   const time = (ms: number) => new Date(ms).toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA', { hour: '2-digit', minute: '2-digit', timeZone: appTimeZone() });
   const open = punches.filter((p) => p.employeeId === me && p.out === null).pop();
-  const mine = punches.filter((p) => p.employeeId === me && (p.date === today || p.out === null));
+  // Today's, the open one, and one that started yesterday and ended today.
+  const mine = punches.filter((p) => p.employeeId === me && (p.date === today || p.out === null || localDate(p.out) === today));
   // One's own shifts: drafts are not shown before publication.
   const myNext = soon(published(planned).filter((s) => s.employeeId === me && !punches.some((p) => p.employeeId === me && p.out === null)), await reminderHours(mid), now)[0];
   const pauseLine = (s: Planned, punch: Punch | undefined) => {
@@ -62,9 +63,10 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   // A draft is not a commitment: no punch is compared with it, and nobody is « missing » from it.
   const shown_ = published(planned);
   const shiftOf = (p: Punch) => gap(p, shown_)?.shift;
-  const coming = published(planned).filter((s) => s.employeeId === me && s.date >= today).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`)).slice(0, 3);
+  // Including the shift under way when it started yesterday evening.
+  const coming = published(planned).filter((s) => s.employeeId === me && (s.date >= today || endsAt(s) > now)).sort((a, b) => `${a.date}${a.start}`.localeCompare(`${b.date}${b.start}`)).slice(0, 3);
   const dayPunches = punches.filter((p) => p.date === shown);
-  const absent = published(planned).filter((s) => s.date === shown && startsAt(s) < now && !dayPunches.some((p) => p.employeeId === s.employeeId));
+  const absent = published(planned).filter((s) => s.date === shown && startsAt(s) < now && !punches.some((p) => p.employeeId === s.employeeId && (gap(p, shown_)?.shift.date ?? p.date) === shown));
   const press = (what: 'in' | 'break' | 'resume' | 'out', label: string, confirm?: string) =>
     <RemoveButton screen={stamp} lang={lang} method="POST" done={`clock_${what}`} url={`/api/staff/clock?do=${what}`} label={label} confirm={confirm} />;
   const ask = <RemoveButton screen={stamp} lang={lang} method="POST" done="demandeHative" url="/api/staff/clock/approval" label={pick(lang, 'Demander l’approbation', 'Ask for approval')} />;
