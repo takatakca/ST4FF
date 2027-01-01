@@ -24,19 +24,26 @@ export function TeamBoard({ lang }: { lang: 'fr' | 'en' }) {
   const clock = () => new Date().toLocaleTimeString(lang === 'en' ? 'en-CA' : 'fr-CA', { hour: '2-digit', minute: '2-digit' });
   const retry = async () => { setBusy(true); await load(key); setBusy(false); };
 
+  // One reading at a time: a slow answer must not pile up with the next minute's.
+  const reading = useRef(false);
   const load = useCallback(async (k: string) => {
-    const res = await fetch('/api/staff/messages', { headers: { authorization: `Bearer ${k}` }, cache: 'no-store' }).catch(() => null);
-    if (!res) return setError(t('Réseau indisponible. Nouvel essai dans une minute.', 'Network unavailable. Trying again in a minute.'));
+    if (reading.current) return;
+    reading.current = true;
+    try { await read_(k); } finally { reading.current = false; }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
+  const read_ = async (k: string) => {
+    const res = await fetch('/api/staff/messages', { headers: { authorization: `Bearer ${k}` }, cache: 'no-store', signal: AbortSignal.timeout(25_000) }).catch(() => null);
+    if (!res) return setError(t('Pas de réponse (réseau ou serveur lent). Nouvel essai dans une minute.', 'No answer (network or slow server). Trying again in a minute.'));
     if (res.status === 401) { write(''); setKey(''); setList(null); setDays(null); return setError(t('Clé inconnue ou révoquée.', 'Unknown or revoked key.')); }
     if (res.status === 402) return setError(t('Les messages d’équipe demandent le forfait Premium.', 'Team messages need the Premium plan.'));
     const j = await res.json().catch(() => ({}));
     if (!res.ok) return setError(j.error ?? t('Messages indisponibles pour le moment. Nouvel essai dans une minute.', 'Messages are unavailable right now. Trying again in a minute.'));
     setError(''); setList(j.messages ?? []); setReadAt(clock());
-    const week = await fetch('/api/staff/team-week', { headers: { authorization: `Bearer ${k}` }, cache: 'no-store' }).catch(() => null);
+    const week = await fetch('/api/staff/team-week', { headers: { authorization: `Bearer ${k}` }, cache: 'no-store', signal: AbortSignal.timeout(25_000) }).catch(() => null);
     const w = week ? await week.json().catch(() => ({})) : {};
     if (week?.ok) { setDays(w.days ?? []); setWeekError(''); } else setWeekError(t('Horaire indisponible pour le moment.', 'Schedule unavailable right now.'));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang]);
+  };
 
   useEffect(() => { setKey(read()); }, []);
   useEffect(() => {

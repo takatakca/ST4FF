@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import { Loading } from './Loading';
 import { Retry } from './Retry';
 import { Done, RemoveButton } from './RemoveButton';
 import { tierAtLeast } from '@/lib/app';
@@ -50,7 +52,7 @@ export async function Panel(props: { ctx: PageCtx; section: string; query?: Reco
   const asked = props.query?.fait ?? '';
   const done = Object.hasOwn(REMOVED, asked) ? REMOVED[asked] : undefined;
   const who = done && props.query?.qui ? await employees(props.ctx.merchantId!).then((e) => (e.ok ? e.list.find((x) => x.id === props.query?.qui)?.name : undefined)) : undefined;
-  return <>{done && <Done text={`${pick(props.ctx.lang, ...done)}${who ? ` (${who})` : ''}`} stamp={props.query?.t ?? ''} />}{screen(props)}<ScreenHelp lang={props.ctx.lang} lines={lines} /></>;
+  return <>{done && <Done text={`${pick(props.ctx.lang, ...done)}${who ? ` (${who})` : ''}`} stamp={props.query?.t ?? ''} />}<Suspense fallback={<Loading lang={props.ctx.lang} what={pick(props.ctx.lang, 'Lecture dans Clover…', 'Reading from Clover…')} />}>{screen(props)}</Suspense><ScreenHelp lang={props.ctx.lang} lines={lines} /></>;
 }
 
 function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?: Record<string, string> }) {
