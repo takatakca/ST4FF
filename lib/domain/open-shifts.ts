@@ -1,4 +1,5 @@
 // Premium — open shifts: a manager offers hours to the team, one person asks for them, the manager approves.
+import { listLocations } from './locations';
 import { queued } from './queued';
 import crypto from 'node:crypto';
 import { readOnlyMerchants } from '../app';
@@ -8,7 +9,7 @@ import { listAll } from './all';
 import { employees, listPlanned, PLANNED, plannedLength, type Planned } from './staff';
 
 export const OPEN_SHIFTS = 'open_shifts';
-export interface OpenShift { id: string; date: string; start: string; end: string; claimedBy: string | null }
+export interface OpenShift { id: string; date: string; start: string; end: string; claimedBy: string | null; locationId?: string }
 type Result = { ok: true; shift: OpenShift } | { ok: false; error: string };
 const no = (error: string): Result => ({ ok: false, error });
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -22,7 +23,7 @@ async function find(mid: string, id: string) {
   return d && d.merchantId === mid ? d.data : null;
 }
 
-export async function publishShift(mid: string, input: { date?: unknown; start?: unknown; end?: unknown }): Promise<Result> {
+export async function publishShift(mid: string, input: { date?: unknown; start?: unknown; end?: unknown; locationId?: unknown }): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const date = String(input.date ?? ''); const start = String(input.start ?? '').trim(); const end = String(input.end ?? '').trim();
   const d = new Date(`${date}T12:00:00Z`);
@@ -30,7 +31,10 @@ export async function publishShift(mid: string, input: { date?: unknown; start?:
   if (!TIME.test(start) || !TIME.test(end)) return no('Times must be HH:MM.');
   if (start === end) return no('The end time must differ from the start time.');
   if (plannedLength({ start, end }) > 16) return no('A shift cannot be longer than 16 hours.');
-  return { ok: true, shift: await put(mid, { id: crypto.randomUUID(), date, start, end, claimedBy: null }) };
+  // Optional: none means the usual location of whoever takes it.
+  const locationId = input.locationId === undefined || input.locationId === '' ? '' : String(input.locationId);
+  if (locationId && !(await listLocations(mid)).some((l) => l.id === locationId)) return no('Choose a location.');
+  return { ok: true, shift: await put(mid, { id: crypto.randomUUID(), date, start, end, claimedBy: null, ...(locationId ? { locationId } : {}) }) };
 }
 
 async function claimShift_(mid: string, me: string, id: string, take: boolean): Promise<Result> {
@@ -61,7 +65,7 @@ async function decideShift_(mid: string, id: string, approve: boolean): Promise<
   const day = Date.parse(`${s.date}T12:00:00Z`); const near = (k: number) => new Date(day + k * 86400_000).toISOString().slice(0, 10);
   const [a, b] = span(s);
   if ((await listPlanned(mid, near(-1), near(1))).some((p) => { const [x, y] = span(p); return p.employeeId === s.claimedBy && x < b && a < y; })) return no('The colleague already has a shift at that time.');
-  const planned: Planned = { id: s.id, employeeId: s.claimedBy, date: s.date, start: s.start, end: s.end };
+  const planned: Planned = { id: s.id, employeeId: s.claimedBy, date: s.date, start: s.start, end: s.end, ...(s.locationId ? { locationId: s.locationId } : {}) };
   await getStore().put(PLANNED, planned.id, mid, planned, new Date(day).toISOString());
   await getStore().remove(OPEN_SHIFTS, s.id);
   return { ok: true, shift: s };
