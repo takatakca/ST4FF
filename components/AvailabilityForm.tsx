@@ -34,9 +34,9 @@ export function AvailabilityForm({ lang, screen, saved }: { lang: Lang; screen: 
           </label>
           {d.on ? (
             <span style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-              <input type="time" aria-label={t('À partir de', 'From')} value={d.from} onChange={(e) => set(i, { from: e.target.value })} />
+              <input type="time" style={{ width: 130 }} aria-label={t('À partir de', 'From')} value={d.from} onChange={(e) => set(i, { from: e.target.value })} />
               <span aria-hidden="true">→</span>
-              <input type="time" aria-label={t('Jusqu’à', 'Until')} value={d.to} onChange={(e) => set(i, { to: e.target.value })} />
+              <input type="time" style={{ width: 130 }} aria-label={t('Jusqu’à', 'Until')} value={d.to} onChange={(e) => set(i, { to: e.target.value })} />
             </span>
           ) : <span className="muted">{t('Pas disponible', 'Not available')}</span>}
         </fieldset>
