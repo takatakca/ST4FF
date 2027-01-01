@@ -1,4 +1,5 @@
 // Own availability and time off requests, the manager's decisions, and open shifts.
+import { BoundNotice } from './BoundNotice';
 import { pauseLabel } from '@/lib/domain/pause-label';
 import { tierAtLeast } from '@/lib/app';
 import { NO_PLACES, chosen, places } from '@/lib/domain/places';
@@ -66,10 +67,10 @@ export async function Requests({ ctx }: { ctx: PageCtx }) {
         </Card>
       )}
       <Card title={pick(lang, 'Demander un congé', 'Ask for time off')} icon="calendar" sub={pick(lang, 'Les dates seulement, sans motif. Un gérant répond ici.', 'Dates only, no reason. A manager answers here.')}>
-        <ApiForm action="/api/staff/requests" lang={lang} extra={{ forMerchant: stamp }} fields={[
+        <BoundNotice lang={lang} rules={{ to: { kind: 'notBefore', other: 'from', maxDays: 120 } }}><ApiForm action="/api/staff/requests" lang={lang} extra={{ forMerchant: stamp }} fields={[
           { name: 'from', label: pick(lang, 'Début', 'Start'), type: 'date', required: true },
           { name: 'to', label: pick(lang, 'Fin (si plus d’un jour)', 'End (if more than one day)'), type: 'date' },
-        ]} submit={pick(lang, 'Demander', 'Ask')} done={pick(lang, 'Demande envoyée.', 'Request sent.')} />
+        ]} submit={pick(lang, 'Demander', 'Ask')} done={pick(lang, 'Demande envoyée.', 'Request sent.')} /></BoundNotice>
         {mine.map((r) => (
           <div key={r.id} style={row}>
             <div>{range(lang, r)}<div><Badge tone={STATE[r.state][2]}>{pick(lang, STATE[r.state][0], STATE[r.state][1])}</Badge></div></div>
@@ -114,14 +115,14 @@ export async function OpenShifts({ ctx }: { ctx: PageCtx }) {
           </div>
         );
       })}
-      {manager && <ApiForm action="/api/staff/open-shifts" lang={lang} extra={{ forMerchant: stamp, once: crypto.randomUUID() }} fields={[
+      {manager && <BoundNotice lang={lang} rules={{ date: { kind: 'since', days: 31 }, start: { kind: 'time' }, end: { kind: 'shiftEnd', start: 'start', maxHours: 16 }, pauseFrom: [{ kind: 'time' }, { kind: 'with', other: 'pauseMinutes' }], pauseMinutes: [{ kind: 'number', min: 5, max: 180, int: true }, { kind: 'with', other: 'pauseFrom' }] }}><ApiForm action="/api/staff/open-shifts" lang={lang} extra={{ forMerchant: stamp, once: crypto.randomUUID() }} fields={[
         { name: 'date', label: 'Date', type: 'date', required: true },
         { name: 'start', label: pick(lang, 'Début (HH:MM)', 'Start (HH:MM)'), required: true, placeholder: '11:00' },
         { name: 'end', label: pick(lang, 'Fin (HH:MM)', 'End (HH:MM)'), required: true, placeholder: '19:00' },
         { name: 'pauseFrom', label: pick(lang, 'Pause prévue à (HH:MM, facultatif)', 'Planned break at (HH:MM, optional)'), placeholder: '15:00' },
         { name: 'pauseMinutes', label: pick(lang, 'Durée de la pause (minutes)', 'Break length (minutes)'), placeholder: '30' },
         ...(where.list.length ? [{ name: 'locationId', label: pick(lang, 'Emplacement', 'Location'), type: 'select' as const, options: [{ value: '', label: pick(lang, 'Celui de la personne', 'The person’s own') }, ...where.list.map((l) => ({ value: l.id, label: l.name }))] }] : []),
-      ]} submit={pick(lang, 'Offrir ce quart', 'Offer this shift')} done={pick(lang, 'Quart offert à l’équipe.', 'Shift offered to the team.')} />}
+      ]} submit={pick(lang, 'Offrir ce quart', 'Offer this shift')} done={pick(lang, 'Quart offert à l’équipe.', 'Shift offered to the team.')} /></BoundNotice>}
     </Card>
   );
 }
