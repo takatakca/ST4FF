@@ -1,3 +1,4 @@
+import { CutNotice } from './CutNotice';
 import { plain } from '@/lib/domain/format';
 import { listOpenShifts } from '@/lib/domain/open-shifts';
 import { RemoveButton } from './RemoveButton';
@@ -30,7 +31,7 @@ export async function LocationsScreen({ merchantId, lang, stamp }: { merchantId:
     <>
       <Banner tone="warn">{t('Les emplacements servent à classer les employés et les quarts. Les rôles souhaités ci-dessous ne sont pas appliqués : les droits restent ceux de Compte → Actions autorisées.', 'Locations sort people and shifts. The wished roles below are not applied: rights stay those in Account → Authorized actions.')}</Banner>
       <Card title={t('Ajouter un emplacement', 'Add a location')} icon="plus">
-        <ApiForm action="/api/staff/locations" extra={{ forMerchant: stamp }} lang={lang} fields={[{ name: 'name', label: t('Nom', 'Name'), required: true }]} submit={t('Ajouter', 'Add')} done={t('Emplacement ajouté.', 'Location added.')} />
+        <CutNotice lang={lang} rules={{ name: { max: 40, how: 'refused', tidy: true } }}><ApiForm action="/api/staff/locations" extra={{ forMerchant: stamp }} lang={lang} fields={[{ name: 'name', label: t('Nom', 'Name'), required: true }]} submit={t('Ajouter', 'Add')} done={t('Emplacement ajouté.', 'Location added.')} /></CutNotice>
       </Card>
       <PeopleByPlace merchantId={merchantId} lang={lang} stamp={stamp} />
       {list.length === 0 ? <Card title={t('Emplacements', 'Locations')} icon="store"><Empty icon="store">{t('Aucun emplacement saisi. Ajoutez le premier ci-dessus.', 'No location entered. Add the first one above.')}</Empty></Card> : list.map((l) => (

@@ -1,5 +1,6 @@
 // The time clock: one's own arrival, break and departure; for a manager, who is there, the gap with the plan and
 // corrections.
+import { CutNotice } from './CutNotice';
 import { optionNames } from '@/lib/domain/option-name';
 import { tierAtLeast } from '@/lib/app';
 import { ApiForm } from './ApiForm';
@@ -200,10 +201,10 @@ export function ShiftNotes({ lang, stamp, shifts, hours }: { lang: Lang; stamp: 
       ]} submit={pick(lang, 'Enregistrer la pause', 'Save the break')} done={pick(lang, 'Pause enregistrée.', 'Break saved.')} />
     </Card>
     <Card title={pick(lang, 'Notes de quart', 'Shift notes')} icon="chat" sub={pick(lang, 'Une consigne courte, lue par la personne sur la pointeuse. Aucun motif ni renseignement personnel.', 'A short instruction, read by the person on the time clock. No reason or personal information.')}>
-      <ApiForm action="/api/staff/schedule/note" lang={lang} extra={{ forMerchant: stamp }} fields={[
+      <CutNotice lang={lang} rules={{ note: { max: 140, how: 'refused', tidy: true } }}><ApiForm action="/api/staff/schedule/note" lang={lang} extra={{ forMerchant: stamp }} fields={[
         { name: 'shiftId', label: pick(lang, 'Quart', 'Shift'), type: 'select', options },
         { name: 'note', label: pick(lang, 'Note (vide pour la retirer)', 'Note (empty to remove it)') },
-      ]} submit={pick(lang, 'Enregistrer la note', 'Save the note')} done={pick(lang, 'Note enregistrée.', 'Note saved.')} />
+      ]} submit={pick(lang, 'Enregistrer la note', 'Save the note')} done={pick(lang, 'Note enregistrée.', 'Note saved.')} /></CutNotice>
     </Card>
     </>
   );
