@@ -10,7 +10,8 @@ import type { Lang } from '@/lib/core/i18n';
 let leftAt: number | null = null;
 
 export function RemoveButton({ check, url, label, confirm, done, who, screen, lang, method = 'DELETE' }: {
-  /** Asked first, writes nothing. A 409 means the screen is out of date: it is read again and `gone` says why. */
+  /** Asked first, writes nothing. A 409 means the screen is out of date: it is read again and `gone` says why.
+   *  A `warn` does not block: it opens the question. */
   check?: { url: string; gone: string };
   url: string; label: string; confirm?: string; done: string; lang: Lang; method?: 'DELETE' | 'POST';
   /** An id (never a name) the page uses to say whom it was about. */
@@ -31,6 +32,7 @@ export function RemoveButton({ check, url, label, confirm, done, who, screen, la
     router.refresh();
   }
   async function go() {
+    let warn = '';
     if (check) {
       setBusy(true); setError('');
       const asked = await fetch(check.url, { headers: { 'x-screen': screen }, cache: 'no-store' }).catch(() => null);
@@ -40,8 +42,13 @@ export function RemoveButton({ check, url, label, confirm, done, who, screen, la
         if (asked.status === 409) return read(check.gone);
         return setError(((await asked.json().catch(() => ({}))) as { error?: string }).error ?? '');
       }
+      if (asked) warn = ((await asked.json().catch(() => ({}))) as { warn?: string }).warn ?? '';
     }
-    if (confirm && !window.confirm(confirm)) return;
+    if (confirm && !window.confirm(warn ? `${warn}\n\n${confirm}` : confirm)) {
+      // Said no after a warning: the screen is read again so that the card carries it too.
+      if (warn) router.refresh();
+      return;
+    }
     setBusy(true); setError('');
     const res = await fetch(url, { method, headers: { 'x-screen': screen } }).catch(() => null);
     setBusy(false);
