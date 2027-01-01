@@ -4,7 +4,7 @@ import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok } from '@/lib/core/http';
 import { sessionFromRequest } from '@/lib/core/session';
-import { askApproval, decideApproval } from '@/lib/domain/early-approval';
+import { approvalStamp, askApproval, decideApproval } from '@/lib/domain/early-approval';
 import { tooEarly } from '@/lib/domain/timeclock';
 
 export const dynamic = 'force-dynamic';
@@ -24,4 +24,12 @@ export const POST = spoken(async (req: Request) => {
   if (!early?.blocked) return fail(say(langOf(req), 'You can clock in now: no approval is needed.'));
   const r = await askApproval(c.merchantId, me, early);
   return r.ok ? ok() : fail(say(langOf(req), r.error));
+});
+
+// GET → a short text that changes when there is something new to show on the time clock.
+export const GET = spoken(async (req: Request) => {
+  const c = await requireMerchant(req, 'premium', { action: 'staff.team_week' });
+  if (!isCtx(c)) return c;
+  const manager = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
+  return ok({ stamp: await approvalStamp(c.merchantId, sessionFromRequest(req)?.employeeId ?? '', isCtx(manager)) });
 });

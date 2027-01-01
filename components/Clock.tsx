@@ -13,7 +13,8 @@ import { published } from '@/lib/domain/publish';
 import { nearThreshold } from '@/lib/domain/targets';
 import { getRules } from '@/lib/domain/rules';
 import { ShiftNotify } from './ShiftNotify';
-import { listApprovals } from '@/lib/domain/early-approval';
+import { approvalStamp, listApprovals } from '@/lib/domain/early-approval';
+import { ApprovalWatch } from './ApprovalWatch';
 import { num } from '@/lib/domain/format';
 import { clockRules } from '@/lib/domain/clock-rules';
 import { pauseGap } from '@/lib/domain/planned-pause';
@@ -95,6 +96,8 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
   return (
     <>
       <Banner tone="info">{pick(lang, 'Pointages tenus par ST4FF. Les heures, les coûts et l’export de paie restent calculés à partir des pointages de Clover.', 'Punches kept by ST4FF. Hours, costs and the payroll export are still worked out from Clover clock-ins.')}</Banner>
+      {/* Watched while an answer is awaited, and by managers while early arrivals are blocked. */}
+      {(early?.asked === 'asked' || (manager && rules.early === 'block')) && <ApprovalWatch stamp={await approvalStamp(mid, me ?? '', manager)} />}
       {myNext && <Banner tone="warn">{pick(lang, `Rappel : votre quart commence dans ${duration(lang, myNext.minutes)} (${dayLabel(lang, myNext.shift.date)}, ${myNext.shift.start}).`, `Reminder: your shift starts in ${duration(lang, myNext.minutes)} (${dayLabel(lang, myNext.shift.date)}, ${myNext.shift.start}).`)}</Banner>}
       {myNext && <ShiftNotify lang={lang} shiftId={myNext.shift.id} text={pick(lang, `Votre quart commence à ${myNext.shift.start}.`, `Your shift starts at ${myNext.shift.start}.`)} />}
       {near.length > 0 && <Banner tone="warn">{pick(lang, `Heures supplémentaires à prévenir (seuil ${threshold} h, pointé + quarts à venir) : `, `Overtime to head off (threshold ${threshold} h, punched + shifts to come): `)}{near.slice(0, 6).map((r) => `${name(r.employeeId)} (${num(lang, r.done)} + ${num(lang, r.coming)} h)`).join(', ')}.</Banner>}
