@@ -17,7 +17,7 @@ import { checkApproval, listOpenShifts } from '@/lib/domain/open-shifts';
 import { say } from '@/lib/domain/errors';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees } from '@/lib/domain/staff';
-import { listRequests, type RequestState } from '@/lib/domain/time-off';
+import { checkLeaveApproval, listRequests, type RequestState } from '@/lib/domain/time-off';
 
 const STATE: Record<RequestState, [string, string, 'ok' | 'warn' | 'stop' | 'plain']> = {
   asked: ['En attente', 'Waiting', 'warn'], approved: ['Approuvé', 'Approved', 'ok'], refused: ['Refusé', 'Refused', 'stop'], cancelled: ['Annulé', 'Cancelled', 'plain'],
@@ -45,6 +45,8 @@ export async function Requests({ ctx }: { ctx: PageCtx }) {
   const name = (id: string) => names.get(id) ?? goneName(lang, id);
   const mine = requests.filter((r) => r.employeeId === me && r.to >= today);
   const waiting = manager ? requests.filter((r) => r.state === 'asked' && r.to >= today) : [];
+  // Said on the card, before « Approuver » is pressed.
+  const refused = new Map(await Promise.all(waiting.map(async (r) => { const a = await checkLeaveApproval(mid, r.id); return [r.id, a.ok ? '' : a.error] as const; })));
   return (
     <>
       {manager && (
@@ -53,9 +55,10 @@ export async function Requests({ ctx }: { ctx: PageCtx }) {
             <div key={r.id} style={row}>
               <div><strong>{name(r.employeeId)}</strong><div className="muted small">{range(lang, r)}</div></div>
               <div className="row">
-                <RemoveButton screen={stamp} lang={lang} method="POST" done="congeOk" url={`/api/staff/requests/decide?id=${r.id}&approve=1`} label={pick(lang, 'Approuver', 'Approve')} confirm={pick(lang, `Approuver le congé de ${name(r.employeeId)}, ${range(lang, r)} ?`, `Approve ${name(r.employeeId)}’s time off, ${range(lang, r)}?`)} />
+                <RemoveButton screen={stamp} lang={lang} method="POST" done="congeOk" check={{ url: `/api/staff/requests/decide?id=${r.id}`, gone: 'congePris' }} url={`/api/staff/requests/decide?id=${r.id}&approve=1`} label={pick(lang, 'Approuver', 'Approve')} confirm={pick(lang, `Approuver le congé de ${name(r.employeeId)}, ${range(lang, r)} ?`, `Approve ${name(r.employeeId)}’s time off, ${range(lang, r)}?`)} />
                 <RemoveButton screen={stamp} lang={lang} method="POST" done="congeNon" url={`/api/staff/requests/decide?id=${r.id}&approve=0`} label={pick(lang, 'Refuser', 'Refuse')} confirm={pick(lang, `Refuser le congé de ${name(r.employeeId)} ?`, `Refuse ${name(r.employeeId)}’s time off?`)} />
               </div>
+              {refused.get(r.id) && <p className="banner banner-warn" role="status" style={{ width: '100%', margin: 0 }}>{pick(lang, 'Avant d’approuver : ', 'Before approving: ')}{say(lang, refused.get(r.id)!)}</p>}
             </div>
           ))}
         </Card>

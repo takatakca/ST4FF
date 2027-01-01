@@ -18,7 +18,7 @@ import { dayLabel, goneName, plain } from '@/lib/domain/format';
 import { screenStamp } from '@/lib/domain/same-business';
 import { employees, listPlanned, weekOf } from '@/lib/domain/staff';
 import { published } from '@/lib/domain/publish';
-import { listSwaps, OPEN, type Swap, type SwapState } from '@/lib/domain/swaps';
+import { busyAt, checkAccept, checkSwapApproval, listSwaps, OPEN, type Swap, type SwapState } from '@/lib/domain/swaps';
 import { listTemplates } from '@/lib/domain/templates';
 
 const STATE: Record<SwapState, [string, string, 'ok' | 'warn' | 'stop' | 'plain']> = {
@@ -54,8 +54,15 @@ export async function Swaps({ ctx }: { ctx: PageCtx }) {
   const forMe = swaps.filter((s) => s.to === me && s.state === 'asked' && s.date >= today);
   const asked = swaps.filter((s) => s.from === me && s.date >= today);
   const toDecide = manager ? swaps.filter((s) => s.state === 'accepted' && s.date >= today) : [];
-  const button = (s: Swap, url: string, label: string, confirm: string, done: string) =>
-    <RemoveButton screen={stamp} lang={lang} method="POST" done={done} url={url} label={label} confirm={confirm} />;
+  const button = (s: Swap, url: string, label: string, confirm: string, done: string, check?: { url: string; gone: string }) =>
+    <RemoveButton screen={stamp} lang={lang} method="POST" done={done} check={check} url={url} label={label} confirm={confirm} />;
+  // Said on the cards, before a button is pressed.
+  const cannot = new Map(await Promise.all(toDecide.map(async (s) => { const r = await checkSwapApproval(mid, s.id); return [s.id, r.ok ? '' : r.error] as const; })));
+  const wont = new Map(await Promise.all(forMe.map(async (s) => {
+    const r = await checkAccept(mid, me, s.id);
+    return [s.id, !r.ok ? say(lang, r.error) : (await busyAt(mid, s)) ? pick(lang, 'Vous avez déjà un quart à cette heure : un gérant ne pourra pas approuver.', 'You already have a shift at that time: a manager will not be able to approve.') : ''] as const;
+  })));
+  const notice = (text: string) => <p className="banner banner-warn" role="status" style={{ width: '100%', margin: 0 }}>{text}</p>;
   const answer = (s: Swap, what: string) => `/api/staff/swaps?do=${what}&id=${encodeURIComponent(s.id)}`;
   return (
     <>
@@ -65,9 +72,10 @@ export async function Swaps({ ctx }: { ctx: PageCtx }) {
             <div key={s.id} style={row}>
               <div><strong>{name(s.from)} → {name(s.to)}</strong><div className="muted small">{when(s)}</div></div>
               <div className="row">
-                {button(s, `/api/staff/swaps/decide?id=${encodeURIComponent(s.id)}&approve=1`, pick(lang, 'Approuver', 'Approve'), pick(lang, `Donner le quart du ${when(s)} à ${name(s.to)} ?`, `Give the ${when(s)} shift to ${name(s.to)}?`), 'approuve')}
+                {button(s, `/api/staff/swaps/decide?id=${encodeURIComponent(s.id)}&approve=1`, pick(lang, 'Approuver', 'Approve'), pick(lang, `Donner le quart du ${when(s)} à ${name(s.to)} ?`, `Give the ${when(s)} shift to ${name(s.to)}?`), 'approuve', { url: `/api/staff/swaps/decide?id=${encodeURIComponent(s.id)}`, gone: 'echangePris' })}
                 {button(s, `/api/staff/swaps/decide?id=${encodeURIComponent(s.id)}&approve=0`, pick(lang, 'Refuser', 'Refuse'), pick(lang, `Refuser l’échange de ${name(s.from)} avec ${name(s.to)} ?`, `Refuse the swap between ${name(s.from)} and ${name(s.to)}?`), 'refuse')}
               </div>
+              {cannot.get(s.id) && notice(`${pick(lang, 'Avant d’approuver : ', 'Before approving: ')}${say(lang, cannot.get(s.id)!)}`)}
             </div>
           ))}
         </Card>
@@ -77,9 +85,10 @@ export async function Swaps({ ctx }: { ctx: PageCtx }) {
           <div key={s.id} style={row}>
             <div><strong>{name(s.from)}</strong><div className="muted small">{when(s)}</div></div>
             <div className="row">
-              {button(s, answer(s, 'accept'), pick(lang, 'Accepter', 'Accept'), pick(lang, `Prendre le quart du ${when(s)} ? Un gérant devra approuver.`, `Take the ${when(s)} shift? A manager still has to approve.`), 'accepte')}
+              {button(s, answer(s, 'accept'), pick(lang, 'Accepter', 'Accept'), pick(lang, `Prendre le quart du ${when(s)} ? Un gérant devra approuver.`, `Take the ${when(s)} shift? A manager still has to approve.`), 'accepte', { url: `/api/staff/swaps?id=${encodeURIComponent(s.id)}`, gone: 'echangeChange' })}
               {button(s, answer(s, 'decline'), pick(lang, 'Dire non', 'Decline'), pick(lang, 'Refuser cette demande ?', 'Decline this request?'), 'decline')}
             </div>
+            {wont.get(s.id) && notice(`${pick(lang, 'Avant d’accepter : ', 'Before accepting: ')}${wont.get(s.id)}`)}
           </div>
         ))}
       </Card>

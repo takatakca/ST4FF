@@ -54,12 +54,13 @@ async function askSwap_(mid: string, me: string, input: { shiftId?: unknown; to?
 }
 
 /** The colleague answers, or the person who asked takes it back. */
-async function answerSwap_(mid: string, me: string, id: string, answer: 'accept' | 'decline' | 'cancel'): Promise<Result> {
+async function answerSwap_(mid: string, me: string, id: string, answer: 'accept' | 'decline' | 'cancel', dry = false): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const s = await find(mid, id);
   if (!s || (answer === 'cancel' ? s.from !== me : s.to !== me)) return no('Not found');
   if (answer === 'cancel' ? !OPEN.includes(s.state) : s.state !== 'asked') return no('This request has already been answered.');
   if (answer === 'accept' && !(await stillPlanned(mid, s))) return no('The shift has changed since this request: ask again.');
+  if (dry) return { ok: true, swap: s };
   return { ok: true, swap: await put(mid, { ...s, state: answer === 'accept' ? 'accepted' : answer === 'decline' ? 'declined' : 'cancelled' }) };
 }
 
@@ -70,7 +71,7 @@ const overlaps = (a: Pick<Planned, 'date' | 'start' | 'end'>, b: Pick<Planned, '
 };
 
 /** The manager decides: approving moves the planned shift to the colleague. */
-async function decideSwap_(mid: string, id: string, approve: boolean): Promise<Result> {
+async function decideSwap_(mid: string, id: string, approve: boolean, dry = false): Promise<Result> {
   if (readOnlyMerchants().has(mid)) return no('This merchant is read-only.');
   const s = await find(mid, id);
   if (!s) return no('Not found');
@@ -83,6 +84,8 @@ async function decideSwap_(mid: string, id: string, approve: boolean): Promise<R
   if (!roster.list.some((e) => e.id === s.to)) return no('Employee is not active in Clover.');
   const day = Date.parse(`${s.date}T12:00:00Z`); const near = (k: number) => new Date(day + k * 86400_000).toISOString().slice(0, 10);
   if ((await listPlanned(mid, near(-1), near(1))).some((p) => p.employeeId === s.to && p.id !== shift.id && overlaps(p, shift))) return no('The colleague already has a shift at that time.');
+  // A check only: every refusal above is the one the approval would get.
+  if (dry) return { ok: true, swap: s };
   // The shift stays where it was offered: one with no location of its own must not move to the colleague's usual one.
   const usual = shift.locationId || (await places(mid)).home[shift.employeeId];
   await getStore().put(PLANNED, shift.id, mid, { ...shift, employeeId: s.to, ...(usual ? { locationId: usual } : {}) }, new Date(day).toISOString());
@@ -101,3 +104,11 @@ export async function sweepSwaps(now = Date.now()): Promise<number> {
 export const askSwap = queued('swaps', askSwap_);
 export const answerSwap = queued('swaps', answerSwap_);
 export const decideSwap = queued('swaps', decideSwap_);
+export const checkAccept = (mid: string, me: string, id: string) => answerSwap_(mid, me, id, 'accept', true);
+export const checkSwapApproval = (mid: string, id: string) => decideSwap_(mid, id, true, true);
+
+/** Accepting is allowed with a shift at that time, but the manager could not approve it: said before « Accepter ». */
+export async function busyAt(mid: string, s: Swap): Promise<boolean> {
+  const day = Date.parse(`${s.date}T12:00:00Z`); const near = (k: number) => new Date(day + k * 86400_000).toISOString().slice(0, 10);
+  return (await listPlanned(mid, near(-1), near(1))).some((p) => p.employeeId === s.to && p.id !== s.shiftId && overlaps(p, s));
+}
