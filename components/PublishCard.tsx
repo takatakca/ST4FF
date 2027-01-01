@@ -1,6 +1,7 @@
 // How the team sees the schedule, and the button that shows a week's drafts.
 import { ApiForm } from './ApiForm';
-import { Badge, Card } from './ui';
+import { Card } from './ui';
+import { Badge } from './Badge';
 import { pick, type Lang } from '@/lib/core/i18n';
 import { dayLabel } from '@/lib/domain/format';
 

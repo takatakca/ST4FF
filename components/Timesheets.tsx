@@ -3,7 +3,8 @@
 import { PrintButton } from './PrintButton';
 import { WeekBound, WEEKS_BACK } from './WeekBound';
 import { Retry } from './Retry';
-import { Badge, Card, Empty } from './ui';
+import { Card, Empty } from './ui';
+import { Badge } from './Badge';
 import { pick } from '@/lib/core/i18n';
 import { appTimeZone, localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';

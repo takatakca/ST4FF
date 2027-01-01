@@ -1,7 +1,8 @@
 // The app's own guidance: « first steps » while a new store has nothing yet, and a short help folded under each screen.
 import { plain } from '@/lib/domain/format';
 import { pick, type Lang } from '@/lib/core/i18n';
-import { Badge, Card } from './ui';
+import { Card } from './ui';
+import { Badge } from './Badge';
 
 export interface Step { done: boolean; text: string; href?: string; go?: string; optional?: boolean }
 

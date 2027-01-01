@@ -2,7 +2,8 @@
 import { ApiForm } from './ApiForm';
 import { RemoveButton } from './RemoveButton';
 import { Retry } from './Retry';
-import { Badge, Card, Empty } from './ui';
+import { Card, Empty } from './ui';
+import { Badge } from './Badge';
 import { pick, type Lang } from '@/lib/core/i18n';
 import type { PageCtx } from '@/lib/core/page';
 import { say } from '@/lib/domain/errors';

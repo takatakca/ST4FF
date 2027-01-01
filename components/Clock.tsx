@@ -3,7 +3,8 @@
 import { tierAtLeast } from '@/lib/app';
 import { ApiForm } from './ApiForm';
 import { RemoveButton } from './RemoveButton';
-import { Badge, Banner, Card, Empty } from './ui';
+import { Banner, Card, Empty } from './ui';
+import { Badge } from './Badge';
 import { pick, type Lang } from '@/lib/core/i18n';
 import { appTimeZone, localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';

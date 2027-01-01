@@ -5,7 +5,8 @@ import { dayLabel, duration, goneName, plain } from '@/lib/domain/format';
 import { channels, getWatch, listEntries, type ChannelState, type Kind } from '@/lib/domain/journal';
 import { ApiForm } from './ApiForm';
 import { RemoveButton } from './RemoveButton';
-import { Badge, Card, Empty } from './ui';
+import { Card, Empty } from './ui';
+import { Badge } from './Badge';
 
 // VIP screens under Alerts: the log (what was detected, seen or not) and where alerts go.
 export const kindLabel = (lang: Lang, k: Kind) => ({
