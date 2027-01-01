@@ -4,6 +4,7 @@
 //    in/out time wins; an open shift counts until now and is flagged (VIP: alert when open > 12 h).
 //  - Premium: labour cost vs sales (Clover payments, pre-tax) and planned shifts compared with the real ones.
 import { listAll } from './all';
+import { mapLimit } from './pool';
 import crypto from 'node:crypto';
 import { cloverGetAll, mpath } from '../clover/api';
 import { getStore } from '../core/store';
@@ -104,8 +105,11 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
     const date = d.toISOString().slice(0, 10);
     return { date, range: localDayRange(date), hours: 0, cost: null as number | null, missing: 0 };
   }).filter((d) => d.date <= to);
-  for (const emp of e.list) {
-    const shiftResult = await shiftsOf(mid, emp.id, start);
+  // Shifts are read four at a time, sales alongside: five requests at most, Clover's limit per merchant.
+  const paying = cloverGetAll<any>(mid, mpath(mid, '/payments'), { filter: [`createdTime>=${start}`, `createdTime<${end}`] }, MAX_PAYMENTS);
+  const reads = await mapLimit(e.list, 4, (emp) => shiftsOf(mid, emp.id, start), (r) => !r.ok);
+  for (const [i, emp] of e.list.entries()) {
+    const shiftResult = reads[i];
     if (!shiftResult.ok) return { ok: false, error: `Could not read shifts for ${emp.name}: ${shiftResult.error}` };
     const shifts = shiftResult.items.filter((s) => shiftHours(s, start, end, now) > 0);
     const hours = shifts.reduce((t, s) => t + shiftHours(s, start, end, now), 0);
@@ -137,7 +141,7 @@ export async function weekReport(mid: string, from: string, to: string, now = Da
     if (!hours && !plannedHours) continue;
     rows.push({ employeeId: emp.id, name: emp.name, role: emp.role, hours: Math.round(hours * 100) / 100, shifts: shifts.length, open, longOpen, costCents: emp.wageCents === null ? null : Math.round(hours * emp.wageCents), plannedHours, ...splitWeek(hours, emp.wageCents, rules) });
   }
-  const pay = await cloverGetAll<any>(mid, mpath(mid, '/payments'), { filter: [`createdTime>=${start}`, `createdTime<${end}`] }, MAX_PAYMENTS);
+  const pay = await paying;
   if (pay.ok && pay.items.length >= MAX_PAYMENTS) pay.ok = false;
   const salesCents = pay.ok ? pay.items.filter((p) => !p.result || p.result === 'SUCCESS').reduce((t, p) => t + (Number(p.amount) || 0) - (Number(p.taxAmount) || 0), 0) : null;
   const net = (p: any) => (Number(p.amount) || 0) - (Number(p.taxAmount) || 0);
