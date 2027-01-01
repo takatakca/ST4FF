@@ -1,3 +1,4 @@
+import { gone } from '@/lib/domain/still-here';
 import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { langOf, say } from '@/lib/domain/errors';
@@ -19,6 +20,8 @@ export const POST = spoken(async (req: Request) => {
   const q = new URL(req.url).searchParams;
   const action = q.get('do') as Action;
   if (!['in', 'break', 'resume', 'out'].includes(action)) return fail(say(langOf(req), 'Not found'), 404);
+  const left = action === 'in' ? await gone(c.merchantId, me) : null;
+  if (left) return fail(say(langOf(req), left), 403);
   const r = await clock(c.merchantId, me, action, Date.now(), deviceOf(req.headers.get('user-agent')));
   return r.ok ? ok() : fail(say(langOf(req), r.error));
 });

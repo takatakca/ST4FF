@@ -1,3 +1,4 @@
+- 2027-01-01 | PERSO (Claude cloud) | claude/parti-plus-de-gestes-20270101 → PR brouillon | code écrit ; tests à Taktak | une personne retirée de Clover, encore connectée, ne pointe plus son arrivée et ne demande plus rien ; session et droits = core, signalés
 - 2027-01-01 | PERSO (Claude cloud) | claude/tableau-quarts-des-partis-20270101 → PR brouillon | code écrit ; tests à Taktak | le tableau de la semaine montre les quarts d'une personne retirée de Clover, à redonner par « Déplacer »
 - 2027-01-01 | PERSO (Claude cloud) | claude/panne-clover-noms-20270101 → PR brouillon | code écrit ; tests à Taktak | Clover injoignable : l'horaire, les messages, les demandes et la pointeuse le disent et ne nomment plus personne « retiré »
 - 2027-01-01 | PERSO (Claude cloud) | claude/copie-semaine-entiere-20270101 → PR brouillon | code écrit ; tests à Taktak | « Copier la semaine » : la liste des employés est lue une fois ; un raté de Clover ne fait plus « ignorer » des quarts

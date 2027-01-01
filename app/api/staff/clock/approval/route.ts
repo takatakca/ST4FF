@@ -1,3 +1,4 @@
+import { gone } from '@/lib/domain/still-here';
 import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { langOf, say } from '@/lib/domain/errors';
@@ -20,6 +21,8 @@ export const POST = spoken(async (req: Request) => {
   if (id) return (await decideApproval(c.merchantId, id, q.get('approve') === '1')) ? ok() : fail(say(langOf(req), 'Not found'), 404);
   const me = sessionFromRequest(req)?.employeeId;
   if (!me) return fail(say(langOf(req), 'Clover did not say which employee you are: open the app from Clover.'), 403);
+  const left = await gone(c.merchantId, me);
+  if (left) return fail(say(langOf(req), left), 403);
   const early = await tooEarly(c.merchantId, me);
   if (!early?.blocked) return fail(say(langOf(req), 'You can clock in now: no approval is needed.'));
   const r = await askApproval(c.merchantId, me, early);
