@@ -58,5 +58,5 @@ export function Done({ text, stamp }: { text: string; stamp: string }) {
     window.history.replaceState(window.history.state, '', here.pathname + here.search);
   }, [stamp]);
   // Pinned under the top bar, so it is read from anywhere in the list.
-  return <p ref={ref} tabIndex={-1} className="banner banner-info no-print" role="status" style={{ position: 'sticky', top: 68, zIndex: 15, background: 'var(--navy)' }}>{text}</p>;
+  return <p ref={ref} tabIndex={-1} className="banner banner-info no-print" role="status" style={{ position: 'sticky', top: 76, zIndex: 15, background: 'var(--navy)' }}>{text}</p>;
 }
