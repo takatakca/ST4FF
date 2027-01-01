@@ -1,0 +1,29 @@
+// Projected cost of the planned week, for those who may see wages.
+import { Banner, Card, Stat } from './ui';
+import { money, pick, type Lang } from '@/lib/core/i18n';
+import { num } from '@/lib/domain/format';
+import { project, usualSales } from '@/lib/domain/forecast';
+import { employees, type Planned } from '@/lib/domain/staff';
+
+export async function Forecast({ merchantId, lang, shifts }: { merchantId: string; lang: Lang; shifts: Planned[] }) {
+  if (!shifts.length) return null;
+  const roster = await employees(merchantId);
+  if (!roster.ok) return null;
+  const p = project(shifts, new Map(roster.list.map((e) => [e.id, e.wageCents])));
+  const sales = await usualSales(merchantId);
+  const share = sales && sales.cents > 0 ? (p.costCents / sales.cents) * 100 : null;
+  return (
+    <Card title={pick(lang, 'Coût projeté de la semaine', 'Projected cost of the week')} icon="money" sub={pick(lang, 'Heures prévues × taux, au taux simple. Sans temps supplémentaire, primes ni pauses déduites : ce n’est pas la paie.', 'Planned hours × wage, at straight time. No overtime, premium or break deduction: this is not payroll.')}>
+      {p.missing.length > 0 && <Banner tone="warn">{pick(lang, `Coût partiel : ${p.missing.length} employé(s) prévu(s) sans taux.`, `Partial cost: ${p.missing.length} planned employee(s) without a wage.`)} <a href="/app/wages">{pick(lang, 'Entrer les taux', 'Enter the wages')}</a></Banner>}
+      <div className="grid">
+        <Stat label={pick(lang, 'Heures prévues', 'Planned hours')} value={`${num(lang, p.hours)} h`} />
+        <Stat label={pick(lang, 'Coût projeté', 'Projected cost')} value={money(p.costCents, lang)} />
+        <Stat label={pick(lang, 'Ventes habituelles', 'Usual sales')} value={sales === null ? '—' : sales.weeks ? money(sales.cents, lang) : '—'} />
+        <Stat label={pick(lang, 'Main-d’œuvre prévue', 'Projected labour')} value={share === null ? '—' : `${num(lang, share)} %`} />
+      </div>
+      <p className="muted small">{sales === null ? pick(lang, 'Ventes illisibles dans Clover pour le moment : aucun pourcentage.', 'Sales cannot be read from Clover right now: no percentage.')
+        : sales.weeks === 0 ? pick(lang, 'Aucune vente sur les 4 dernières semaines : aucun pourcentage.', 'No sales in the last 4 weeks: no percentage.')
+          : pick(lang, `Ventes habituelles : moyenne avant taxes de ${sales.weeks} des 4 dernières semaines complètes avec ventes.`, `Usual sales: average before tax of ${sales.weeks} of the last 4 full weeks that had sales.`)}</p>
+    </Card>
+  );
+}

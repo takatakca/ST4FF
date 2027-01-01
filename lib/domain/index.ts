@@ -71,6 +71,8 @@ export const tierFeatures: TierFeatures = {
     ['Quarts ouverts offerts à l’équipe, approuvés par un gérant', 'Open shifts offered to the team, approved by a manager'],
     ['Pointeuse : arrivée, pause, départ, correction par un gérant, écart avec l’horaire', 'Time clock: in, break, out, manager correction, gap with the schedule'],
     ['Notes sur les quarts', 'Notes on shifts'],
+    ['Fiche employé avec échéances de formations et de permis', 'Employee file with training and permit deadlines'],
+    ['Coût projeté de la semaine planifiée', 'Projected cost of the planned week'],
     ['Pointeuse : arrivées hâtives et départ automatique, au choix du commerce', 'Time clock: early arrivals and automatic clock-out, as the business chooses'],
     ['Pièce jointe aux messages (image ou PDF)', 'Attachment on messages (image or PDF)'],
     ['Rappels à l’écran, pauses prévues et prises, messages ciblés avec accusés de lecture', 'On-screen reminders, planned and taken breaks, targeted messages with read receipts'],
