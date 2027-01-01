@@ -1,3 +1,4 @@
+import { once } from '@/lib/domain/once';
 import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { sessionFromRequest } from '@/lib/core/session';
@@ -39,8 +40,11 @@ export const POST = spoken(async (req: Request) => {
   const author = (roster?.ok ? roster.list.find((e) => e.id === me)?.name : undefined) ?? c.actor;
   const attached = readAttachment(b.file);
   if (attached && !attached.ok) return fail(say(langOf(req), attached.error));
-  const r = await postMessage(c.merchantId, author, b.text, to, me ?? undefined, attached?.file);
-  if (r.ok && attached) await saveFile(c.merchantId, r.message.id, attached.data);
+  const r = await once(c.merchantId, b, async () => {
+    const posted = await postMessage(c.merchantId, author, b.text, to, me ?? undefined, attached?.file);
+    if (posted.ok && attached) await saveFile(c.merchantId, posted.message.id, attached.data);
+    return posted;
+  });
   return r.ok ? ok({ message: r.message }) : fail(say(langOf(req), r.error));
 });
 

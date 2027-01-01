@@ -32,7 +32,7 @@ export async function Jobs({ ctx }: { ctx: PageCtx }) {
       {manager && (
         <>
           <Card title={pick(lang, 'Nouvelle annonce', 'New posting')} icon="plus" sub={pick(lang, 'Vue par votre équipe seulement. Rien n’est publié ailleurs ni envoyé. N’y mettez aucun renseignement sur une personne.', 'Seen by your team only. Nothing is published elsewhere or sent. Put no information about a person in it.')}>
-            <ApiForm action="/api/staff/jobs" lang={lang} extra={{ forMerchant: stamp }} fields={[
+            <ApiForm action="/api/staff/jobs" lang={lang} extra={{ forMerchant: stamp, once: crypto.randomUUID() }} fields={[
               { name: 'title', label: pick(lang, 'Poste', 'Position'), required: true },
               { name: 'hours', label: pick(lang, 'Horaire', 'Hours'), type: 'select', options: Object.entries(HOURS).map(([k, v]) => ({ value: k, label: pick(lang, v[0], v[1]) })) },
               { name: 'moment', label: pick(lang, 'Moment', 'When'), type: 'select', options: Object.entries(MOMENTS).map(([k, v]) => ({ value: k, label: pick(lang, v[0], v[1]) })) },

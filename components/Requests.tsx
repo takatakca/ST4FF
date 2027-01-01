@@ -108,7 +108,7 @@ export async function OpenShifts({ ctx }: { ctx: PageCtx }) {
           </div>
         );
       })}
-      {manager && <ApiForm action="/api/staff/open-shifts" lang={lang} extra={{ forMerchant: stamp }} fields={[
+      {manager && <ApiForm action="/api/staff/open-shifts" lang={lang} extra={{ forMerchant: stamp, once: crypto.randomUUID() }} fields={[
         { name: 'date', label: 'Date', type: 'date', required: true },
         { name: 'start', label: pick(lang, 'Début (HH:MM)', 'Start (HH:MM)'), required: true, placeholder: '11:00' },
         { name: 'end', label: pick(lang, 'Fin (HH:MM)', 'End (HH:MM)'), required: true, placeholder: '19:00' },
