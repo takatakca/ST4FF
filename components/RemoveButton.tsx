@@ -24,8 +24,6 @@ export function RemoveButton({ url, label, confirm, done, who, screen, lang, met
     if (!res) return setError(lang === 'en' ? 'Network unavailable. Nothing was changed.' : 'Réseau indisponible. Rien n’a été changé.');
     if (!res.ok) {
       const said = ((await res.json().catch(() => ({}))) as { error?: string }).error;
-      // The shared role check answers in English only.
-      if (lang !== 'en' && said?.startsWith('Your role')) return setError('Votre rôle ne permet pas cette action. Le propriétaire peut le changer dans Compte → Actions autorisées.');
       return setError(said ?? (lang === 'en' ? 'This could not be done. Try again.' : 'L’action n’a pas pu être faite. Réessayez.'));
     }
     const here = new URL(window.location.href);

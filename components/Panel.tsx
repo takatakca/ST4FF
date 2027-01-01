@@ -1,3 +1,4 @@
+import { SharedWords } from './SharedWords';
 import { screenStamp } from '@/lib/domain/same-business';
 import { StaleTab } from './StaleTab';
 import { Suspense } from 'react';
@@ -58,7 +59,7 @@ export async function Panel(props: { ctx: PageCtx; section: string; query?: Reco
   const asked = props.query?.fait ?? '';
   const done = Object.hasOwn(REMOVED, asked) ? REMOVED[asked] : undefined;
   const who = done && props.query?.qui ? await employees(props.ctx.merchantId!).then((e) => (e.ok ? e.list.find((x) => x.id === props.query?.qui)?.name : undefined)) : undefined;
-  return <>{done && <Done text={`${pick(props.ctx.lang, ...done)}${who ? ` (${who})` : ''}`} stamp={props.query?.t ?? ''} />}<Suspense fallback={<Loading lang={props.ctx.lang} what={pick(props.ctx.lang, 'Lecture dans Clover…', 'Reading from Clover…')} />}>{screen(props)}</Suspense><ScreenHelp lang={props.ctx.lang} lines={lines} /><StaleTab url="/api/staff/screen" screen={screenStamp(props.ctx.session)} lang={props.ctx.lang} /></>;
+  return <>{done && <Done text={`${pick(props.ctx.lang, ...done)}${who ? ` (${who})` : ''}`} stamp={props.query?.t ?? ''} />}<Suspense fallback={<Loading lang={props.ctx.lang} what={pick(props.ctx.lang, 'Lecture dans Clover…', 'Reading from Clover…')} />}>{screen(props)}</Suspense><ScreenHelp lang={props.ctx.lang} lines={lines} /><SharedWords lang={props.ctx.lang} /><StaleTab url="/api/staff/screen" screen={screenStamp(props.ctx.session)} lang={props.ctx.lang} /></>;
 }
 
 function screen({ ctx, section, query }: { ctx: PageCtx; section: string; query?: Record<string, string> }) {

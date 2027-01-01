@@ -1,3 +1,4 @@
+import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { oddDate } from '@/lib/domain/date-check';
 import { langOf, say } from '@/lib/domain/errors';
@@ -10,7 +11,7 @@ import { copyWeek, planShift, removeShift, weekOf } from '@/lib/domain/staff';
 export const dynamic = 'force-dynamic';
 
 // Premium: { employeeId, date, start "HH:MM", end "HH:MM" } → a planned shift (compared with Clover's real shifts).
-export async function POST(req: Request) {
+export const POST = spoken(async (req: Request) => {
   const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
   if (!isCtx(c)) return c;
   const b = await readJson(req);
@@ -25,12 +26,12 @@ export async function POST(req: Request) {
   }
   const r = await planShift(c.merchantId, b);
   return r.ok ? ok({ planned: r.planned, name: r.name, far: oddDate(r.planned.date) === 'far', onLeave: onLeave(await listLeave(c.merchantId), r.planned.employeeId, r.planned.date) }) : fail(say(langOf(req), r.error));
-}
+});
 
-export async function DELETE(req: Request) {
+export const DELETE = spoken(async (req: Request) => {
   const c = await requireMerchant(req, 'premium', { action: 'staff.schedule' });
   if (!isCtx(c)) return c;
   const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
   if (stale) return stale;
   return (await removeShift(c.merchantId, new URL(req.url).searchParams.get('id') ?? '')) ? ok() : fail(say(langOf(req), 'Not found'), 404);
-}
+});

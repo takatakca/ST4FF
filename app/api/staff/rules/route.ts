@@ -1,3 +1,4 @@
+import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { langOf, say } from '@/lib/domain/errors';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
@@ -7,7 +8,7 @@ import { saveRules } from '@/lib/domain/rules';
 export const dynamic = 'force-dynamic';
 
 // VIP: { weekHours?, multiplier?, breakAfterHours?, lateGraceMinutes? } — overtime and alert rules.
-export async function PUT(req: Request) {
+export const PUT = spoken(async (req: Request) => {
   const c = await requireMerchant(req, 'vip', { action: 'staff.wages' });
   if (!isCtx(c)) return c;
   const b = await readJson(req);
@@ -22,4 +23,4 @@ export async function PUT(req: Request) {
     ? `Rules saved: week ${n(k.weekHours)} h, overtime × ${n(k.multiplier)}, break after ${n(k.breakAfterHours)} h, late grace ${n(k.lateGraceMinutes)} min.`
     : `Règles enregistrées : semaine ${n(k.weekHours)} h, heures sup. × ${n(k.multiplier)}, pause après ${n(k.breakAfterHours)} h, tolérance ${n(k.lateGraceMinutes)} min.`;
   return ok({ rules: r.rules, said });
-}
+});

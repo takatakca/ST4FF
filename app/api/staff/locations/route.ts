@@ -1,3 +1,4 @@
+import { spoken } from '@/lib/domain/spoken';
 import { staleScreen } from '@/lib/domain/same-business';
 import { isCtx, requireMerchant } from '@/lib/core/guard';
 import { fail, ok, readJson } from '@/lib/core/http';
@@ -9,7 +10,7 @@ export const dynamic = 'force-dynamic';
 // VIP, owner by default: POST { name } · PUT { id, <action>: role | 'general' } · DELETE ?id=. Configuration only.
 const gate = (req: Request) => requireMerchant(req, 'vip', { action: 'staff.locations' });
 
-export async function POST(req: Request) {
+export const POST = spoken(async (req: Request) => {
   const c = await gate(req);
   if (!isCtx(c)) return c;
   const b = await readJson(req);
@@ -18,9 +19,9 @@ export async function POST(req: Request) {
   if (other) return other;
   const r = await addLocation(c.merchantId, b.name);
   return r.ok ? ok({ location: r.location }) : fail(say(langOf(req), r.error));
-}
+});
 
-export async function PUT(req: Request) {
+export const PUT = spoken(async (req: Request) => {
   const c = await gate(req);
   if (!isCtx(c)) return c;
   const b = await readJson(req);
@@ -29,12 +30,12 @@ export async function PUT(req: Request) {
   if (other) return other;
   const location = await setLocationRoles(c.merchantId, String(b.id ?? ''), b);
   return location ? ok({ location }) : fail(say(langOf(req), 'Not found'), 404);
-}
+});
 
-export async function DELETE(req: Request) {
+export const DELETE = spoken(async (req: Request) => {
   const c = await gate(req);
   if (!isCtx(c)) return c;
   const stale = staleScreen(req, req.headers.get('x-screen'), c.merchantId);
   if (stale) return stale;
   return (await removeLocation(c.merchantId, new URL(req.url).searchParams.get('id') ?? '')) ? ok() : fail(say(langOf(req), 'Not found'), 404);
-}
+});
