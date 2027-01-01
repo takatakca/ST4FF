@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import type { Lang } from '@/lib/core/i18n';
 
 export interface Chip { id: string; employeeId: string; date: string; start: string; end: string }
-export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { lang: Lang; screen: string; days: Array<{ date: string; label: string }>; people: Array<{ id: string; name: string }>; shifts: Chip[]; marks: Record<string, string> }) {
+export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { lang: Lang; screen: string; days: Array<{ date: string; label: string }>; people: Array<{ id: string; name: string; gone?: boolean }>; shifts: Chip[]; marks: Record<string, string> }) {
   const t = (fr: string, en: string) => (lang === 'en' ? en : fr);
   const router = useRouter();
   const [moving, setMoving] = useState<Chip | null>(null);
@@ -37,6 +37,8 @@ export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { l
     const j = res && !res.ok ? ((await res.json().catch(() => ({}))) as { error?: string }) : {};
     if (turn.current === mine) setWarn(j.error ?? '');
   }
+  // Who can receive a shift: a person no longer in Clover keeps a row, so their shifts are seen, but gets none.
+  const here = people.filter((p) => !p.gone);
   const close = () => { setMoving(null); requestAnimationFrame(() => opener.current?.focus()); };
   async function move(shiftId: string, date: string, employeeId: string) {
     if (busy) return;
@@ -61,7 +63,7 @@ export function ScheduleBoard({ lang, screen, days, people, shifts, marks }: { l
       {moving && (
         <form className="row" style={{ alignItems: 'end', marginBottom: 10 }} onChange={(e) => void ask(moving.id, e.currentTarget)} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); void move(moving.id, String(f.get('date')), String(f.get('employeeId'))); }}>
           <div className="field"><label htmlFor="mv-date">{t(`Déplacer ${moving.start} → ${moving.end} au`, `Move ${moving.start} → ${moving.end} to`)}</label><select ref={list} id="mv-date" name="date" defaultValue={moving.date}>{days.map((d) => <option key={d.date} value={d.date}>{d.label}</option>)}</select></div>
-          <div className="field"><label htmlFor="mv-who">{t('Pour', 'For')}</label><select id="mv-who" name="employeeId" defaultValue={moving.employeeId}>{people.map((p) => <option key={p.id} value={p.id}>{optionNames(people.map((x) => x.name)).name(p.name)}</option>)}</select></div>
+          <div className="field"><label htmlFor="mv-who">{t('Pour', 'For')}</label><select id="mv-who" name="employeeId" required defaultValue={people.some((p) => p.id === moving.employeeId && !p.gone) ? moving.employeeId : ''}>{people.every((p) => p.id !== moving.employeeId || p.gone) && <option value="">{t('Choisir…', 'Choose…')}</option>}{here.map((p) => <option key={p.id} value={p.id}>{optionNames(here.map((x) => x.name)).name(p.name)}</option>)}</select></div>
           {warn && <p className="banner banner-warn" role="status" style={{ width: '100%', margin: 0 }}>{t('Avant de confirmer : ', 'Before confirming: ')}{warn}</p>}
           <button type="submit" disabled={busy}>{t('Confirmer', 'Confirm')}</button>
           <button type="button" className="ghost" onClick={close}>{t('Laisser là', 'Leave it')}</button>
