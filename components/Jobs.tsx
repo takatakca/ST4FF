@@ -1,4 +1,5 @@
 // Openings: a manager posts and closes them; the team sees the open ones, as they are shown here in the preview.
+import { CutNotice } from './CutNotice';
 import { plain } from '@/lib/domain/format';
 import { ApiForm } from './ApiForm';
 import { RemoveButton } from './RemoveButton';
@@ -34,12 +35,12 @@ export async function Jobs({ ctx }: { ctx: PageCtx }) {
       {manager && (
         <>
           <Card title={pick(lang, 'Nouvelle annonce', 'New posting')} icon="plus" sub={pick(lang, 'Vue par votre équipe seulement. Rien n’est publié ailleurs ni envoyé. N’y mettez aucun renseignement sur une personne.', 'Seen by your team only. Nothing is published elsewhere or sent. Put no information about a person in it.')}>
-            <ApiForm action="/api/staff/jobs" lang={lang} extra={{ forMerchant: stamp, once: crypto.randomUUID() }} fields={[
+            <CutNotice lang={lang} rules={{ title: { max: 60, how: 'refused', tidy: true }, details: { max: 500, how: 'refused' } }}><ApiForm action="/api/staff/jobs" lang={lang} extra={{ forMerchant: stamp, once: crypto.randomUUID() }} fields={[
               { name: 'title', label: pick(lang, 'Poste', 'Position'), required: true },
               { name: 'hours', label: pick(lang, 'Horaire', 'Hours'), type: 'select', options: Object.entries(HOURS).map(([k, v]) => ({ value: k, label: pick(lang, v[0], v[1]) })) },
               { name: 'moment', label: pick(lang, 'Moment', 'When'), type: 'select', options: Object.entries(MOMENTS).map(([k, v]) => ({ value: k, label: pick(lang, v[0], v[1]) })) },
               { name: 'details', label: pick(lang, 'Détails', 'Details'), type: 'textarea' },
-            ]} submit={pick(lang, 'Publier à l’équipe', 'Post to the team')} done={pick(lang, 'Annonce publiée à l’équipe.', 'Posting shown to the team.')} />
+            ]} submit={pick(lang, 'Publier à l’équipe', 'Post to the team')} done={pick(lang, 'Annonce publiée à l’équipe.', 'Posting shown to the team.')} /></CutNotice>
           </Card>
           <Card title={pick(lang, 'Mes annonces', 'My postings')} icon="list" right={<Badge>{plain(lang, all.length)}</Badge>}>
             {all.length === 0 && <Empty icon="list">{pick(lang, 'Aucune annonce.', 'No posting.')}</Empty>}
