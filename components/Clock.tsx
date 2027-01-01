@@ -55,7 +55,7 @@ export async function TimeClock({ ctx, day }: { ctx: PageCtx; day?: string }) {
     return (
       <div className={g.missed ? 'small' : 'muted small'}>
         {pick(lang, 'Pause prévue', 'Planned break')} {g.planned.from} ({g.planned.minutes} min)
-        {g.startedAt !== null && ` · ${pick(lang, 'prise à', 'taken at')} ${time(g.startedAt)}, ${g.taken} min`}
+        {g.startedAt !== null && ` · ${pick(lang, 'prise à', 'taken at')} ${time(g.startedAt)}, ${duration(lang, g.taken)}`}
         {g.late !== null && Math.abs(g.late) > 0 && ` (${duration(lang, Math.abs(g.late))} ${g.late > 0 ? pick(lang, 'après', 'after') : pick(lang, 'avant', 'before')})`}
         {g.missed && <> <Badge tone="warn">{pick(lang, 'Aucune pause pointée', 'No break punched')}</Badge></>}
       </div>

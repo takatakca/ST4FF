@@ -5,7 +5,7 @@ import { money, pick } from '@/lib/core/i18n';
 import { localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';
 import { say } from '@/lib/domain/errors';
-import { dayLabel, goneName, num, roleName } from '@/lib/domain/format';
+import { dayLabel, goneName, num, roleName, duration } from '@/lib/domain/format';
 import { listLeave } from '@/lib/domain/leave';
 import { listOnboarding, progress } from '@/lib/domain/onboarding';
 import { costOf, LATE_MINUTES, weekRows } from '@/lib/domain/report';
@@ -84,7 +84,7 @@ export async function Report({ ctx, offset, who, location }: { ctx: PageCtx; off
             <strong>{one ? name(r.employeeId) : <a href={link(offset, r.employeeId)}>{name(r.employeeId)}</a>}</strong>
             <div className="muted small">{pick(lang, 'Prévu', 'Planned')} {h(r.planned)} ({r.shifts}) · {pick(lang, 'pointé', 'punched')} {h(r.punched)} ({r.punches})
               {showCost && wages.get(r.employeeId) != null ? ` · ${pick(lang, 'coût', 'cost')} ${money(Math.round(r.planned * wages.get(r.employeeId)!), lang)} → ${money(Math.round(r.punched * wages.get(r.employeeId)!), lang)}` : ''}</div>
-            {r.late.length > 0 && <div className="small"><Badge tone="warn">{pick(lang, 'Retard', 'Late')}</Badge> {r.late.map((l) => `${dayLabel(lang, l.date)} (${l.minutes} min)`).join(', ')}</div>}
+            {r.late.length > 0 && <div className="small"><Badge tone="warn">{pick(lang, 'Retard', 'Late')}</Badge> {r.late.map((l) => `${dayLabel(lang, l.date)} (${duration(lang, l.minutes)})`).join(', ')}</div>}
             {r.absent.length > 0 && <div className="small"><Badge tone="stop">{pick(lang, 'Absence', 'Absence')}</Badge> {days(r.absent)}</div>}
             {r.off.length > 0 && <div className="small"><Badge>{pick(lang, 'Congé', 'Time off')}</Badge> {days(r.off)}</div>}
             {r.auto > 0 && <div className="small"><Badge tone="stop">{pick(lang, `${r.auto} départ(s) automatique(s) à vérifier`, `${r.auto} automatic clock-out(s) to check`)}</Badge></div>}
