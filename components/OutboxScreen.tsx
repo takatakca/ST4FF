@@ -5,7 +5,8 @@ import { ListTools } from './ListTools';
 import { dayLabel, goneName, plain } from '@/lib/domain/format';
 import { listOutbox, type State } from '@/lib/domain/outbox';
 import { kindLabel } from './AlertCenter';
-import { Badge, Banner, Card, Empty, Stat } from './ui';
+import { Banner, Card, Empty, Stat } from './ui';
+import { Badge } from './Badge';
 
 const SHOWN = 100;
 

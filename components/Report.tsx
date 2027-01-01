@@ -1,6 +1,7 @@
 import { PrintButton } from './PrintButton';
 import { Retry } from './Retry';
-import { Badge, Banner, Card, Empty, Stat } from './ui';
+import { Banner, Card, Empty, Stat } from './ui';
+import { Badge } from './Badge';
 import { money, pick } from '@/lib/core/i18n';
 import { localDate } from '@/lib/core/time';
 import type { PageCtx } from '@/lib/core/page';

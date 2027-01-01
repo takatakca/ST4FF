@@ -1,3 +1,4 @@
+- 2027-01-01 | PERSO (Claude cloud) | claude/badges-une-ligne-20270101 → PR brouillon | code écrit ; tests à Taktak | compteurs et badges sur une ligne au téléphone ; kit non modifié
 - 2027-01-01 | PERSO (Claude cloud) | claude/garder-sa-place-20270101 → PR brouillon | code écrit ; tests à Taktak | après un retrait ou une approbation, la page reste à sa place ; confirmation collée sous la barre
 - 2027-01-01 | PERSO (Claude cloud) | claude/compteurs-lisibles-20270101 → PR brouillon | code écrit ; tests à Taktak | compteurs avec séparateur de milliers
 - 2027-01-01 | PERSO (Claude cloud) | claude/attente-approbation-20270101 → PR brouillon | code écrit ; tests à Taktak | correctif : la pointeuse se met à jour quand une arrivée hâtive est demandée ou répondue | Taktak : essai ; les règles restent désactivées par défaut

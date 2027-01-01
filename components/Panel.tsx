@@ -57,7 +57,8 @@ import { employees, type Employee, listPlanned, PLANNED, plannedLength, weekOf, 
 import { AlertLog, AlertSettings } from './AlertCenter';
 import { ApiForm } from './ApiForm';
 import { Icon } from './icons';
-import { Badge, Banner, Bars, Card, Empty, Stat } from './ui';
+import { Banner, Bars, Card, Empty, Stat } from './ui';
+import { Badge } from './Badge';
 
 // ST4FF screens (lib/domain `sections`): the week (hours, cost, labour %), employees, wages, planned schedule.
 // The week comes from the address (?week=0 this week, -1 last week…).
